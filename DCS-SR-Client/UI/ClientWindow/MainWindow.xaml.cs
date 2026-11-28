@@ -154,6 +154,10 @@ public partial class MainWindow : MetroWindow
                         Logger.Info($"Received -host={address} argument, connecting to {address}");
                         context.ServerAddress = address;
                         await context.ConnectAsync();
+
+                        // SC-Radio: con -eam, conectar tambien el EAM al terminar de conectar al servidor.
+                        if (args.Contains("-eam", StringComparer.OrdinalIgnoreCase))
+                            await ScRadioAutoConnectEamAsync(context, address);
                     }
                     catch (Exception)
                     {
@@ -258,6 +262,56 @@ public partial class MainWindow : MetroWindow
             _globalSettings.SetPositionSetting(GlobalSettingsKeys.AwacsX, defaultOverlayX);
             _globalSettings.SetPositionSetting(GlobalSettingsKeys.AwacsY, defaultOverlayY);
         }
+    }
+
+    // ---- SC-Radio: conexion EAM automatica (-host=<servidor> -eam) ----
+    // Contrasena: la del favorito de ese servidor (FavouriteServers.csv); si no la tiene,
+    // la variable de entorno SRS_EAM_PASSWORD (la pone el launcher solo para este proceso).
+    // Nombre: el ultimo usado. El resultado queda en clientlog.txt con el texto "SC-Radio EAM:".
+    private async Task ScRadioAutoConnectEamAsync(MainWindowViewModel context, string address)
+    {
+        var password = context.FavouriteServersViewModel?.Addresses
+            .FirstOrDefault(a => ScRadioSameServer(a.Address, address))?.EAMCoalitionPassword;
+        var fromEnv = Environment.GetEnvironmentVariable("SRS_EAM_PASSWORD");
+        // No dejarla en el entorno de este proceso (la heredarian los programas que abra SRS).
+        Environment.SetEnvironmentVariable("SRS_EAM_PASSWORD", null);
+        if (string.IsNullOrWhiteSpace(password)) password = fromEnv;
+
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            Logger.Warn("SC-Radio EAM: sin contrasena (ni en el favorito ni en SRS_EAM_PASSWORD)");
+            return;
+        }
+
+        // Esperar a que el servidor acepte la conexion y mande su configuracion (EAM activado).
+        for (var i = 0; i < 60 && !context.IsEAMAvailable; i++) await Task.Delay(500);
+        if (!context.IsEAMAvailable)
+        {
+            Logger.Warn("SC-Radio EAM: no disponible (sin conexion al servidor o EAM desactivado en el servidor)");
+            return;
+        }
+
+        var clientState = Singletons.ClientStateSingleton.Instance;
+        if (clientState.ExternalAWACSModeConnected) return;
+
+        context.EAMPassword = password;
+        context.EAMConnectCommand.Execute(null);
+
+        for (var i = 0; i < 20 && !clientState.ExternalAWACSModeConnected; i++) await Task.Delay(500);
+        if (clientState.ExternalAWACSModeConnected)
+            Logger.Info($"SC-Radio EAM: conectado como {context.EAMName}");
+        else
+            Logger.Warn("SC-Radio EAM: no conectado (contrasena incorrecta?)");
+    }
+
+    private static bool ScRadioSameServer(string favourite, string host)
+    {
+        if (string.IsNullOrWhiteSpace(favourite) || string.IsNullOrWhiteSpace(host)) return false;
+        favourite = favourite.Trim();
+        host = host.Trim();
+        return favourite.Equals(host, StringComparison.OrdinalIgnoreCase)
+               || favourite.StartsWith(host + ":", StringComparison.OrdinalIgnoreCase)
+               || host.StartsWith(favourite + ":", StringComparison.OrdinalIgnoreCase);
     }
 
     // ---- SC-Radio: el panel de radios es la ventana principal y esta ventana hace de "Ajustes" ----
