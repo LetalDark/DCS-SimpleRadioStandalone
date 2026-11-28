@@ -1,0 +1,58 @@
+name: SC-Radio Release
+
+# Compila SC-Radio y publica el ZIP como release de este fork.
+# Se lanza al subir un tag con la forma <version oficial>-sc.<N>, por ejemplo 2.4.1.0-sc.1.
+# La version del .exe (ProductVersion) queda igual que el tag: el launcher las compara.
+# Sin firma digital: la firma del SRS oficial (SignPath) es solo para el repo original.
+
+on:
+  push:
+    tags:
+      - '*-sc.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and release
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+          cache: true
+          cache-dependency-path: "**/packages.lock.json"
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $prefix = $tag.Split('-')[0]
+          # MSBuild lee las variables de entorno como propiedades: el .exe queda como "2.4.1.0-sc.1".
+          $env:VersionSuffix = $tag.Substring($prefix.Length + 1)
+          ./publish.ps1 -NoSign -Zip -VersionPrefix $prefix
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check version and ZIP
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $exeVersion = (Get-Item install-build/Client/SR-ClientRadio.exe).VersionInfo.ProductVersion
+          if ($exeVersion -ne $tag) { throw "SR-ClientRadio.exe dice '$exeVersion' y el tag es '$tag'" }
+          $zip = "install-build/DCS-SimpleRadioStandalone-$tag.zip"
+          if (-not (Test-Path $zip)) { throw "No se ha generado $zip" }
+          "{0}: {1:N0} MB" -f $zip, ((Get-Item $zip).Length / 1MB)
+
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release create $tag "install-build/DCS-SimpleRadioStandalone-$tag.zip" `
+            --title "SC-Radio $tag" `
+            --notes "SC-Radio: SRS con el panel de radios como ventana principal y conexion EAM automatica (-host=<servidor> -eam). Basado en DCS-SimpleRadioStandalone. Sin firma digital." `
+            --latest
