@@ -6,10 +6,10 @@
     xmlns:awacsRadioOverlayWindow="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.AwacsRadioOverlayWindow"
     Name="RadioOverlayWin"
     Title="DCS-SimpleRadio"
-    Width="805"
-    Height="220"
-    MinWidth="805"
-    MinHeight="220"
+    Width="815"
+    Height="225"
+    MinWidth="815"
+    MinHeight="225"
     AllowsTransparency="True"
     Background="#444"
     Opacity="1.0"
@@ -18,6 +18,8 @@
     Topmost="True"
     WindowStyle="None">
 
+    <!--  SC-Radio: ventana de 815x225 (upstream 805x220). Cada radio mide 160x80 fijo; con celdas de 163 x 85 el hueco
+          entre radios vecinas queda en 5 px (horizontal) y 7 px (vertical) en vez de 3 y 5, sin recortar su contenido.  -->
     <Grid Name="containerPanel"
           SizeChanged="containerPanel_SizeChanged"
           Style="{x:Null}">
