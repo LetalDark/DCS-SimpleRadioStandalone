@@ -728,7 +728,7 @@ By keeping this enabled I can judge the usage of SRS, and which versions are sti
     <value>Available in Cockpit</value>
   </data>
   <data name="OverlayAwacsPanel" xml:space="preserve">
-    <value>AWACS / GCI Panel</value>
+    <value>SC-Radio / AWACS</value>
   </data>
   <data name="OverlayChannelPrefix" xml:space="preserve">
     <value>CNH</value>
