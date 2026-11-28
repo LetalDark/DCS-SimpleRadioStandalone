@@ -43,14 +43,12 @@
     <SolidColorBrush x:Key="ScMfd.RedBrush" po:Freeze="True" Color="{StaticResource ScMfd.RedColor}" />
     <SolidColorBrush x:Key="ScMfd.RedFillBrush" po:Freeze="True" Color="{StaticResource ScMfd.RedFillColor}" />
 
-    <!--  Resplandores (los justos: con ventana transparente WPF los dibuja por software)  -->
-    <DropShadowEffect x:Key="ScMfd.Glow" po:Freeze="True" BlurRadius="6" Opacity="0.55" ShadowDepth="0" Color="{StaticResource ScMfd.AccentColor}" />
-    <DropShadowEffect x:Key="ScMfd.GlowStrong" po:Freeze="True" BlurRadius="8" Opacity="0.9" ShadowDepth="0" Color="{StaticResource ScMfd.AccentColor}" />
-    <DropShadowEffect x:Key="ScMfd.GlowAmber" po:Freeze="True" BlurRadius="6" Opacity="0.7" ShadowDepth="0" Color="{StaticResource ScMfd.AmberColor}" />
-    <DropShadowEffect x:Key="ScMfd.GlowRed" po:Freeze="True" BlurRadius="6" Opacity="0.7" ShadowDepth="0" Color="{StaticResource ScMfd.RedColor}" />
-    <DropShadowEffect x:Key="ScMfd.TextGlow" po:Freeze="True" BlurRadius="5" Opacity="0.5" ShadowDepth="0" Color="{StaticResource ScMfd.AccentColor}" />
+    <!--  Resplandores: pinceles para ScRadioChamfer.Glow (trazos semitransparentes, alfa = alfa de cada pasada). NO usar DropShadowEffect/BlurEffect: con la ventana transparente WPF los dibuja por software y el panel va a tirones al moverlo.  -->
+    <SolidColorBrush x:Key="ScMfd.GlowBrush" po:Freeze="True" Color="#173FE0F0" />
+    <SolidColorBrush x:Key="ScMfd.GlowStrongBrush" po:Freeze="True" Color="#263FE0F0" />
+    <SolidColorBrush x:Key="ScMfd.GlowAmberBrush" po:Freeze="True" Color="#1FFFB020" />
+    <SolidColorBrush x:Key="ScMfd.GlowRedBrush" po:Freeze="True" Color="#1FFF3B3B" />
 
-    <themes:ScRadioGlowConverter x:Key="ScMfd.GlowConverter" />
     <themes:ScRadioUpperConverter x:Key="ScMfd.UpperConverter" />
 
     <FontFamily x:Key="ScMfd.Font">Bahnschrift, Segoe UI</FontFamily>
@@ -124,7 +122,7 @@
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AccentBrush}" />
                             <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AccentFillBrush}" />
-                            <Setter TargetName="Frame" Property="Effect" Value="{StaticResource ScMfd.Glow}" />
+                            <Setter TargetName="Frame" Property="Glow" Value="{StaticResource ScMfd.GlowBrush}" />
                             <Setter Property="Panel.ZIndex" Value="1" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -156,7 +154,7 @@
                         <Grid Grid.Row="1" Margin="1,0,1,1">
                             <themes:ScRadioChamfer CutBottomLeft="6"
                                                    CutTopRight="6"
-                                                   Effect="{StaticResource ScMfd.Glow}"
+                                                   Glow="{StaticResource ScMfd.GlowBrush}"
                                                    Fill="{StaticResource ScMfd.PanelBrush}"
                                                    Stroke="{StaticResource ScMfd.AccentBrush}"
                                                    StrokeThickness="1" />
@@ -208,7 +206,7 @@
                             </DataTrigger.Value>
                             <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AmberFillBrush}" />
                             <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AmberBrush}" />
-                            <Setter TargetName="Frame" Property="Effect" Value="{StaticResource ScMfd.GlowAmber}" />
+                            <Setter TargetName="Frame" Property="Glow" Value="{StaticResource ScMfd.GlowAmberBrush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Foreground.Color, RelativeSource={RelativeSource TemplatedParent}}">
                             <DataTrigger.Value>
@@ -216,19 +214,19 @@
                             </DataTrigger.Value>
                             <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.RedFillBrush}" />
                             <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.RedBrush}" />
-                            <Setter TargetName="Frame" Property="Effect" Value="{StaticResource ScMfd.GlowRed}" />
+                            <Setter TargetName="Frame" Property="Glow" Value="{StaticResource ScMfd.GlowRedBrush}" />
                         </DataTrigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AccentBrush}" />
                             <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AccentHoverFillBrush}" />
-                            <Setter TargetName="Frame" Property="Effect" Value="{StaticResource ScMfd.GlowStrong}" />
+                            <Setter TargetName="Frame" Property="Glow" Value="{StaticResource ScMfd.GlowStrongBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AccentFillBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AccentFaintBrush}" />
-                            <Setter TargetName="Frame" Property="Effect" Value="{x:Null}" />
+                            <Setter TargetName="Frame" Property="Glow" Value="{x:Null}" />
                             <Setter Property="Opacity" Value="0.55" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -237,18 +235,16 @@
         </Setter>
     </Style>
 
-    <!--  Display de frecuencia / modulacion: texto cian luminoso (el verde LCD que pone el code-behind se cambia con ScRadioMfd.LcdText)  -->
+    <!--  Display de frecuencia / modulacion: texto cian (el verde LCD que pone el code-behind se cambia con ScRadioMfd.LcdText, que tambien pone el halo de fondo)  -->
     <Style x:Key="ScMfd.DisplayTextBox" TargetType="{x:Type TextBox}">
         <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Effect" Value="{StaticResource ScMfd.TextGlow}" />
         <Setter Property="themes:ScRadioMfd.LcdText" Value="True" />
     </Style>
 
     <Style x:Key="ScMfd.DisplayText" TargetType="{x:Type TextBlock}">
         <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Effect" Value="{StaticResource ScMfd.TextGlow}" />
         <Setter Property="themes:ScRadioMfd.LcdText" Value="True" />
     </Style>
 
@@ -258,10 +254,9 @@
         <Setter Property="themes:ScRadioMfd.UpperCase" Value="True" />
     </Style>
 
-    <!--  Indicadores de estado: el code-behind les pone su color; el tema lo aviva y les da brillo del mismo color  -->
+    <!--  Indicadores de estado: el code-behind les pone su color; el tema lo aviva y les da un aro translucido del mismo color (brillo)  -->
     <Style x:Key="ScMfd.StatusLed" TargetType="{x:Type Ellipse}">
         <Setter Property="themes:ScRadioMfd.Led" Value="True" />
-        <Setter Property="Effect" Value="{Binding Fill, RelativeSource={RelativeSource Self}, Converter={StaticResource ScMfd.GlowConverter}}" />
     </Style>
 
     <!--  Sliders finos cian  -->
@@ -291,7 +286,8 @@
                     <themes:ScRadioChamfer x:Name="Frame"
                                            CutBottomRight="2"
                                            CutTopLeft="2"
-                                           Effect="{StaticResource ScMfd.Glow}"
+                                           Glow="{StaticResource ScMfd.GlowBrush}"
+                                           GlowRadius="4"
                                            Fill="{StaticResource ScMfd.BackgroundBrush}"
                                            Stroke="{StaticResource ScMfd.AccentBrush}"
                                            StrokeThickness="1" />
