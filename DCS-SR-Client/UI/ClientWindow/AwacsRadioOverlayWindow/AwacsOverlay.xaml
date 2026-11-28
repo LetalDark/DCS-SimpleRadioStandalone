@@ -14,7 +14,7 @@
     Background="#444"
     Opacity="1.0"
     ResizeMode="CanResizeWithGrip"
-    Style="{x:Null}"
+    Style="{StaticResource ScMfd.Window}"
     Topmost="True"
     WindowStyle="None">
 
@@ -66,7 +66,7 @@
                     Margin="0,0,2,0"
                     VerticalAlignment="Center"
                     Click="Button_Settings"
-                    Style="{StaticResource DarkStyle-Button}"
+                    Style="{StaticResource ScMfd.Button}"
                     ToolTip="Ajustes">
                 <Button.Content>
                     <Grid Width="10" Height="10">
@@ -82,7 +82,7 @@
                     Margin="0,0,0,0"
                     VerticalAlignment="Center"
                     Click="Button_Minimise"
-                    Style="{StaticResource DarkStyle-Button}">
+                    Style="{StaticResource ScMfd.Button}">
                 <Button.Content>
                     <Grid Width="10" Height="10">
                         <TextBlock HorizontalAlignment="Center"
@@ -99,7 +99,7 @@
                     Margin="2,0,5,0"
                     VerticalAlignment="Center"
                     Click="Button_Close"
-                    Style="{StaticResource DarkStyle-Button}">
+                    Style="{StaticResource ScMfd.Button}">
                 <Button.Content>
                     <Grid Width="10" Height="10">
                         <TextBlock HorizontalAlignment="Center"
@@ -170,7 +170,7 @@
                 HorizontalAlignment="Left"
                 Maximum="1.0"
                 Minimum="0.05"
-                Style="{x:Null}"
+                Style="{StaticResource ScMfd.Slider}"
                 ToolTip="{x:Static p:Resources.ToolTipOpacity}"
                 ValueChanged="windowOpacitySlider_ValueChanged"
                 Value="1.0" />
@@ -189,6 +189,6 @@
                 Click="ToggleGlobalSimultaneousTransmissionButton_Click"
                 Content="{x:Static p:Resources.OverlaySimulTransOFF}"
                 Margin="0,5,25,5"
-                Style="{StaticResource DarkStyle-Button}" />
+                Style="{StaticResource ScMfd.Button}" />
     </Grid>
 </Window>

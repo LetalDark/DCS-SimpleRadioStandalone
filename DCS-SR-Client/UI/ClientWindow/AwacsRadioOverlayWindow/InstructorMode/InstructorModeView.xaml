@@ -12,9 +12,9 @@
              d:DesignHeight="100"
              d:DesignWidth="135">
     <StackPanel HorizontalAlignment="Center"
-                Background="#444"
+                Background="Transparent"
                 Orientation="Vertical">
-        <ComboBox x:Name="FrequencyDropDown"
+        <ComboBox x:Name="FrequencyDropDown" Style="{StaticResource ScMfd.ComboBox}"
                   Width="135"
                   HorizontalAlignment="Center"
                   VerticalAlignment="Top"
@@ -28,7 +28,7 @@
         </ComboBox>
 
         <StackPanel HorizontalAlignment="Center"
-                    Background="#444"
+                    Background="Transparent"
                     Orientation="Horizontal">
             <Button Name="RefreshButton"
                     Width="60"
@@ -37,7 +37,7 @@
                     HorizontalAlignment="Center"
                     Command="{Binding Path=ReloadCommand}"
                     Content="{x:Static p:Resources.ReloadAircraft}"
-                    Style="{x:Null}" />
+                    Style="{StaticResource ScMfd.Button}" />
             <Button Name="CreateButton"
                     Width="60"
                     Height="20"
@@ -45,7 +45,7 @@
                     HorizontalAlignment="Center"
                     Command="{Binding Path=StopInstructorModeCommand}"
                     Content="{x:Static p:Resources.StopInstructorMode}"
-                    Style="{x:Null}" />
+                    Style="{StaticResource ScMfd.Button}" />
         </StackPanel>
     </StackPanel>
 </UserControl>

@@ -13,9 +13,9 @@
     d:DesignWidth="135"
     mc:Ignorable="d">
     <StackPanel HorizontalAlignment="Center"
-                Background="#444"
+                Background="Transparent"
                 Orientation="Vertical">
-        <ComboBox x:Name="FrequencyDropDown"
+        <ComboBox x:Name="FrequencyDropDown" Style="{StaticResource ScMfd.ComboBox}"
                   Width="135"
                   HorizontalAlignment="Center"
                   VerticalAlignment="Top"
@@ -29,7 +29,7 @@
         </ComboBox>
 
         <StackPanel HorizontalAlignment="Center"
-                    Background="#444"
+                    Background="Transparent"
                     Orientation="Horizontal">
             <Button Name="ReloadButton"
                     Width="50"
@@ -38,7 +38,7 @@
                     HorizontalAlignment="Center"
                     Command="{Binding Path=ReloadCommand}"
                     Content="{x:Static p:Resources.OverlayPresetReload}"
-                    Style="{x:Null}" />
+                    Style="{StaticResource ScMfd.Button}" />
             <Button Name="CreateButton"
                     Width="50"
                     Height="20"
@@ -47,7 +47,7 @@
                     Visibility="{Binding Path=ShowPresetCreate}"
                     Command="{Binding Path=PresetCreateCommand}"
                     Content="{x:Static p:Resources.OverlayPresetCreate}"
-                    Style="{x:Null}" />
+                    Style="{StaticResource ScMfd.Button}" />
         </StackPanel>
     </StackPanel>
 </UserControl>

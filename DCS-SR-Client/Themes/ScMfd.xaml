@@ -1,0 +1,459 @@
+<!--  SC-Radio: tema MFD (cabina de Star Citizen) para el panel AWACS / GCI.
+      Solo recursos con clave "ScMfd.*": ninguna ventana cambia si no los pide por nombre.
+      Se une en App.xaml. El panel (AwacsOverlay.xaml, AwacsRadioControlGroup.xaml, AwacsIntercomControlGroup.xaml
+      y las vistas de canales/instructor) solo cambia sus referencias de estilo hacia estas claves.
+      Ayudas en C#: Themes/ScRadioMfd.cs.  -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
+                    mc:Ignorable="po"
+                    xmlns:themes="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.Themes"
+                    xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit">
+
+    <!--  Colores  -->
+    <Color x:Key="ScMfd.BackgroundColor">#05090C</Color>
+    <Color x:Key="ScMfd.PanelColor">#08121A</Color>
+    <Color x:Key="ScMfd.ControlColor">#0B1A22</Color>
+    <Color x:Key="ScMfd.AccentColor">#3FE0F0</Color>
+    <Color x:Key="ScMfd.AccentDimColor">#1E6C78</Color>
+    <Color x:Key="ScMfd.AccentFaintColor">#123A42</Color>
+    <Color x:Key="ScMfd.AccentFillColor">#4D3FE0F0</Color>
+    <Color x:Key="ScMfd.AccentHoverFillColor">#263FE0F0</Color>
+    <Color x:Key="ScMfd.AccentInnerGlowColor">#303FE0F0</Color>
+    <Color x:Key="ScMfd.TextColor">#CFF7FB</Color>
+    <Color x:Key="ScMfd.AmberColor">#FFB020</Color>
+    <Color x:Key="ScMfd.AmberFillColor">#4DFFB020</Color>
+    <Color x:Key="ScMfd.RedColor">#FF3B3B</Color>
+    <Color x:Key="ScMfd.RedFillColor">#4DFF3B3B</Color>
+
+    <!--  Pinceles  -->
+    <SolidColorBrush x:Key="ScMfd.BackgroundBrush" po:Freeze="True" Color="{StaticResource ScMfd.BackgroundColor}" />
+    <SolidColorBrush x:Key="ScMfd.PanelBrush" po:Freeze="True" Color="{StaticResource ScMfd.PanelColor}" />
+    <SolidColorBrush x:Key="ScMfd.ControlBrush" po:Freeze="True" Color="{StaticResource ScMfd.ControlColor}" />
+    <SolidColorBrush x:Key="ScMfd.AccentBrush" po:Freeze="True" Color="{StaticResource ScMfd.AccentColor}" />
+    <SolidColorBrush x:Key="ScMfd.AccentDimBrush" po:Freeze="True" Color="{StaticResource ScMfd.AccentDimColor}" />
+    <SolidColorBrush x:Key="ScMfd.AccentFaintBrush" po:Freeze="True" Color="{StaticResource ScMfd.AccentFaintColor}" />
+    <SolidColorBrush x:Key="ScMfd.AccentFillBrush" po:Freeze="True" Color="{StaticResource ScMfd.AccentFillColor}" />
+    <SolidColorBrush x:Key="ScMfd.AccentHoverFillBrush" po:Freeze="True" Color="{StaticResource ScMfd.AccentHoverFillColor}" />
+    <SolidColorBrush x:Key="ScMfd.AccentInnerGlowBrush" po:Freeze="True" Color="{StaticResource ScMfd.AccentInnerGlowColor}" />
+    <SolidColorBrush x:Key="ScMfd.TextBrush" po:Freeze="True" Color="{StaticResource ScMfd.TextColor}" />
+    <SolidColorBrush x:Key="ScMfd.AmberBrush" po:Freeze="True" Color="{StaticResource ScMfd.AmberColor}" />
+    <SolidColorBrush x:Key="ScMfd.AmberFillBrush" po:Freeze="True" Color="{StaticResource ScMfd.AmberFillColor}" />
+    <SolidColorBrush x:Key="ScMfd.RedBrush" po:Freeze="True" Color="{StaticResource ScMfd.RedColor}" />
+    <SolidColorBrush x:Key="ScMfd.RedFillBrush" po:Freeze="True" Color="{StaticResource ScMfd.RedFillColor}" />
+
+    <!--  Resplandores (los justos: con ventana transparente WPF los dibuja por software)  -->
+    <DropShadowEffect x:Key="ScMfd.Glow" po:Freeze="True" BlurRadius="6" Opacity="0.55" ShadowDepth="0" Color="{StaticResource ScMfd.AccentColor}" />
+    <DropShadowEffect x:Key="ScMfd.GlowStrong" po:Freeze="True" BlurRadius="8" Opacity="0.9" ShadowDepth="0" Color="{StaticResource ScMfd.AccentColor}" />
+    <DropShadowEffect x:Key="ScMfd.GlowAmber" po:Freeze="True" BlurRadius="6" Opacity="0.7" ShadowDepth="0" Color="{StaticResource ScMfd.AmberColor}" />
+    <DropShadowEffect x:Key="ScMfd.GlowRed" po:Freeze="True" BlurRadius="6" Opacity="0.7" ShadowDepth="0" Color="{StaticResource ScMfd.RedColor}" />
+    <DropShadowEffect x:Key="ScMfd.TextGlow" po:Freeze="True" BlurRadius="5" Opacity="0.5" ShadowDepth="0" Color="{StaticResource ScMfd.AccentColor}" />
+
+    <themes:ScRadioGlowConverter x:Key="ScMfd.GlowConverter" />
+    <themes:ScRadioUpperConverter x:Key="ScMfd.UpperConverter" />
+
+    <FontFamily x:Key="ScMfd.Font">Bahnschrift, Segoe UI</FontFamily>
+
+    <!--  Ventana: fondo casi negro, marco cian fino con brillo interior y esquinas cortadas  -->
+    <Style x:Key="ScMfd.Window" TargetType="{x:Type Window}">
+        <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />
+        <Setter Property="Foreground" Value="{StaticResource ScMfd.TextBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Window}">
+                    <Grid>
+                        <themes:ScRadioChamfer CutBottomLeft="12"
+                                               CutTopLeft="12"
+                                               Fill="{StaticResource ScMfd.BackgroundBrush}"
+                                               Stroke="{StaticResource ScMfd.AccentBrush}"
+                                               StrokeThickness="1" />
+                        <themes:ScRadioChamfer Margin="1"
+                                               CutBottomLeft="11"
+                                               CutTopLeft="11"
+                                               IsHitTestVisible="False"
+                                               Stroke="{StaticResource ScMfd.AccentInnerGlowBrush}"
+                                               StrokeThickness="3" />
+                        <AdornerDecorator>
+                            <ContentPresenter />
+                        </AdornerDecorator>
+                        <ResizeGrip x:Name="WindowResizeGrip"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom"
+                                    Foreground="{StaticResource ScMfd.AccentDimBrush}"
+                                    IsTabStop="False"
+                                    Visibility="Collapsed" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="ResizeMode" Value="CanResizeWithGrip" />
+                                <Condition Property="WindowState" Value="Normal" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="WindowResizeGrip" Property="Visibility" Value="Visible" />
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  Pestanas (Radio / Enc / Ch.): botones rectangulares con borde iluminado, la activa rellena  -->
+    <Style x:Key="ScMfd.TabItem" TargetType="{x:Type TabItem}">
+        <Setter Property="Margin" Value="0,0,2,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TabItem}">
+                    <Grid>
+                        <themes:ScRadioChamfer x:Name="Frame"
+                                               CutTopRight="4"
+                                               Fill="{StaticResource ScMfd.ControlBrush}"
+                                               Stroke="{StaticResource ScMfd.AccentDimBrush}"
+                                               StrokeThickness="1" />
+                        <ContentPresenter x:Name="ContentSite"
+                                          Margin="2,0,3,0"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          ContentSource="Header" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AccentBrush}" />
+                            <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AccentHoverFillBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AccentBrush}" />
+                            <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AccentFillBrush}" />
+                            <Setter TargetName="Frame" Property="Effect" Value="{StaticResource ScMfd.Glow}" />
+                            <Setter Property="Panel.ZIndex" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  Panel de cada radio: marco cian fino con resplandor y esquinas cortadas  -->
+    <Style x:Key="ScMfd.TabControl" TargetType="{x:Type TabControl}">
+        <Setter Property="Foreground" Value="{StaticResource ScMfd.TextBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TabControl}">
+                    <Grid KeyboardNavigation.TabNavigation="Local" SnapsToDevicePixels="True">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TabPanel x:Name="HeaderPanel"
+                                  Grid.Row="0"
+                                  Margin="1,1,1,1"
+                                  Panel.ZIndex="1"
+                                  IsItemsHost="True"
+                                  KeyboardNavigation.TabIndex="1" />
+                        <Grid Grid.Row="1" Margin="1,0,1,1">
+                            <themes:ScRadioChamfer CutBottomLeft="6"
+                                                   CutTopRight="6"
+                                                   Effect="{StaticResource ScMfd.Glow}"
+                                                   Fill="{StaticResource ScMfd.PanelBrush}"
+                                                   Stroke="{StaticResource ScMfd.AccentBrush}"
+                                                   StrokeThickness="1" />
+                            <ContentPresenter x:Name="PART_SelectedContentHost"
+                                              Margin="2,1,1,1"
+                                              ContentSource="SelectedContent"
+                                              KeyboardNavigation.DirectionalNavigation="Contained"
+                                              KeyboardNavigation.TabIndex="2"
+                                              KeyboardNavigation.TabNavigation="Local" />
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  Botones (flechas de frecuencia, RT, ST, ajustes, Simul. Transmission, Enable...)  -->
+    <Style x:Key="ScMfd.Button" TargetType="{x:Type Button}">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Background" Value="{StaticResource ScMfd.ControlBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource ScMfd.AccentDimBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource ScMfd.TextBrush}" />
+        <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Padding" Value="1" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Grid>
+                        <themes:ScRadioChamfer x:Name="Frame"
+                                               CutBottomRight="3"
+                                               CutTopLeft="3"
+                                               Fill="{TemplateBinding Background}"
+                                               Stroke="{TemplateBinding BorderBrush}"
+                                               StrokeThickness="1" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          RecognizesAccessKey="True"
+                                          SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <!--  Activo: el code-behind de upstream marca ST/Simul. en naranja y RT en rojo (color del texto);
+                              aqui se traduce en marco iluminado y relleno ambar / rojo  -->
+                        <DataTrigger Binding="{Binding Foreground.Color, RelativeSource={RelativeSource TemplatedParent}}">
+                            <DataTrigger.Value>
+                                <Color>Orange</Color>
+                            </DataTrigger.Value>
+                            <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AmberFillBrush}" />
+                            <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AmberBrush}" />
+                            <Setter TargetName="Frame" Property="Effect" Value="{StaticResource ScMfd.GlowAmber}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Foreground.Color, RelativeSource={RelativeSource TemplatedParent}}">
+                            <DataTrigger.Value>
+                                <Color>Red</Color>
+                            </DataTrigger.Value>
+                            <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.RedFillBrush}" />
+                            <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.RedBrush}" />
+                            <Setter TargetName="Frame" Property="Effect" Value="{StaticResource ScMfd.GlowRed}" />
+                        </DataTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AccentBrush}" />
+                            <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AccentHoverFillBrush}" />
+                            <Setter TargetName="Frame" Property="Effect" Value="{StaticResource ScMfd.GlowStrong}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AccentFillBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AccentFaintBrush}" />
+                            <Setter TargetName="Frame" Property="Effect" Value="{x:Null}" />
+                            <Setter Property="Opacity" Value="0.55" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  Display de frecuencia / modulacion: texto cian luminoso (el verde LCD que pone el code-behind se cambia con ScRadioMfd.LcdText)  -->
+    <Style x:Key="ScMfd.DisplayTextBox" TargetType="{x:Type TextBox}">
+        <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Effect" Value="{StaticResource ScMfd.TextGlow}" />
+        <Setter Property="themes:ScRadioMfd.LcdText" Value="True" />
+    </Style>
+
+    <Style x:Key="ScMfd.DisplayText" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Effect" Value="{StaticResource ScMfd.TextGlow}" />
+        <Setter Property="themes:ScRadioMfd.LcdText" Value="True" />
+    </Style>
+
+    <!--  Etiquetas en MAYUSCULAS (nombre de la radio / canal en la pestana)  -->
+    <Style x:Key="ScMfd.UpperLabel" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />
+        <Setter Property="themes:ScRadioMfd.UpperCase" Value="True" />
+    </Style>
+
+    <!--  Indicadores de estado: el code-behind les pone su color; el tema lo aviva y les da brillo del mismo color  -->
+    <Style x:Key="ScMfd.StatusLed" TargetType="{x:Type Ellipse}">
+        <Setter Property="themes:ScRadioMfd.Led" Value="True" />
+        <Setter Property="Effect" Value="{Binding Fill, RelativeSource={RelativeSource Self}, Converter={StaticResource ScMfd.GlowConverter}}" />
+    </Style>
+
+    <!--  Sliders finos cian  -->
+    <Style x:Key="ScMfd.SliderRepeatButton" TargetType="{x:Type RepeatButton}">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type RepeatButton}">
+                    <Grid Background="Transparent">
+                        <Rectangle Height="2" VerticalAlignment="Center" Fill="{TemplateBinding Background}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ScMfd.SliderThumb" TargetType="{x:Type Thumb}">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Width" Value="6" />
+        <Setter Property="Height" Value="12" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Thumb}">
+                    <themes:ScRadioChamfer x:Name="Frame"
+                                           CutBottomRight="2"
+                                           CutTopLeft="2"
+                                           Effect="{StaticResource ScMfd.Glow}"
+                                           Fill="{StaticResource ScMfd.BackgroundBrush}"
+                                           Stroke="{StaticResource ScMfd.AccentBrush}"
+                                           StrokeThickness="1" />
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ScMfd.Slider" TargetType="{x:Type Slider}">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Slider}">
+                    <Grid Background="Transparent">
+                        <Rectangle Height="2"
+                                   Margin="3,0"
+                                   VerticalAlignment="Center"
+                                   Fill="{StaticResource ScMfd.AccentFaintBrush}" />
+                        <Track x:Name="PART_Track">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Background="{StaticResource ScMfd.AccentBrush}"
+                                              Command="{x:Static Slider.DecreaseLarge}"
+                                              Style="{StaticResource ScMfd.SliderRepeatButton}" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource ScMfd.SliderThumb}" />
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Background="Transparent"
+                                              Command="{x:Static Slider.IncreaseLarge}"
+                                              Style="{StaticResource ScMfd.SliderRepeatButton}" />
+                            </Track.IncreaseRepeatButton>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  Desplegable de canales (pestana Ch.): marco cian, nombres en MAYUSCULAS  -->
+    <Style x:Key="ScMfd.ComboBoxItem" TargetType="{x:Type ComboBoxItem}">
+        <Setter Property="Foreground" Value="{StaticResource ScMfd.TextBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+                    <Border x:Name="Bd" Background="Transparent" Padding="4,1">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource ScMfd.AccentHoverFillBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource ScMfd.AccentFillBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ScMfd.ComboBox" TargetType="{x:Type ComboBox}">
+        <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{StaticResource ScMfd.TextBrush}" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource ScMfd.ComboBoxItem}" />
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Converter={StaticResource ScMfd.UpperConverter}}" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ComboBox}">
+                    <Grid>
+                        <ToggleButton x:Name="ToggleButton"
+                                      ClickMode="Press"
+                                      Focusable="False"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                    <Grid>
+                                        <themes:ScRadioChamfer x:Name="Frame"
+                                                               CutBottomRight="4"
+                                                               CutTopLeft="4"
+                                                               Fill="{StaticResource ScMfd.ControlBrush}"
+                                                               Stroke="{StaticResource ScMfd.AccentDimBrush}"
+                                                               StrokeThickness="1" />
+                                        <Path Margin="0,0,6,0"
+                                              HorizontalAlignment="Right"
+                                              VerticalAlignment="Center"
+                                              Data="M 0 0 L 8 0 L 4 5 Z"
+                                              Fill="{StaticResource ScMfd.AccentBrush}" />
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AccentBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AccentBrush}" />
+                                            <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AccentHoverFillBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter Margin="6,0,20,0"
+                                          HorizontalAlignment="Left"
+                                          VerticalAlignment="Center"
+                                          Content="{TemplateBinding SelectionBoxItem}"
+                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          IsHitTestVisible="False" />
+                        <Popup x:Name="PART_Popup"
+                               AllowsTransparency="True"
+                               IsOpen="{TemplateBinding IsDropDownOpen}"
+                               Placement="Bottom"
+                               PopupAnimation="None"
+                               StaysOpen="False">
+                            <Grid MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                <Border Background="{StaticResource ScMfd.BackgroundBrush}"
+                                        BorderBrush="{StaticResource ScMfd.AccentBrush}"
+                                        BorderThickness="1">
+                                    <ScrollViewer>
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Grid>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+
+    <!--  Selector numerico (clave de cifrado, numero de intercom)  -->
+    <Style x:Key="ScMfd.UpDown" TargetType="{x:Type xctk:IntegerUpDown}">
+        <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />
+        <Setter Property="Background" Value="{StaticResource ScMfd.ControlBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource ScMfd.TextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource ScMfd.AccentDimBrush}" />
+    </Style>
+
+</ResourceDictionary>

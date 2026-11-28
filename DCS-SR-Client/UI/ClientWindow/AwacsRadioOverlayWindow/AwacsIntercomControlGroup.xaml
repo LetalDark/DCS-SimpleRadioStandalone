@@ -18,7 +18,7 @@
                    FontSize="10"
                    Foreground="#E7E7E7"
                    Padding="0"
-                   Style="{x:Null}"
+                   Style="{StaticResource ScMfd.UpperLabel}"
                    Text="{x:Static p:Resources.OverlayIntercom}"
                    TextAlignment="Center" />
 
@@ -31,7 +31,7 @@
                  Fill="#FF9900"
                  MouseDown="RadioSelectSwitch"
                  Stroke="Black"
-                 Style="{x:Null}"
+                 Style="{StaticResource ScMfd.StatusLed}"
                  ToolTip="{x:Static p:Resources.ToolTipSelectedRadio}" />
         <Slider x:Name="RadioVolume"
                 Width="115"
@@ -39,11 +39,11 @@
                 Margin="2"
                 IsEnabled="False"
                 Maximum="100"
-                Style="{x:Null}"
+                Style="{StaticResource ScMfd.Slider}"
                 Thumb.DragCompleted="RadioVolume_DragCompleted"
                 Thumb.DragStarted="RadioVolume_DragStarted" />
 
-        <xctk:IntegerUpDown Name="IntercomNumberSpinner"
+        <xctk:IntegerUpDown Name="IntercomNumberSpinner" Style="{StaticResource ScMfd.UpDown}"
                             Width="50"
                             Height="20"
                             Margin="5"
