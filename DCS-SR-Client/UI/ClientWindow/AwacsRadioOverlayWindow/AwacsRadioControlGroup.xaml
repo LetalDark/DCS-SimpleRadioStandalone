@@ -66,7 +66,7 @@
                             Click="Up10_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource ScMfd.Button}"
+                            Style="{StaticResource ScMfd.ArrowUpButton}"
                             ToolTip="+10MHz" />
                     <Button x:Name="Up1"
                             Width="15"
@@ -76,7 +76,7 @@
                             Click="Up1_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource ScMfd.Button}"
+                            Style="{StaticResource ScMfd.ArrowUpButton}"
                             ToolTip="+1MHZ" />
                     <Button x:Name="Up01"
                             Width="15"
@@ -86,7 +86,7 @@
                             Click="Up01_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource ScMfd.Button}"
+                            Style="{StaticResource ScMfd.ArrowUpButton}"
                             ToolTip="+0.1MHz" />
                     <Button x:Name="Up001"
                             Width="15"
@@ -96,7 +96,7 @@
                             Click="Up001_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource ScMfd.Button}"
+                            Style="{StaticResource ScMfd.ArrowUpButton}"
                             ToolTip="+0.01MHz" />
                     <Button x:Name="Up0001"
                             Width="15"
@@ -106,7 +106,7 @@
                             Click="Up0001_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource ScMfd.Button}"
+                            Style="{StaticResource ScMfd.ArrowUpButton}"
                             ToolTip="+0.01MHz" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
@@ -171,7 +171,7 @@
                             Click="Down10_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource ScMfd.Button}"
+                            Style="{StaticResource ScMfd.ArrowDownButton}"
                             ToolTip="-10MHZ" />
                     <Button x:Name="Down1"
                             Width="15"
@@ -181,7 +181,7 @@
                             Click="Down1_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource ScMfd.Button}"
+                            Style="{StaticResource ScMfd.ArrowDownButton}"
                             ToolTip="-1MHz" />
                     <Button x:Name="Down01"
                             Width="15"
@@ -191,7 +191,7 @@
                             Click="Down01_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource ScMfd.Button}"
+                            Style="{StaticResource ScMfd.ArrowDownButton}"
                             ToolTip="-0.1MHz" />
                     <Button x:Name="Down001"
                             Width="15"
@@ -201,7 +201,7 @@
                             Click="Down001_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource ScMfd.Button}"
+                            Style="{StaticResource ScMfd.ArrowDownButton}"
                             ToolTip="-0.01MHz" />
                     <Button x:Name="Down0001"
                             Width="15"
@@ -211,7 +211,7 @@
                             Click="Down0001_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource ScMfd.Button}"
+                            Style="{StaticResource ScMfd.ArrowDownButton}"
                             ToolTip="-0.01MHz" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">

@@ -196,6 +196,16 @@
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                           RecognizesAccessKey="True"
                                           SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        <!--  Flecha pequena (solo los botones de frecuencia, via ScRadioMfd.Arrow); sin Effect  -->
+                        <Path Data="{TemplateBinding themes:ScRadioMfd.Arrow}"
+                              Width="7"
+                              Height="4"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Fill="{StaticResource ScMfd.AccentBrush}"
+                              IsHitTestVisible="False"
+                              SnapsToDevicePixels="True"
+                              Stretch="Fill" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <!--  Activo: el code-behind de upstream marca ST/Simul. en naranja y RT en rojo (color del texto);
@@ -235,6 +245,15 @@
         </Setter>
     </Style>
 
+    <!--  Botones de frecuencia del panel AWACS: mismo estilo con una flecha cian (la pone la plantilla; el Content, que upstream deja vacio, no se usa)  -->
+    <StreamGeometry x:Key="ScMfd.ArrowUpGeometry" po:Freeze="True">M 0,4 L 3.5,0 L 7,4 Z</StreamGeometry>
+    <StreamGeometry x:Key="ScMfd.ArrowDownGeometry" po:Freeze="True">M 0,0 L 7,0 L 3.5,4 Z</StreamGeometry>
+    <Style x:Key="ScMfd.ArrowUpButton" BasedOn="{StaticResource ScMfd.Button}" TargetType="{x:Type Button}">
+        <Setter Property="themes:ScRadioMfd.Arrow" Value="{StaticResource ScMfd.ArrowUpGeometry}" />
+    </Style>
+    <Style x:Key="ScMfd.ArrowDownButton" BasedOn="{StaticResource ScMfd.Button}" TargetType="{x:Type Button}">
+        <Setter Property="themes:ScRadioMfd.Arrow" Value="{StaticResource ScMfd.ArrowDownGeometry}" />
+    </Style>
     <!--  Display de frecuencia / modulacion: texto cian (el verde LCD que pone el code-behind se cambia con ScRadioMfd.LcdText, que tambien pone el halo de fondo)  -->
     <Style x:Key="ScMfd.DisplayTextBox" TargetType="{x:Type TextBox}">
         <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />

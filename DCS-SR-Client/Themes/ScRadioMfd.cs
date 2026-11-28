@@ -189,6 +189,12 @@ public static class ScRadioMfd
     public static readonly DependencyProperty UpperCaseProperty = DependencyProperty.RegisterAttached(
         "UpperCase", typeof(bool), typeof(ScRadioMfd), new PropertyMetadata(false, OnUpperCaseChanged));
 
+    // Flecha que dibuja la plantilla de ScMfd.Button sobre el boton (null = ninguna). La usan ScMfd.ArrowUpButton / ArrowDownButton.
+    public static readonly DependencyProperty ArrowProperty = DependencyProperty.RegisterAttached(
+        "Arrow", typeof(Geometry), typeof(ScRadioMfd), new PropertyMetadata(null));
+
+    public static Geometry GetArrow(DependencyObject d) => (Geometry)d.GetValue(ArrowProperty);
+    public static void SetArrow(DependencyObject d, Geometry value) => d.SetValue(ArrowProperty, value);
     public static bool GetLcdText(DependencyObject d) => (bool)d.GetValue(LcdTextProperty);
     public static void SetLcdText(DependencyObject d, bool value) => d.SetValue(LcdTextProperty, value);
     public static bool GetLed(DependencyObject d) => (bool)d.GetValue(LedProperty);
