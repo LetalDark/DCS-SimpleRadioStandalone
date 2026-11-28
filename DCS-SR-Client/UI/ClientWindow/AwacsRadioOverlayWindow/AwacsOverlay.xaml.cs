@@ -162,14 +162,23 @@ public partial class AwaRadioOverlayWindow : Window
     }
 
 
+    // SC-Radio: el panel de radios es la ventana principal; su X cierra SRS entero.
     private void Button_Close(object sender, RoutedEventArgs e)
     {
-        Close();
+        if (Application.Current.MainWindow is MainWindow main) main.ScRadioExit();
+        else Close();
+    }
+
+    // SC-Radio: boton de ajustes, abre la ventana principal de SRS.
+    private void Button_Settings(object sender, RoutedEventArgs e)
+    {
+        (Application.Current.MainWindow as MainWindow)?.ScRadioShowSettings();
     }
 
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        (Application.Current.MainWindow as MainWindow)?.ScRadioOnRadioPanelClosed();
         //TODO reset the state for the radios, remove intercom mode and clear the selected intercom radios
        
         //TODO force a radio resync so it goes back to normal radio if there were entries in the instructor intercom units list

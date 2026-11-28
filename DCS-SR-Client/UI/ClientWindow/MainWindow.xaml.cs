@@ -76,6 +76,15 @@ public partial class MainWindow : MetroWindow
 
         FavouriteServersView.DataContext = ((MainWindowViewModel)DataContext).FavouriteServersViewModel;
 
+        // SC-Radio: al arrancar se ve el panel de radios (overlay AWACS) y esta ventana queda oculta como "Ajustes".
+        // Arranca minimizada y fuera de la barra de tareas para que no parpadee antes de ocultarla.
+        WindowState = WindowState.Minimized;
+        ShowInTaskbar = false;
+        Loaded += ScRadioShowRadioPanelOnStartup;
+
+        // SC-Radio: no buscar actualizaciones oficiales al arrancar. Nuestra version llega por SRS-Launcher,
+        // y con la cuota de la API de GitHub agotada esta comprobacion bloqueaba la ventana ~15 minutos.
+#if SCRADIO_CHECK_UPSTREAM_UPDATES
         //TODO make this a singleton with a callback to check for updates
         var updateStatus = Task.Run(async () => await UpdaterChecker.Instance.CheckForUpdateAsync(_globalSettings.GetClientSettingBool(GlobalSettingsKeys.CheckForBetaUpdates)));
         updateStatus.Wait();
@@ -117,6 +126,7 @@ public partial class MainWindow : MetroWindow
                     { UseShellExecute = true });
             }
         }
+#endif
 
 
         //TODO move this
@@ -250,8 +260,75 @@ public partial class MainWindow : MetroWindow
         }
     }
 
+    // ---- SC-Radio: el panel de radios es la ventana principal y esta ventana hace de "Ajustes" ----
+
+    private bool _scRadioExitRequested;
+
+    private void ScRadioShowRadioPanelOnStartup(object sender, RoutedEventArgs e)
+    {
+        Loaded -= ScRadioShowRadioPanelOnStartup;
+
+        // Hide() dentro de Loaded no tiene efecto (Show() aun no ha terminado); se hace justo despues.
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            Hide();
+            WindowState = WindowState.Normal;
+            ShowInTaskbar = true;
+
+            ((MainWindowViewModel)DataContext).AwacsRadioOverlayCommand.Execute(null);
+        }));
+    }
+
+    // Boton de ajustes del panel de radios.
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    public void ScRadioShowSettings()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+
+        // La ventana se oculto estando minimizada al arrancar: WPF cree que esta "Normal",
+        // pero Windows la vuelve a mostrar minimizada. Se restaura directamente.
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (IsIconic(hwnd)) ShowWindow(hwnd, 9 /* SW_RESTORE */);
+
+        // Traerla delante aunque este detras de otras ventanas.
+        Topmost = true;
+        Topmost = false;
+        Activate();
+    }
+
+    // Cerrar el panel de radios (X) o "Quit" en la bandeja cierra SRS entero.
+    public void ScRadioExit()
+    {
+        _scRadioExitRequested = true;
+        Close();
+    }
+
+    // Si el panel se cierra de otra forma (atajo de teclado, cambio al overlay normal),
+    // se vuelve a mostrar esta ventana para que SRS nunca quede sin ninguna ventana visible.
+    public void ScRadioOnRadioPanelClosed()
+    {
+        if (!_scRadioExitRequested && !IsVisible) ScRadioShowSettings();
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
+        // SC-Radio: con el panel de radios abierto, cerrar "Ajustes" solo la oculta.
+        if (!_scRadioExitRequested && ((MainWindowViewModel)DataContext).IsAwacsOverlayOpen)
+        {
+            e.Cancel = true;
+            // Hide() dentro de Closing no tiene efecto; se ejecuta justo despues.
+            Dispatcher.BeginInvoke(new Action(Hide));
+            return;
+        }
+
+        _scRadioExitRequested = true;
+
         ((MainWindowViewModel)DataContext).OnClosing();
 
         _globalSettings.SetPositionSetting(GlobalSettingsKeys.ClientX, Left);

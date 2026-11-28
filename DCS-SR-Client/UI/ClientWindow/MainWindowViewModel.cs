@@ -148,6 +148,9 @@ public class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCPClientSt
 
     public DelegateCommand AwacsRadioOverlayCommand { get; set; }
 
+    // SC-Radio: para saber si cerrar "Ajustes" debe ocultarla (panel abierto) o cerrar SRS.
+    public bool IsAwacsOverlayOpen => _awacsRadioOverlay is { IsVisible: true };
+
     public ClientStateSingleton ClientState { get; } = ClientStateSingleton.Instance;
     public ConnectedClientsSingleton Clients { get; } = ConnectedClientsSingleton.Instance;
     public AudioInputSingleton AudioInput { get; } = AudioInputSingleton.Instance;

@@ -52,7 +52,7 @@
                     HorizontalAlignment="Right"
                     Orientation="Horizontal">
             <TextBlock Name="ControlText"
-                       Width="660"
+                       Width="643"
                        Height="15"
                        Margin="5,0,0,0"
                        VerticalAlignment="Center"
@@ -60,6 +60,24 @@
                        Foreground="#E7E7E7"
                        Padding="0"
                        Text="{x:Static p:Resources.OverlayAwacsPanel}" />
+            <!--  SC-Radio: boton de ajustes (abre la ventana principal de SRS)  -->
+            <Button x:Name="ScRadioSettingsButton"
+                    Height="15"
+                    Margin="0,0,2,0"
+                    VerticalAlignment="Center"
+                    Click="Button_Settings"
+                    Style="{StaticResource DarkStyle-Button}"
+                    ToolTip="Ajustes">
+                <Button.Content>
+                    <Grid Width="10" Height="10">
+                        <TextBlock HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="10"
+                                   Text="&#xE713;" />
+                    </Grid>
+                </Button.Content>
+            </Button>
             <Button Height="15"
                     Margin="0,0,0,0"
                     VerticalAlignment="Center"

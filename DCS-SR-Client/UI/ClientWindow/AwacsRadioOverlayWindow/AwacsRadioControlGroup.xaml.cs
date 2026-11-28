@@ -328,7 +328,8 @@ public partial class RadioControlGroup : UserControl
         {
             RadioActive.Fill = new SolidColorBrush(Colors.Red);
             RadioLabel.Text = Properties.Resources.OverlayNoRadio;
-            RadioFrequency.Text = Properties.Resources.ValueUnknown;
+            RadioFrequency.Text = "No conectado"; // SC-Radio: antes "Unknown"
+            ScRadioWideStatusText(true);
 
             RadioMetaData.Text = "";
 
@@ -346,6 +347,8 @@ public partial class RadioControlGroup : UserControl
         {
             var currentRadio = dcsPlayerRadioInfo.radios[RadioId];
             var transmitting = _clientStateSingleton.RadioSendingState;
+
+            ScRadioWideStatusText(false);
 
             if (transmitting.IsSending)
             {
@@ -368,7 +371,8 @@ public partial class RadioControlGroup : UserControl
             {
                 RadioActive.Fill = new SolidColorBrush(Colors.Red);
                 RadioLabel.Text = Properties.Resources.OverlayNoRadio;
-                RadioFrequency.Text = Properties.Resources.ValueUnknown;
+                RadioFrequency.Text = "Sin radio"; // SC-Radio: conectado pero esta radio no existe o esta apagada
+                ScRadioWideStatusText(true);
                 RadioMetaData.Text = "";
 
 
@@ -610,6 +614,14 @@ public partial class RadioControlGroup : UserControl
         }
     }
 
+
+    // SC-Radio: los textos de estado ("No conectado", "Sin radio") no caben en los 60 px de la frecuencia;
+    // mientras se muestran, la frecuencia ocupa tambien el hueco de la modulacion (60 + 80 px).
+    private void ScRadioWideStatusText(bool wide)
+    {
+        RadioFrequency.Width = wide ? 140 : 60;
+        RadioMetaData.Width = wide ? 0 : 80;
+    }
 
     internal void RepaintRadioReceive()
     {

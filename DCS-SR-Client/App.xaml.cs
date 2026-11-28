@@ -320,7 +320,9 @@ public partial class App : Application
 
     private void NotifyIcon_Quit(object sender, EventArgs args)
     {
-        MainWindow?.Close();
+        // SC-Radio: "Quit" cierra SRS aunque el panel de radios este abierto.
+        if (MainWindow is UI.ClientWindow.MainWindow main) main.ScRadioExit();
+        else MainWindow?.Close();
     }
     protected override void OnStartup(StartupEventArgs e)
     {
