@@ -12,7 +12,7 @@
 
     <TabControl x:Name="TabControl"
                 Background="#444"
-                Style="{x:Null}">
+                Style="{StaticResource ScMfd.TabControl}">
 
         <TabControl.Resources>
             <Style TargetType="TabItem">
@@ -44,9 +44,9 @@
             </Style>
         </TabControl.Resources>
 
-        <TabItem>
+        <TabItem Style="{StaticResource ScMfd.TabItem}">
             <TabItem.Header>
-                <TextBlock x:Name="RadioLabel"
+                <TextBlock x:Name="RadioLabel" Style="{StaticResource ScMfd.UpperLabel}"
                            Margin="3,0,3,0"
                            FontSize="10"
                            Foreground="#E7E7E7"
@@ -66,7 +66,7 @@
                             Click="Up10_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource DarkStyle-Button}"
+                            Style="{StaticResource ScMfd.ArrowUpButton}"
                             ToolTip="+10MHz" />
                     <Button x:Name="Up1"
                             Width="15"
@@ -76,7 +76,7 @@
                             Click="Up1_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource DarkStyle-Button}"
+                            Style="{StaticResource ScMfd.ArrowUpButton}"
                             ToolTip="+1MHZ" />
                     <Button x:Name="Up01"
                             Width="15"
@@ -86,7 +86,7 @@
                             Click="Up01_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource DarkStyle-Button}"
+                            Style="{StaticResource ScMfd.ArrowUpButton}"
                             ToolTip="+0.1MHz" />
                     <Button x:Name="Up001"
                             Width="15"
@@ -96,7 +96,7 @@
                             Click="Up001_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource DarkStyle-Button}"
+                            Style="{StaticResource ScMfd.ArrowUpButton}"
                             ToolTip="+0.01MHz" />
                     <Button x:Name="Up0001"
                             Width="15"
@@ -106,7 +106,7 @@
                             Click="Up0001_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource DarkStyle-Button}"
+                            Style="{StaticResource ScMfd.ArrowUpButton}"
                             ToolTip="+0.01MHz" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
@@ -120,7 +120,7 @@
                              Foreground="#00FF00"
                              MouseDown="RadioFrequencyText_Click"
                              MouseRightButtonDown="RadioFrequencyText_RightClick"
-                             Style="{x:Null}"
+                             Style="{StaticResource ScMfd.DisplayTextBox}"
                              Text="000.000"
                              TextAlignment="Center"
                              TextWrapping="Wrap" />
@@ -133,7 +133,7 @@
                                Foreground="#00FF00"
                                MouseDown="RadioFrequencyText_Click"
                                MouseRightButtonDown="RadioFrequencyText_RightClick"
-                               Style="{x:Null}"
+                               Style="{StaticResource ScMfd.DisplayText}"
                                Text="AM"
                                TextAlignment="Center"
                                TextWrapping="NoWrap" />
@@ -144,7 +144,7 @@
                                VerticalAlignment="Center"
                                Background="Black"
                                Foreground="#00FF00"
-                               Style="{x:Null}"
+                               Style="{StaticResource ScMfd.DisplayText}"
                                Text="USER"
                                Visibility="Collapsed"
                                TextAlignment="Center"
@@ -159,7 +159,7 @@
                              Fill="#FF9900"
                              MouseDown="RadioSelectSwitch"
                              Stroke="Black"
-                             Style="{x:Null}"
+                             Style="{StaticResource ScMfd.StatusLed}"
                              ToolTip="{x:Static p:Resources.ToolTipSelectedRadio}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
@@ -171,7 +171,7 @@
                             Click="Down10_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource DarkStyle-Button}"
+                            Style="{StaticResource ScMfd.ArrowDownButton}"
                             ToolTip="-10MHZ" />
                     <Button x:Name="Down1"
                             Width="15"
@@ -181,7 +181,7 @@
                             Click="Down1_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource DarkStyle-Button}"
+                            Style="{StaticResource ScMfd.ArrowDownButton}"
                             ToolTip="-1MHz" />
                     <Button x:Name="Down01"
                             Width="15"
@@ -191,7 +191,7 @@
                             Click="Down01_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource DarkStyle-Button}"
+                            Style="{StaticResource ScMfd.ArrowDownButton}"
                             ToolTip="-0.1MHz" />
                     <Button x:Name="Down001"
                             Width="15"
@@ -201,7 +201,7 @@
                             Click="Down001_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource DarkStyle-Button}"
+                            Style="{StaticResource ScMfd.ArrowDownButton}"
                             ToolTip="-0.01MHz" />
                     <Button x:Name="Down0001"
                             Width="15"
@@ -211,7 +211,7 @@
                             Click="Down0001_Click"
                             Content=""
                             IsEnabled="False"
-                            Style="{StaticResource DarkStyle-Button}"
+                            Style="{StaticResource ScMfd.ArrowDownButton}"
                             ToolTip="-0.01MHz" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
@@ -221,7 +221,7 @@
                             Margin="2,2,0,0"
                             IsEnabled="False"
                             Maximum="100"
-                            Style="{x:Null}"
+                            Style="{StaticResource ScMfd.Slider}"
                             Thumb.DragCompleted="RadioVolume_DragCompleted"
                             Thumb.DragStarted="RadioVolume_DragStarted" />
                     <Button x:Name="Retransmit"
@@ -233,7 +233,7 @@
                             Content="RT"
                             IsEnabled="True"
                             Foreground="White"
-                            Style="{StaticResource DarkStyle-Button}"
+                            Style="{StaticResource ScMfd.Button}"
                             Click="RetransmitClick"
                             ToolTip="{x:Static p:Resources.ToolTipRetransmit}" />
 
@@ -246,13 +246,13 @@
                             Content="{x:Static p:Resources.OverlaySimulTransST}"
                             IsEnabled="True"
                             Foreground="White"
-                            Style="{StaticResource DarkStyle-Button}"
+                            Style="{StaticResource ScMfd.Button}"
                             Click="ToggleSimultaneousTransmissionButton_Click"
                             ToolTip="{x:Static p:Resources.ToolTipSimulTrans}" />
                 </StackPanel>
             </StackPanel>
         </TabItem>
-        <TabItem Name="EncryptionTab">
+        <TabItem Name="EncryptionTab" Style="{StaticResource ScMfd.TabItem}">
             <TabItem.Header>
                 <TextBlock Margin="3,0,3,0"
                            FontSize="10"
@@ -262,7 +262,7 @@
             </TabItem.Header>
 
             <WrapPanel HorizontalAlignment="Center"
-                       Background="#444"
+                       Background="Transparent"
                        Orientation="Vertical">
                 <TextBlock HorizontalAlignment="Center"
                            FontSize="10"
@@ -270,7 +270,7 @@
                            Text="{x:Static p:Resources.OverlayEncryptionKey}"
                            TextAlignment="Center" />
                 <WrapPanel Orientation="Horizontal">
-                    <xctk:IntegerUpDown Name="EncryptionKeySpinner"
+                    <xctk:IntegerUpDown Name="EncryptionKeySpinner" Style="{StaticResource ScMfd.UpDown}"
                                         Width="50"
                                         Height="20"
                                         Margin="5"
@@ -284,14 +284,14 @@
                             Margin="5"
                             Click="Encryption_ButtonClick"
                             Content="Enable"
-                            Style="{x:Null}" />
+                            Style="{StaticResource ScMfd.Button}" />
                 </WrapPanel>
 
             </WrapPanel>
 
         </TabItem>
 
-        <TabItem Name="ChannelTab">
+        <TabItem Name="ChannelTab" Style="{StaticResource ScMfd.TabItem}">
             <TabItem.Header>
                 <TextBlock Margin="3,0,3,0"
                            FontSize="10"
@@ -303,12 +303,12 @@
             <presetChannels1:PresetChannelsView x:Name="PresetChannelsView"
                                                 Width="120"
                                                 HorizontalAlignment="Center"
-                                                Background="#444"
+                                                Background="Transparent"
                                                 DataContext="{Binding ChannelViewModel,
                                                                      Mode=TwoWay}" />
 
         </TabItem>
-        <TabItem Name="InstructorTab" >
+        <TabItem Name="InstructorTab" Style="{StaticResource ScMfd.TabItem}">
             <TabItem.Header>
                 <TextBlock Margin="3,0,3,0"
                            FontSize="10"
@@ -319,7 +319,7 @@
             <instructorControls:InstructorModeView x:Name="InstructorModeView"
                                                 Width="120"
                                                 HorizontalAlignment="Center"
-                                                Background="#444"
+                                                Background="Transparent"
                                                 DataContext="{Binding InstructorModeViewModel,
                                                                      Mode=TwoWay}" />
            

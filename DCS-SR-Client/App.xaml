@@ -12,6 +12,8 @@
                     Source="pack://application:,,,/MahApps.Metro;component/Styles/Themes/Light.Blue.xaml" />
 
                 <ResourceDictionary Source="Themes\Styles.xaml" />
+                <!--  SC-Radio: tema MFD del panel AWACS  -->
+                <ResourceDictionary Source="Themes\ScMfd.xaml" />
 
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

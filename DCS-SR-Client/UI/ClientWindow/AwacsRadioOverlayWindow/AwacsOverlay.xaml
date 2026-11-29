@@ -6,18 +6,20 @@
     xmlns:awacsRadioOverlayWindow="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.AwacsRadioOverlayWindow"
     Name="RadioOverlayWin"
     Title="DCS-SimpleRadio"
-    Width="805"
-    Height="220"
-    MinWidth="805"
-    MinHeight="220"
+    Width="815"
+    Height="225"
+    MinWidth="815"
+    MinHeight="225"
     AllowsTransparency="True"
     Background="#444"
     Opacity="1.0"
     ResizeMode="CanResizeWithGrip"
-    Style="{x:Null}"
+    Style="{StaticResource ScMfd.Window}"
     Topmost="True"
     WindowStyle="None">
 
+    <!--  SC-Radio: ventana de 815x225 (upstream 805x220). Cada radio mide 160x80 fijo; con celdas de 163 x 85 el hueco
+          entre radios vecinas queda en 5 px (horizontal) y 7 px (vertical) en vez de 3 y 5, sin recortar su contenido.  -->
     <Grid Name="containerPanel"
           SizeChanged="containerPanel_SizeChanged"
           Style="{x:Null}">
@@ -66,7 +68,7 @@
                     Margin="0,0,2,0"
                     VerticalAlignment="Center"
                     Click="Button_Settings"
-                    Style="{StaticResource DarkStyle-Button}"
+                    Style="{StaticResource ScMfd.Button}"
                     ToolTip="Ajustes">
                 <Button.Content>
                     <Grid Width="10" Height="10">
@@ -82,7 +84,7 @@
                     Margin="0,0,0,0"
                     VerticalAlignment="Center"
                     Click="Button_Minimise"
-                    Style="{StaticResource DarkStyle-Button}">
+                    Style="{StaticResource ScMfd.Button}">
                 <Button.Content>
                     <Grid Width="10" Height="10">
                         <TextBlock HorizontalAlignment="Center"
@@ -99,7 +101,7 @@
                     Margin="2,0,5,0"
                     VerticalAlignment="Center"
                     Click="Button_Close"
-                    Style="{StaticResource DarkStyle-Button}">
+                    Style="{StaticResource ScMfd.Button}">
                 <Button.Content>
                     <Grid Width="10" Height="10">
                         <TextBlock HorizontalAlignment="Center"
@@ -170,7 +172,7 @@
                 HorizontalAlignment="Left"
                 Maximum="1.0"
                 Minimum="0.05"
-                Style="{x:Null}"
+                Style="{StaticResource ScMfd.Slider}"
                 ToolTip="{x:Static p:Resources.ToolTipOpacity}"
                 ValueChanged="windowOpacitySlider_ValueChanged"
                 Value="1.0" />
@@ -189,6 +191,6 @@
                 Click="ToggleGlobalSimultaneousTransmissionButton_Click"
                 Content="{x:Static p:Resources.OverlaySimulTransOFF}"
                 Margin="0,5,25,5"
-                Style="{StaticResource DarkStyle-Button}" />
+                Style="{StaticResource ScMfd.Button}" />
     </Grid>
 </Window>
