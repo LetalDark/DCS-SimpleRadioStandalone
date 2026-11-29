@@ -69,6 +69,15 @@
   <data name="ClientListTooltip" xml:space="preserve">
     <value>Show the connected players</value>
   </data>
+  <data name="ClientListMute" xml:space="preserve">
+    <value>Mute this player</value>
+  </data>
+  <data name="ClientListUnmute" xml:space="preserve">
+    <value>Unmute this player</value>
+  </data>
+  <data name="ClientListSpeaking" xml:space="preserve">
+    <value>Talking</value>
+  </data>
   <data name="AudioTab" xml:space="preserve">
     <value>Audio</value>
   </data>

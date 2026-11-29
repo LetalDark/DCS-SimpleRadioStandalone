@@ -667,6 +667,9 @@ public class UDPClientAudioProcessor : IDisposable
 
                                         _radioReceivingState[audio.ReceivedRadio] = newRadioReceivingState;
 
+                                        // SC-Radio: semaforo "esta hablando" de la lista de jugadores del overlay
+                                        ScRadioSpeakingTracker.Mark(udpVoicePacket.Guid);
+
 
                                         //we now WANT to duplicate through multiple pipelines ONLY if AM blocking is on
                                         //this is a nice optimisation to save duplicated audio on servers without that setting 

@@ -36,6 +36,9 @@ public static class ScRadio
     public static string ClientListEmpty => Get(nameof(ClientListEmpty));
     public static string ClientListYou => Get(nameof(ClientListYou));
     public static string ClientListTooltip => Get(nameof(ClientListTooltip));
+    public static string ClientListMute => Get(nameof(ClientListMute));
+    public static string ClientListUnmute => Get(nameof(ClientListUnmute));
+    public static string ClientListSpeaking => Get(nameof(ClientListSpeaking));
     public static string AudioTab => Get(nameof(AudioTab));
     public static string ServersTab => Get(nameof(ServersTab));
     public static string ServerPassword => Get(nameof(ServerPassword));

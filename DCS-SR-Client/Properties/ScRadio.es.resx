@@ -67,6 +67,15 @@
   <data name="ClientListTooltip" xml:space="preserve">
     <value>Ver los jugadores conectados</value>
   </data>
+  <data name="ClientListMute" xml:space="preserve">
+    <value>Silenciar a este jugador</value>
+  </data>
+  <data name="ClientListUnmute" xml:space="preserve">
+    <value>Dejar de silenciar a este jugador</value>
+  </data>
+  <data name="ClientListSpeaking" xml:space="preserve">
+    <value>Hablando</value>
+  </data>
   <data name="AudioTab" xml:space="preserve">
     <value>Audio</value>
   </data>
