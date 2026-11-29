@@ -35,6 +35,16 @@ public static class ScRadio
     public static string ClientListEmpty => Get(nameof(ClientListEmpty));
     public static string ClientListYou => Get(nameof(ClientListYou));
     public static string ClientListTooltip => Get(nameof(ClientListTooltip));
+    public static string AudioTab => Get(nameof(AudioTab));
+    public static string ServersTab => Get(nameof(ServersTab));
+    public static string ServerPassword => Get(nameof(ServerPassword));
+    public static string ServersAddTitle => Get(nameof(ServersAddTitle));
+    public static string ServersAddButton => Get(nameof(ServersAddButton));
+    public static string ServersColName => Get(nameof(ServersColName));
+    public static string ServersColAddress => Get(nameof(ServersColAddress));
+    public static string ServersColPassword => Get(nameof(ServersColPassword));
+    public static string ServersColDefault => Get(nameof(ServersColDefault));
+    public static string ServersRemoveButton => Get(nameof(ServersRemoveButton));
 
     /// <summary>"Jugadores conectados: {0}" con el numero ya puesto.</summary>
     public static string StatusPlayers(int count)

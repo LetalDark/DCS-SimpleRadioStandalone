@@ -69,4 +69,34 @@
   <data name="ClientListTooltip" xml:space="preserve">
     <value>Show the connected players</value>
   </data>
+  <data name="AudioTab" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="ServersTab" xml:space="preserve">
+    <value>Servers</value>
+  </data>
+  <data name="ServerPassword" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="ServersAddTitle" xml:space="preserve">
+    <value>Add a server</value>
+  </data>
+  <data name="ServersAddButton" xml:space="preserve">
+    <value>Add server</value>
+  </data>
+  <data name="ServersColName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="ServersColAddress" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="ServersColPassword" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="ServersColDefault" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="ServersRemoveButton" xml:space="preserve">
+    <value>Remove selected</value>
+  </data>
 </root>
