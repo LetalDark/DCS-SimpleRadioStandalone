@@ -169,10 +169,12 @@ public partial class AwaRadioOverlayWindow : Window
         else Close();
     }
 
-    // SC-Radio: boton de ajustes, abre la ventana principal de SRS.
+    // SC-Radio: boton de ajustes, alterna la ventana principal de SRS (visible -> oculta, si no -> abre).
     private void Button_Settings(object sender, RoutedEventArgs e)
     {
-        (Application.Current.MainWindow as MainWindow)?.ScRadioShowSettings();
+        if (Application.Current.MainWindow is not MainWindow main) return;
+        if (main.IsVisible && main.WindowState != WindowState.Minimized) main.Hide();
+        else main.ScRadioShowSettings();
     }
 
     protected override void OnClosed(EventArgs e)
