@@ -164,25 +164,15 @@ public partial class MainWindowViewModel
 
         var password = favourite?.EAMCoalitionPassword;
         if (string.IsNullOrWhiteSpace(password))
+            // SC-Radio: con puerto; la contrasena de "ip" nunca debe ir a "ip:5010".
             password = FavouriteServersViewModel?.Addresses
-                .FirstOrDefault(a => ScRadioSameServer(a.Address, address))?.EAMCoalitionPassword;
+                .FirstOrDefault(a => ScRadioSameAddress(a.Address, address))?.EAMCoalitionPassword;
         if (!string.IsNullOrWhiteSpace(password)) return password;
 
         return !string.IsNullOrWhiteSpace(_scRadioEnvPasswordServer)
                && ScRadioSameAddress(_scRadioEnvPasswordServer, address)
             ? _scRadioEamPassword
             : null;
-    }
-
-    // Coincidencia laxa (con o sin puerto) para buscar el favorito de un -host=.
-    private static bool ScRadioSameServer(string favourite, string host)
-    {
-        if (string.IsNullOrWhiteSpace(favourite) || string.IsNullOrWhiteSpace(host)) return false;
-        favourite = favourite.Trim();
-        host = host.Trim();
-        return favourite.Equals(host, StringComparison.OrdinalIgnoreCase)
-               || favourite.StartsWith(host + ":", StringComparison.OrdinalIgnoreCase)
-               || host.StartsWith(favourite + ":", StringComparison.OrdinalIgnoreCase);
     }
 
     // Igualdad estricta de direccion, con el puerto por defecto (5002) si falta.
