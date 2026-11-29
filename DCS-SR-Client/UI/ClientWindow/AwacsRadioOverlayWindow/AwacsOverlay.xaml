@@ -75,37 +75,35 @@
 
         </Grid.RowDefinitions>
 
-        <!--  SC-Radio: barra de titulo = titulo | [icono conexion] [estado] [nick + lapiz] | ajustes, minimizar, cerrar.
+        <!--  SC-Radio: barra de titulo = [hueco de la futura bandera] [titulo] ... [icono][estado] [nick][lapiz] [ajustes][_][X].
+              El hueco (columna 0, 127 px) deja el titulo donde estaba antes de F2a (el StackPanel de upstream lo dejaba ahi).
               Clicables = Button (containerPanel hace DragMove con el boton izquierdo); el TextBox del nick lo evita en
               el code-behind (ScRadioNickBox_MouseLeftButtonDown). Textos en Properties/ScRadio.resx.  -->
         <Grid Grid.Row="0"
               Grid.Column="0"
               Grid.ColumnSpan="5">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="127" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <TextBlock Name="ControlText"
-                       Grid.Column="0"
-                       Margin="5,0,0,0"
+                       Grid.Column="1"
                        VerticalAlignment="Center"
                        FontSize="13"
                        Foreground="#E7E7E7"
                        Padding="0"
                        Text="{x:Static p:Resources.OverlayAwacsPanel}" />
 
-            <Grid Grid.Column="1" Margin="14,0,8,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="3"
+                        Margin="0,0,10,0"
+                        Orientation="Horizontal">
 
                 <!--  Icono de conexion: rojo desconectado, ambar conectando, verde conectado. Clic = conectar / desconectar  -->
                 <Button x:Name="ScRadioConnectButton"
-                        Grid.Column="0"
                         Width="20"
                         Height="15"
                         Margin="0,0,6,0"
@@ -123,7 +121,8 @@
 
                 <!--  Estado: jugadores conectados / sin conexion / errores unos segundos  -->
                 <TextBlock x:Name="ScRadioStatusText"
-                           Grid.Column="1"
+                           MaxWidth="260"
+                           Margin="0,0,10,0"
                            VerticalAlignment="Center"
                            FontSize="12"
                            Foreground="{StaticResource ScMfd.TextBrush}"
@@ -131,9 +130,7 @@
                            TextTrimming="CharacterEllipsis" />
 
                 <!--  Nick + lapiz (solo editable desconectado)  -->
-                <StackPanel Grid.Column="2"
-                            Margin="8,0,0,0"
-                            Orientation="Horizontal">
+                <StackPanel Orientation="Horizontal">
                     <Grid VerticalAlignment="Center">
                         <TextBlock x:Name="ScRadioNickText"
                                    MaxWidth="150"
@@ -168,9 +165,9 @@
                                    Text="&#xE70F;" />
                     </Button>
                 </StackPanel>
-            </Grid>
+            </StackPanel>
 
-            <StackPanel Grid.Column="2"
+            <StackPanel Grid.Column="4"
                         HorizontalAlignment="Right"
                         Orientation="Horizontal">
                 <!--  SC-Radio: boton de ajustes (abre la ventana principal de SRS)  -->
