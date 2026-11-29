@@ -106,7 +106,7 @@
     <value>Microphone</value>
   </data>
   <data name="AudioLevel" xml:space="preserve">
-    <value>Level</value>
+    <value>Mic level</value>
   </data>
   <data name="AudioSpeakers" xml:space="preserve">
     <value>Speakers</value>
@@ -114,11 +114,11 @@
   <data name="AudioMicOutput" xml:space="preserve">
     <value>Mic output</value>
   </data>
-  <data name="AudioVolume" xml:space="preserve">
-    <value>Volume</value>
+  <data name="AudioSpeakerBoost" xml:space="preserve">
+    <value>Speaker boost</value>
   </data>
-  <data name="AudioBoost" xml:space="preserve">
-    <value>Boost</value>
+  <data name="AudioSpeakerLevel" xml:space="preserve">
+    <value>Speaker level</value>
   </data>
   <data name="ServersDefaultTooltip" xml:space="preserve">
     <value>Use as the default server</value>

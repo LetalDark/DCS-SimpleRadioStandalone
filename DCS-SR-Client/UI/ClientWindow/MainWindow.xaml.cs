@@ -55,7 +55,7 @@ public partial class MainWindow : MetroWindow
         Left = _globalSettings.GetPositionSetting(GlobalSettingsKeys.ClientX).DoubleValue;
         Top = _globalSettings.GetPositionSetting(GlobalSettingsKeys.ClientY).DoubleValue;
 
-        Title = Title + " - " + UpdaterChecker.VERSION;
+        Title = Ciribob.DCS.SimpleRadio.Standalone.Client.Properties.ScRadio.WindowTitle(UpdaterChecker.VERSION); // SC-Radio: "SC-Radio - <version>" en vez de "DCS-SRS Client - <version>"
 
         if (_globalSettings.GetClientSettingBool(GlobalSettingsKeys.StartMinimised))
         {

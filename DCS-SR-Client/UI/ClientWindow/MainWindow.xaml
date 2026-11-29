@@ -110,11 +110,11 @@
                             <TextBlock Grid.Row="4" Grid.Column="0"
                                        Margin="0,14,0,0"
                                        VerticalAlignment="Center"
-                                       Text="{x:Static p:ScRadio.AudioVolume}" />
+                                       Text="{x:Static p:ScRadio.AudioSpeakerBoost}" />
                             <Grid Grid.Row="4" Grid.Column="1" Margin="0,14,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition />
-                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <Slider VerticalAlignment="Center"
                                         VerticalContentAlignment="Center"
@@ -122,24 +122,25 @@
                                         Minimum="0.0"
                                         IsMoveToPointEnabled="true"
                                         Value="{Binding Path=SpeakerBoost, Mode=TwoWay}" />
-                                <ProgressBar Grid.Column="1"
-                                             Height="20"
-                                             Margin="10,0,0,0"
-                                             VerticalAlignment="Center"
-                                             Value="{Binding Path=SpeakerVU, Mode=OneWay}"
-                                             Maximum="18"
-                                             Minimum="-100" />
+                                <TextBlock x:Name="SpeakerBoostLabel"
+                                           Grid.Column="1"
+                                           MinWidth="70"
+                                           Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           Text="{Binding SpeakerBoostText}" />
                             </Grid>
 
                             <TextBlock Grid.Row="5" Grid.Column="0"
                                        Margin="0,14,0,0"
                                        VerticalAlignment="Center"
-                                       Text="{x:Static p:ScRadio.AudioBoost}" />
-                            <TextBlock x:Name="SpeakerBoostLabel"
-                                       Grid.Row="5" Grid.Column="1"
-                                       Margin="0,14,0,0"
-                                       VerticalAlignment="Center"
-                                       Text="{Binding SpeakerBoostText}" />
+                                       Text="{x:Static p:ScRadio.AudioSpeakerLevel}" />
+                            <ProgressBar Grid.Row="5" Grid.Column="1"
+                                         Height="20"
+                                         Margin="0,14,0,0"
+                                         VerticalAlignment="Center"
+                                         Value="{Binding Path=SpeakerVU, Mode=OneWay}"
+                                         Maximum="18"
+                                         Minimum="-100" />
                         </Grid>
 
                         <!-- SC-Radio: desde aqui hasta el cierre (Donate) oculto; los controles siguen existiendo para el code-behind y el ViewModel. -->

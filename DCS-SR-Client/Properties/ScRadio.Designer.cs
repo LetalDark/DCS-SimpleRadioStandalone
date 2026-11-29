@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Resources;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Client.Properties;
@@ -50,9 +51,26 @@ public static class ScRadio
     public static string AudioLevel => Get(nameof(AudioLevel));
     public static string AudioSpeakers => Get(nameof(AudioSpeakers));
     public static string AudioMicOutput => Get(nameof(AudioMicOutput));
-    public static string AudioVolume => Get(nameof(AudioVolume));
-    public static string AudioBoost => Get(nameof(AudioBoost));
+    public static string AudioSpeakerBoost => Get(nameof(AudioSpeakerBoost));
+    public static string AudioSpeakerLevel => Get(nameof(AudioSpeakerLevel));
     public static string ServersDefaultTooltip => Get(nameof(ServersDefaultTooltip));
+
+    /// <summary>
+    ///     Titulo de la ventana principal: "SC-Radio - 2.4.1.0-sc.2". Usa la version informativa del ensamblado
+    ///     (la release la fija con el tag, ver sc-radio-release.yml) y si no existe, la numerica.
+    /// </summary>
+    public static string WindowTitle(string numericVersion)
+    {
+        var info = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(info))
+        {
+            var plus = info.IndexOf('+'); // quita el hash de git si el SDK lo anade
+            if (plus >= 0) info = info.Substring(0, plus);
+        }
+
+        return "SC-Radio - " + (string.IsNullOrWhiteSpace(info) ? numericVersion : info);
+    }
 
     /// <summary>"Jugadores conectados: {0}" con el numero ya puesto.</summary>
     public static string StatusPlayers(int count)
