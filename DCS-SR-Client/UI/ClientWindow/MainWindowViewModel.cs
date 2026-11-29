@@ -470,7 +470,8 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
         {
             lastRadioToggleTime = DateTime.Now.Ticks;
             // Even though it should be the UI thread - it wasnt working so this forces the UI / STA thread
-            App.Current.Dispatcher.Invoke(DispatcherPriority.Normal, new Action(ToggleSingleRadioStack));
+            // SC-Radio: el radio overlay normal no se abre nunca; este mensaje abre/cierra el AWACS.
+            App.Current.Dispatcher.Invoke(DispatcherPriority.Normal, new Action(ToggleMultiRadioOverlay));
         }
 
         return Task.CompletedTask;
@@ -736,7 +737,8 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     private void SingleRadioStackOverlay()
     {
-        ToggleSingleRadioStack();
+        // SC-Radio: el radio overlay normal no se abre nunca; el comando (boton oculto) abre/cierra el AWACS.
+        ToggleMultiRadioOverlay();
     }
 
     private void ToggleSingleRadioStack()

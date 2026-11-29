@@ -222,8 +222,8 @@ public partial class MainWindow : MetroWindow
         bool mainWindowVisible = mainWindowX >= virtualLeft && mainWindowX <= virtualRight &&
                                  mainWindowY >= virtualTop && mainWindowY <= virtualBottom;
 
-        bool radioWindowVisible = radioWindowX >= virtualLeft && radioWindowX <= virtualRight &&
-                                  radioWindowY >= virtualTop && radioWindowY <= virtualBottom;
+        // SC-Radio: el radio overlay normal no se abre nunca, asi que su posicion guardada no se comprueba (evita un aviso por una ventana invisible).
+        bool radioWindowVisible = true;
 
         bool awacsWindowVisible = awacsWindowX >= virtualLeft && awacsWindowX <= virtualRight &&
                                   awacsWindowY >= virtualTop && awacsWindowY <= virtualBottom;
