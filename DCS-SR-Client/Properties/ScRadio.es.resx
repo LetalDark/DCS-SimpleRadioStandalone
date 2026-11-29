@@ -92,9 +92,33 @@
     <value>Contraseña</value>
   </data>
   <data name="ServersColDefault" xml:space="preserve">
-    <value>Por defecto</value>
+    <value>Defecto</value>
   </data>
   <data name="ServersRemoveButton" xml:space="preserve">
     <value>Quitar el seleccionado</value>
+  </data>
+  <data name="AudioHeader" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="AudioMic" xml:space="preserve">
+    <value>Micrófono</value>
+  </data>
+  <data name="AudioLevel" xml:space="preserve">
+    <value>Nivel</value>
+  </data>
+  <data name="AudioSpeakers" xml:space="preserve">
+    <value>Altavoces</value>
+  </data>
+  <data name="AudioMicOutput" xml:space="preserve">
+    <value>Salida de micro</value>
+  </data>
+  <data name="AudioVolume" xml:space="preserve">
+    <value>Volumen</value>
+  </data>
+  <data name="AudioBoost" xml:space="preserve">
+    <value>Boost</value>
+  </data>
+  <data name="ServersDefaultTooltip" xml:space="preserve">
+    <value>Usar como servidor por defecto</value>
   </data>
 </root>

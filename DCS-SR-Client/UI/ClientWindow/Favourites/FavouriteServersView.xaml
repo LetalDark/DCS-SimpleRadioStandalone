@@ -20,8 +20,9 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0"
@@ -32,7 +33,7 @@
                    Text="{x:Static p:ScRadio.ServersAddTitle}" />
 
         <Grid Grid.Row="1"
-              MaxWidth="460">
+              MaxWidth="520">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="110" />
                 <ColumnDefinition />
@@ -98,8 +99,11 @@
 
         <DataGrid Name="FavouritesGrid"
                   Grid.Row="3"
-                  Margin="0,20,0,5"
+                  Margin="0,20,0,0"
+                  MaxWidth="520"
+                  MaxHeight="320"
                   HorizontalAlignment="Stretch"
+                  VerticalAlignment="Top"
                   AutoGenerateColumns="False"
                   ItemsSource="{Binding Path=Addresses}"
                   SelectedItem="{Binding Path=SelectedItem}"
@@ -142,29 +146,35 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellEditingTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="90"
+                <DataGridTemplateColumn Width="80"
                                         Header="{x:Static p:ScRadio.ServersColDefault}">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate DataType="favourites1:ServerAddress">
 
+                            <!-- SC-Radio: la fila por defecto se marca con una estrella llena; clic en una vacia la marca -->
                             <Button Name="Button"
                                     Command="{Binding ElementName=FavouritesGrid,
                                                       Path=DataContext.OnDefaultChangedCommand}"
                                     CommandParameter="{Binding}"
-                                    Padding="0" />
+                                    Padding="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    HorizontalAlignment="Center"
+                                    Cursor="Hand"
+                                    ToolTip="{x:Static p:ScRadio.ServersDefaultTooltip}">
+                                <TextBlock Name="Star"
+                                           FontFamily="Segoe UI Symbol"
+                                           FontSize="18"
+                                           Opacity="0.4"
+                                           Text="&#x2606;"
+                                           Foreground="{DynamicResource MahApps.Brushes.Text}" />
+                            </Button>
 
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding Path=IsDefault}" Value="True">
-                                    <DataTrigger.Setters>
-                                        <Setter TargetName="Button" Property="Content">
-                                            <Setter.Value>
-                                                <Path Height="15"
-                                                      Data="F1 M 5.33334,3.05176e-005C 8.27869,3.05176e-005 10.6667,2.38669 10.6667,5.33334L 10.6667,128C 10.6667,130.947 8.27869,133.333 5.33334,133.333C 2.38669,133.333 0,130.947 0,128L 0,5.33334C 0,2.38669 2.38669,3.05176e-005 5.33334,3.05176e-005 Z M 58.4986,3.84378C 65.2643,6.4642 70.6588,8.52805 80,4.45712L 80,44.6909C 70.2527,48.5827 64.0612,46.1921 57.5364,43.664C 52.8828,41.8627 48.0729,40 41.3333,40C 27.6667,40 17.9681,48.1263 16,49.9122L 16,9.08273C 20.028,5.89725 29.1282,3.05176e-005 41.3333,3.05176e-005C 48.5703,3.05176e-005 53.845,2.04163 58.4986,3.84378 Z "
-                                                      Fill="{DynamicResource MahApps.Brushes.Text}"
-                                                      Stretch="Uniform" />
-                                            </Setter.Value>
-                                        </Setter>
-                                    </DataTrigger.Setters>
+                                    <Setter TargetName="Star" Property="Text" Value="&#x2605;" />
+                                    <Setter TargetName="Star" Property="Opacity" Value="1" />
+                                    <Setter TargetName="Star" Property="Foreground" Value="#FFD54A" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
@@ -173,11 +183,15 @@
             </DataGrid.Columns>
         </DataGrid>
 
-        <Button Grid.Row="4"
-                Width="160"
-                Margin="0,10,0,10"
-                Command="{Binding Path=RemoveSelectedCommand}"
-                Content="{x:Static p:ScRadio.ServersRemoveButton}" />
+        <Grid Grid.Row="4"
+              MaxWidth="520">
+            <Button Height="26"
+                    Margin="0,8,0,10"
+                    HorizontalAlignment="Right"
+                    Padding="14,0"
+                    Command="{Binding Path=RemoveSelectedCommand}"
+                    Content="{x:Static p:ScRadio.ServersRemoveButton}" />
+        </Grid>
     </Grid>
 
 </UserControl>

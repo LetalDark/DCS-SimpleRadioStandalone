@@ -99,4 +99,28 @@
   <data name="ServersRemoveButton" xml:space="preserve">
     <value>Remove selected</value>
   </data>
+  <data name="AudioHeader" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="AudioMic" xml:space="preserve">
+    <value>Microphone</value>
+  </data>
+  <data name="AudioLevel" xml:space="preserve">
+    <value>Level</value>
+  </data>
+  <data name="AudioSpeakers" xml:space="preserve">
+    <value>Speakers</value>
+  </data>
+  <data name="AudioMicOutput" xml:space="preserve">
+    <value>Mic output</value>
+  </data>
+  <data name="AudioVolume" xml:space="preserve">
+    <value>Volume</value>
+  </data>
+  <data name="AudioBoost" xml:space="preserve">
+    <value>Boost</value>
+  </data>
+  <data name="ServersDefaultTooltip" xml:space="preserve">
+    <value>Use as the default server</value>
+  </data>
 </root>
