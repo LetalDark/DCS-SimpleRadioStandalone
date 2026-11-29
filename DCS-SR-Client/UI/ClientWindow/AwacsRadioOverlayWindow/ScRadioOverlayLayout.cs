@@ -10,7 +10,9 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.AwacsRadioOv
 //   - Ancho minimo = TitleMinWidth: es lo que necesita la barra de titulo (127 de hueco de la bandera + titulo 108 +
 //     icono + estado + nick + botones; medido con el tipo de letra real: ~580 normal, ~700 con el mensaje de error mas
 //     largo y un nick de ~100 px) y la fila de abajo (intercom 320 + opacidad + boton 163). Con menos de 700 se cortaria.
-//     Por eso 6 a 8 radios (3-4 columnas, 489-652 px) quedan centradas en 700.
+//     Las columnas se reparten TODO el ancho (sin margenes laterales de mas) y cada radio se ensancha a su columna
+//     menos 3 px (el hueco que tiene a 815: celda 163, radio 160), con tope MaxRadioWidth. Con 8 radios: 175 -> 172.
+//     Con 5-6 (3 columnas de 233) o 1-3 radios el tope deja algo de aire a los lados de cada radio.
 //   - El tamano de ventana = escala * medida logica; la escala la fija el usuario al redimensionar y se conserva al
 //     cambiar de rejilla (ver AwaRadioOverlayWindow.ScRadioApplyLayout).
 internal readonly struct ScRadioOverlayLayout : IEquatable<ScRadioOverlayLayout>
@@ -21,6 +23,8 @@ internal readonly struct ScRadioOverlayLayout : IEquatable<ScRadioOverlayLayout>
     public const double TitleHeight = 20;
     public const double BottomHeight = 35;
     public const double TitleMinWidth = 700;
+    public const double RadioGap = 3;
+    public const double MaxRadioWidth = 190;
 
     /// <summary>Tamano por defecto (sin tamano propio del usuario) = este factor sobre la medida logica. Pedido: +25 %.</summary>
     public const double DefaultScale = 1.25;
@@ -54,6 +58,9 @@ internal readonly struct ScRadioOverlayLayout : IEquatable<ScRadioOverlayLayout>
     public double Height { get; }
 
     public double AspectRatio => Width / Height;
+
+    /// <summary>Ancho de cada radio: el de su columna menos el hueco, con tope. A 815 (5 columnas) = 160, como upstream.</summary>
+    public double RadioWidth => Math.Min(Width / Columns - RadioGap, MaxRadioWidth);
 
     /// <summary>Todas visibles: estado inicial y el de "no se sabe" mientras no ha habido conexion.</summary>
     public static bool[] AllVisible()

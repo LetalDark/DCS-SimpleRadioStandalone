@@ -270,17 +270,16 @@
             </StackPanel>
         </Grid>
 
-        <!--  Rejilla de radios: 5 columnas de 163 px y 2 filas; en code-behind se ponen a 0 las que sobran, se recolocan
-              las radios visibles y se centra el bloque (HorizontalAlignment=Center)  -->
+        <!--  Rejilla de radios: 5 columnas iguales (163 px a 815 de ancho) y 2 filas; en code-behind se ponen a 0 las que
+              sobran, se recolocan las radios visibles y cada radio se ensancha al ancho de su columna (menos 3 px)  -->
         <Grid x:Name="ScRadioRadiosGrid"
-              Grid.Row="1"
-              HorizontalAlignment="Center">
+              Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="163" />
-                <ColumnDefinition Width="163" />
-                <ColumnDefinition Width="163" />
-                <ColumnDefinition Width="163" />
-                <ColumnDefinition Width="163" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />

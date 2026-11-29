@@ -239,10 +239,10 @@ public partial class AwaRadioOverlayWindow : Window
         _logicalWidth = layout.Width;
         _aspectRatio = layout.AspectRatio;
 
-        // Rejilla: columnas usadas a 163, las demas a 0; segunda fila solo si hace falta.
+        // Rejilla: columnas usadas iguales (reparten todo el ancho), las demas a 0; segunda fila solo si hace falta.
         for (var c = 0; c < ScRadioRadiosGrid.ColumnDefinitions.Count; c++)
             ScRadioRadiosGrid.ColumnDefinitions[c].Width =
-                new GridLength(c < layout.Columns ? ScRadioOverlayLayout.CellWidth : 0);
+                c < layout.Columns ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         ScRadioRadiosGrid.RowDefinitions[1].Height =
             layout.Rows > 1 ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
 
@@ -259,6 +259,7 @@ public partial class AwaRadioOverlayWindow : Window
             var (row, column) = layout.CellOf(order++);
             Grid.SetRow(radio, row);
             Grid.SetColumn(radio, column);
+            radio.Width = layout.RadioWidth;
             radio.Visibility = Visibility.Visible;
         }
 
