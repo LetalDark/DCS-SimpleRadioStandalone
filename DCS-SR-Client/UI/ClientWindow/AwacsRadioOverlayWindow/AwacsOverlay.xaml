@@ -6,8 +6,8 @@
     xmlns:awacsRadioOverlayWindow="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.AwacsRadioOverlayWindow"
     Name="RadioOverlayWin"
     Title="DCS-SimpleRadio"
-    Width="815"
-    Height="225"
+    Width="1019"
+    Height="281"
     MinWidth="815"
     MinHeight="225"
     AllowsTransparency="True"
@@ -72,8 +72,12 @@
         </Style>
     </Window.Resources>
 
-    <!--  SC-Radio: ventana de 815x225 (upstream 805x220). Cada radio mide 160x80 fijo; con celdas de 163 x 85 el hueco
-          entre radios vecinas queda en 5 px (horizontal) y 7 px (vertical) en vez de 3 y 5, sin recortar su contenido.  -->
+    <!--  SC-Radio: cada radio mide 160x80 fijo; con celdas de 163 x 85 el hueco entre radios vecinas queda en 5 px
+          (horizontal) y 7 px (vertical) en vez de 3 y 5 (upstream: ventana de 805x220), sin recortar su contenido.
+          Con 10 radios la medida logica es 815x225 y la ventana abre un 25 % mayor (1019x281, los valores de arriba son
+          solo de partida). Las radios "Sin radio" se ocultan y el resto se recoloca en la rejilla (ScRadioRadiosGrid);
+          las medidas, el ancho minimo y la escala por defecto salen de ScRadioOverlayLayout y las aplica
+          AwaRadioOverlayWindow.ScRadioApplyLayout.  -->
     <Grid Name="containerPanel"
           SizeChanged="containerPanel_SizeChanged"
           Style="{x:Null}">
@@ -87,28 +91,17 @@
                             ScaleY="{Binding ElementName=RadioOverlayWin,
                                              Path=ScaleValue}" />
         </Grid.LayoutTransform>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="1*" />
-            <ColumnDefinition Width="1*" />
-            <ColumnDefinition Width="1*" />
-            <ColumnDefinition Width="1*" />
-            <ColumnDefinition Width="1*" />
-        </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="20" />
-            <RowDefinition />
-            <RowDefinition />
+            <RowDefinition Height="*" />
             <RowDefinition Height="35" />
-
         </Grid.RowDefinitions>
 
         <!--  SC-Radio: barra de titulo = [hueco de la futura bandera] [titulo] ... [icono][estado] [nick][lapiz] [ajustes][_][X].
               El hueco (columna 0, 127 px) deja el titulo donde estaba antes de F2a (el StackPanel de upstream lo dejaba ahi).
               Clicables = Button (containerPanel hace DragMove con el boton izquierdo); el TextBox del nick lo evita en
               el code-behind (ScRadioNickBox_MouseLeftButtonDown). Textos en Properties/ScRadio.resx.  -->
-        <Grid Grid.Row="0"
-              Grid.Column="0"
-              Grid.ColumnSpan="5">
+        <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="127" />
                 <ColumnDefinition Width="Auto" />
@@ -277,81 +270,79 @@
             </StackPanel>
         </Grid>
 
-        <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio1"
-                                                   Grid.Row="1"
-                                                   Grid.Column="0"
-                                                   RadioId="1" />
-        <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio2"
-                                                   Grid.Row="1"
-                                                   Grid.Column="1"
-                                                   RadioId="2" />
-        <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio3"
-                                                   Grid.Row="1"
-                                                   Grid.Column="2"
-                                                   RadioId="3" />
-        <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio4"
-                                                   Grid.Row="1"
-                                                   Grid.Column="3"
-                                                   RadioId="4" />
-        <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio5"
-                                                   Grid.Row="1"
-                                                   Grid.Column="4"
-                                                   RadioId="5" />
+        <!--  Rejilla de radios: 5 columnas de 163 px y 2 filas; en code-behind se ponen a 0 las que sobran, se recolocan
+              las radios visibles y se centra el bloque (HorizontalAlignment=Center)  -->
+        <Grid x:Name="ScRadioRadiosGrid"
+              Grid.Row="1"
+              HorizontalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="163" />
+                <ColumnDefinition Width="163" />
+                <ColumnDefinition Width="163" />
+                <ColumnDefinition Width="163" />
+                <ColumnDefinition Width="163" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio1"
+                                                       RadioId="1" />
+            <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio2"
+                                                       RadioId="2" />
+            <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio3"
+                                                       RadioId="3" />
+            <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio4"
+                                                       RadioId="4" />
+            <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio5"
+                                                       RadioId="5" />
+            <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio6"
+                                                       RadioId="6" />
+            <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio7"
+                                                       RadioId="7" />
+            <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio8"
+                                                       RadioId="8" />
+            <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio9"
+                                                       RadioId="9" />
+            <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio10"
+                                                       RadioId="10" />
+        </Grid>
 
+        <!--  Fila de abajo: intercom, opacidad (su ancho lo ajusta ScRadioApplyLayout al ancho de la rejilla) y simultaneo  -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-        <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio6"
-                                                   Grid.Row="2"
-                                                   Grid.Column="0"
-                                                   RadioId="6" />
+            <awacsRadioOverlayWindow:IntercomControlGroup x:Name="intercom"
+                                                          Grid.Column="0"
+                                                          Margin="10,0,0,0"
+                                                          HorizontalAlignment="Left"
+                                                          RadioId="0" />
 
-        <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio7"
-                                                   Grid.Row="2"
-                                                   Grid.Column="1"
-                                                   RadioId="7" />
+            <Slider x:Name="windowOpacitySlider"
+                    Grid.Column="1"
+                    Width="280"
+                    Margin="6,0,0,0"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Left"
+                    Maximum="1.0"
+                    Minimum="0.05"
+                    Style="{StaticResource ScMfd.Slider}"
+                    ToolTip="{x:Static p:Resources.ToolTipOpacity}"
+                    ValueChanged="windowOpacitySlider_ValueChanged"
+                    Value="1.0" />
 
-        <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio8"
-                                                   Grid.Row="2"
-                                                   Grid.Column="2"
-                                                   RadioId="8" />
-
-        <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio9"
-                                                   Grid.Row="2"
-                                                   Grid.Column="3"
-                                                   RadioId="9" />
-        <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio10"
-                                                   Grid.Row="2"
-                                                   Grid.Column="4"
-                                                   RadioId="10" />
-
-        <Slider x:Name="windowOpacitySlider"
-                Grid.Row="3"
-                Grid.Column="2"
-                Grid.ColumnSpan="2"
-                Width="280"
-                Margin="0,0,20,0"
-                VerticalAlignment="Center"
-                HorizontalAlignment="Left"
-                Maximum="1.0"
-                Minimum="0.05"
-                Style="{StaticResource ScMfd.Slider}"
-                ToolTip="{x:Static p:Resources.ToolTipOpacity}"
-                ValueChanged="windowOpacitySlider_ValueChanged"
-                Value="1.0" />
-
-        <awacsRadioOverlayWindow:IntercomControlGroup x:Name="intercom"
-                                                      Grid.Row="4"
-                                                      Grid.Column="0"
-                                                      Grid.ColumnSpan="3"
-                                                      Margin="10,0,0,0"
-                                                      HorizontalAlignment="Left"
-                                                      RadioId="0" />
-
-        <Button x:Name="ToggleGlobalSimultaneousTransmissionButton"
-                Grid.Row="4"
-                Grid.Column="4"
-                Click="ToggleGlobalSimultaneousTransmissionButton_Click"
-                Content="{x:Static p:Resources.OverlaySimulTransOFF}"
-                Margin="0,5,25,5"
-                Style="{StaticResource ScMfd.Button}" />
+            <Button x:Name="ToggleGlobalSimultaneousTransmissionButton"
+                    Grid.Column="2"
+                    Width="138"
+                    HorizontalAlignment="Right"
+                    Click="ToggleGlobalSimultaneousTransmissionButton_Click"
+                    Content="{x:Static p:Resources.OverlaySimulTransOFF}"
+                    Margin="0,5,25,5"
+                    Style="{StaticResource ScMfd.Button}" />
+        </Grid>
     </Grid>
 </Window>

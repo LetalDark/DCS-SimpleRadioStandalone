@@ -1,6 +1,7 @@
 ﻿using System;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -23,7 +24,8 @@ public partial class AwaRadioOverlayWindow : Window
     public static bool
         AwacsActive; //when false and we're in spectator mode / not in an aircraft the other 7 radios will be disabled
 
-    private readonly double _aspectRatio;
+    // SC-Radio: medidas de la rejilla actual (ver ScRadioApplyLayout); antes eran fijas (MinWidth / MinHeight).
+    private double _aspectRatio;
 
     private readonly ClientStateSingleton _clientStateSingleton = ClientStateSingleton.Instance;
 
@@ -48,8 +50,6 @@ public partial class AwaRadioOverlayWindow : Window
         Left = _globalSettings.GetPositionSetting(GlobalSettingsKeys.AwacsX).DoubleValue;
         Top = _globalSettings.GetPositionSetting(GlobalSettingsKeys.AwacsY).DoubleValue;
 
-        _aspectRatio = MinWidth / MinHeight;
-
         AllowsTransparency = true;
         //    Opacity = opacity;
         windowOpacitySlider.Value = Opacity;
@@ -65,6 +65,8 @@ public partial class AwaRadioOverlayWindow : Window
         radioControlGroup[8] = radio9;
         radioControlGroup[9] = radio10;
 
+        // SC-Radio: rejilla segun las radios que existen (la ultima conocida; al principio, las 10) y tamano inicial.
+        ScRadioApplyLayout(new ScRadioOverlayLayout(ScRadioLastVisible), true);
 
         //allows click and drag anywhere on the window
         containerPanel.MouseLeftButtonDown += WrapPanel_MouseLeftButtonDown;
@@ -98,6 +100,7 @@ public partial class AwaRadioOverlayWindow : Window
     private void RadioRefresh(object sender, EventArgs eventArgs)
     {
         ScRadioRefreshTitleBar();
+        ScRadioUpdateLayout();
 
         foreach (var radio in radioControlGroup)
         {
@@ -181,6 +184,95 @@ public partial class AwaRadioOverlayWindow : Window
         if (main.IsVisible && main.WindowState != WindowState.Minimized) main.Hide();
         else main.ScRadioShowSettings();
     }
+
+    #region SC-Radio: radios visibles y tamano del overlay
+
+    // Las radios "Sin radio" (modulacion DISABLED o fuera del array, como decide AwacsRadioControlGroup) no ocupan sitio:
+    // se ocultan, las demas se recolocan en la rejilla y la ventana se encoge o crece a la medida de ScRadioOverlayLayout
+    // conservando la escala (la del usuario si redimensiono; si no, la de por defecto, un 25 % sobre el tamano logico).
+    // Sin conexion (o sin datos de radios vigentes) no se sabe cuantas hay: se deja la ultima rejilla conocida, para que
+    // la ventana no salte al desconectar ni al reconectar; antes de la primera conexion de la sesion son las 10.
+    private static bool[] ScRadioLastVisible = ScRadioOverlayLayout.AllVisible();
+
+    private double _logicalWidth = 815; // medida logica de la rejilla aplicada (a escala 1)
+
+    // null = no se sabe (desconectado o datos no vigentes) o ninguna radio disponible (configuracion rara: no se oculta todo)
+    private bool[] ScRadioReadVisible()
+    {
+        var info = _clientStateSingleton.DcsPlayerRadioInfo;
+        if (!_clientStateSingleton.IsConnected || info == null || !info.IsCurrent()) return null;
+
+        var visible = new bool[ScRadioOverlayLayout.MaxRadios];
+        var any = false;
+        for (var i = 0; i < visible.Length; i++)
+        {
+            var id = i + 1; // la radio 0 es el intercom
+            var radio = id < info.radios.Length ? info.radios[id] : null;
+            visible[i] = radio != null && radio.modulation != Modulation.DISABLED;
+            any |= visible[i];
+        }
+
+        return any ? visible : null;
+    }
+
+    // Se llama con el temporizador de 80 ms, pero solo toca la ventana si el conjunto de radios visibles cambia.
+    private void ScRadioUpdateLayout()
+    {
+        var visible = ScRadioReadVisible();
+        if (visible == null) return;
+
+        var layout = new ScRadioOverlayLayout(visible);
+        if (layout.Equals(new ScRadioOverlayLayout(ScRadioLastVisible))) return;
+
+        ScRadioApplyLayout(layout, false);
+    }
+
+    private void ScRadioApplyLayout(ScRadioOverlayLayout layout, bool initial)
+    {
+        // Escala a conservar = tamano pedido (Width, siempre valido; ActualWidth/ScaleValue valen 0 / 0.1 antes del primer
+        // layout) entre el ancho logico anterior; nunca por debajo de 1 (el minimo es la medida logica).
+        var scale = initial || Width <= 0 || double.IsNaN(Width) || _logicalWidth <= 0
+            ? ScRadioOverlayLayout.DefaultScale
+            : Math.Max(1.0, Width / _logicalWidth);
+
+        ScRadioLastVisible = (bool[])layout.Visible.Clone();
+        _logicalWidth = layout.Width;
+        _aspectRatio = layout.AspectRatio;
+
+        // Rejilla: columnas usadas a 163, las demas a 0; segunda fila solo si hace falta.
+        for (var c = 0; c < ScRadioRadiosGrid.ColumnDefinitions.Count; c++)
+            ScRadioRadiosGrid.ColumnDefinitions[c].Width =
+                new GridLength(c < layout.Columns ? ScRadioOverlayLayout.CellWidth : 0);
+        ScRadioRadiosGrid.RowDefinitions[1].Height =
+            layout.Rows > 1 ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+
+        var order = 0;
+        for (var i = 0; i < radioControlGroup.Length; i++)
+        {
+            var radio = radioControlGroup[i];
+            if (!layout.Visible[i])
+            {
+                radio.Visibility = Visibility.Collapsed;
+                continue;
+            }
+
+            var (row, column) = layout.CellOf(order++);
+            Grid.SetRow(radio, row);
+            Grid.SetColumn(radio, column);
+            radio.Visibility = Visibility.Visible;
+        }
+
+        windowOpacitySlider.Width = layout.OpacitySliderWidth;
+
+        // Primero los minimos y despues el tamano: ambos se aplican en el mismo pase de layout, y OnRenderSizeChanged
+        // ya ve la proporcion nueva (si no, deshacia el ancho nuevo con el alto viejo).
+        MinWidth = layout.Width;
+        MinHeight = layout.Height;
+        Width = layout.Width * scale;
+        Height = layout.Height * scale;
+    }
+
+    #endregion
 
     #region SC-Radio: barra de titulo (conexion, estado y nick)
 
@@ -497,8 +589,9 @@ public partial class AwaRadioOverlayWindow : Window
 
     private void CalculateScale()
     {
-        var yScale = ActualHeight / RadioOverlayWin.MinWidth;
-        var xScale = ActualWidth / RadioOverlayWin.MinWidth;
+        // SC-Radio: ancho logico de la rejilla actual (antes MinWidth fijo = 815)
+        var yScale = ActualHeight / _logicalWidth;
+        var xScale = ActualWidth / _logicalWidth;
         var value = Math.Max(xScale, yScale);
         ScaleValue = (double)OnCoerceScaleValue(RadioOverlayWin, value);
     }
