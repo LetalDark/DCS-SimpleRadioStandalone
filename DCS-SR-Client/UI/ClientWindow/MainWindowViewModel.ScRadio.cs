@@ -41,6 +41,7 @@ public partial class MainWindowViewModel
     // Contrasena de SRS_EAM_PASSWORD, guardada en memoria toda la sesion para poder reconectar. Nunca se registra.
     private string _scRadioEamPassword;
     private bool _scRadioEnvPasswordRead;
+    private string _scRadioEnvPasswordServer; // servidor con el que se arranco; el unico donde vale esa contrasena
 
     /// <summary>
     ///     Conecta al servidor favorito (el pasado o, si es null, el favorito por defecto) y entra en EAM.
@@ -142,7 +143,9 @@ public partial class MainWindowViewModel
     }
 
     // Contrasena: la del favorito (el dado, o el que coincide con la direccion); si no tiene, la de la memoria
-    // de la sesion (SRS_EAM_PASSWORD, que se lee una vez y se borra del entorno del proceso).
+    // de la sesion (SRS_EAM_PASSWORD, que se lee una vez y se borra del entorno del proceso). La de la memoria
+    // solo vale para el servidor con el que se arranco (-host=, o el favorito por defecto si fue -eam a secas):
+    // en cualquier otro servidor no se envia (no se manda una contrasena a un servidor que no es el suyo).
     private string ScRadioResolvePassword(string address, ServerAddress favourite)
     {
         if (!_scRadioEnvPasswordRead)
@@ -151,13 +154,24 @@ public partial class MainWindowViewModel
             _scRadioEamPassword = Environment.GetEnvironmentVariable("SRS_EAM_PASSWORD");
             // No dejarla en el entorno de este proceso (la heredarian los programas que abra SRS).
             Environment.SetEnvironmentVariable("SRS_EAM_PASSWORD", null);
+
+            // Servidor con el que se arranco: -host= si lo hay; si no, el favorito por defecto.
+            _scRadioEnvPasswordServer = Environment.GetCommandLineArgs()
+                .Where(a => a.StartsWith("-host=", StringComparison.OrdinalIgnoreCase))
+                .Select(a => a.Substring("-host=".Length)).FirstOrDefault()
+                ?? FavouriteServersViewModel?.DefaultServerAddress?.Address;
         }
 
         var password = favourite?.EAMCoalitionPassword;
         if (string.IsNullOrWhiteSpace(password))
             password = FavouriteServersViewModel?.Addresses
                 .FirstOrDefault(a => ScRadioSameServer(a.Address, address))?.EAMCoalitionPassword;
-        return string.IsNullOrWhiteSpace(password) ? _scRadioEamPassword : password;
+        if (!string.IsNullOrWhiteSpace(password)) return password;
+
+        return !string.IsNullOrWhiteSpace(_scRadioEnvPasswordServer)
+               && ScRadioSameAddress(_scRadioEnvPasswordServer, address)
+            ? _scRadioEamPassword
+            : null;
     }
 
     // Coincidencia laxa (con o sin puerto) para buscar el favorito de un -host=.
