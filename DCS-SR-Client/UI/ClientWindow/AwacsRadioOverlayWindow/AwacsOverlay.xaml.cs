@@ -1,6 +1,7 @@
 ﻿using System;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -41,6 +42,7 @@ public partial class AwaRadioOverlayWindow : Window
         AwacsActive = true;
 
         InitializeComponent();
+        ScRadioInitClientList();
 
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = _globalSettings.GetPositionSetting(GlobalSettingsKeys.AwacsX).DoubleValue;
@@ -255,6 +257,16 @@ public partial class AwaRadioOverlayWindow : Window
             ScRadioSetBrush(ScRadioStatusText, "ScMfd.TextBrush");
         }
 
+        // Lista de nicks: el texto solo es clicable con conexion al servidor y sin mensaje de error encima. Si se
+        // desconecta con la lista abierta, se cierra; abierta, se mantiene al dia con este mismo temporizador.
+        var listOpen = ScRadioClientListPopup.IsOpen;
+        var statusClickable = serverConnected && !(_scRadioMessage != null && DateTime.UtcNow < _scRadioMessageUntil);
+        if (ScRadioStatusButton.IsHitTestVisible != statusClickable) ScRadioStatusButton.IsHitTestVisible = statusClickable;
+        if (listOpen && !serverConnected)
+            ScRadioClientListPopup.IsOpen = false;
+        else if (listOpen)
+            ScRadioClientList.Update();
+
         // Nick: si se conecta con la caja abierta, se confirma lo escrito y se cierra.
         if (_scRadioEditingNick && (wantsConnection || serverConnected || _scRadioBusy))
             ScRadioEndNickEdit(true);
@@ -336,6 +348,54 @@ public partial class AwaRadioOverlayWindow : Window
                 if (vm.IsConnected) await vm.ScRadioDisconnectAsync();
                 break;
         }
+    }
+
+    // Estado "Jugadores conectados: N": abre o cierra la lista de nicks (solo con conexion).
+    // Con StaysOpen=False, pulsar el propio boton con la lista abierta la cierra al BAJAR el raton (clic "fuera") y el
+    // Click llega al soltar: la reabriria. Popup.Closed no sirve para detectarlo (se aplaza y la reapertura lo anula),
+    // asi que se mira el cambio de IsOpen: si se cerro con el boton izquierdo pulsado sobre el estado, el Click
+    // siguiente se descarta.
+    private bool _scRadioListClosedByStatusPress;
+
+    private void ScRadioInitClientList()
+    {
+        DependencyPropertyDescriptor.FromProperty(Popup.IsOpenProperty, typeof(Popup))
+            .AddValueChanged(ScRadioClientListPopup, ScRadioClientListPopup_IsOpenChanged);
+        // Una pulsacion nueva sobre el estado que llega al boton no puede ser la que cerro la lista.
+        ScRadioStatusButton.PreviewMouseLeftButtonDown += (_, _) => _scRadioListClosedByStatusPress = false;
+    }
+
+    private void ScRadioClientListPopup_IsOpenChanged(object sender, EventArgs e)
+    {
+        if (ScRadioClientListPopup.IsOpen)
+        {
+            _scRadioListClosedByStatusPress = false;
+            return;
+        }
+
+        var overStatus = new Rect(0, 0, ScRadioStatusButton.ActualWidth, ScRadioStatusButton.ActualHeight)
+            .Contains(Mouse.GetPosition(ScRadioStatusButton));
+        _scRadioListClosedByStatusPress = overStatus && Mouse.LeftButton == MouseButtonState.Pressed;
+    }
+
+    private void ScRadioStatusButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_scRadioListClosedByStatusPress)
+        {
+            _scRadioListClosedByStatusPress = false;
+            return;
+        }
+
+        if (ScRadioClientListPopup.IsOpen)
+        {
+            ScRadioClientListPopup.IsOpen = false;
+            return;
+        }
+
+        if (!_clientStateSingleton.IsConnected) return;
+
+        ScRadioClientList.Update();
+        ScRadioClientListPopup.IsOpen = true;
     }
 
     // Lapiz: edita el nick (solo desconectado); con la caja abierta, confirma.

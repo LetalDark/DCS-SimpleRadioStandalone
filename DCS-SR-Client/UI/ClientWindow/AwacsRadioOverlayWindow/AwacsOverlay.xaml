@@ -20,6 +20,33 @@
     <Window.Resources>
         <!--  SC-Radio: verde de "conectado" del icono de conexion (el tema MFD solo trae rojo y ambar)  -->
         <SolidColorBrush x:Key="ScRadio.GreenBrush" Color="#3DDC84" />
+        <!--  SC-Radio: el texto de estado como boton: sin marco, con un subrayado fino (apagado; cian al pasar el raton)  -->
+        <Style x:Key="ScRadio.StatusButton" TargetType="{x:Type Button}">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Grid Background="Transparent">
+                            <ContentPresenter />
+                            <Rectangle x:Name="Underline"
+                                       Height="1"
+                                       VerticalAlignment="Bottom"
+                                       Fill="{StaticResource ScMfd.AccentDimBrush}"
+                                       IsHitTestVisible="False" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Underline" Property="Fill" Value="{StaticResource ScMfd.AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsHitTestVisible" Value="False">
+                                <Setter TargetName="Underline" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <!--  SC-Radio: caja de edicion del nick en la barra de titulo (estilo MFD, sin Effect)  -->
         <Style x:Key="ScRadio.NickBox" TargetType="{x:Type TextBox}">
             <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />
@@ -119,15 +146,41 @@
                                Text="&#xE71B;" />
                 </Button>
 
-                <!--  Estado: jugadores conectados / sin conexion / errores unos segundos  -->
-                <TextBlock x:Name="ScRadioStatusText"
-                           MaxWidth="260"
-                           Margin="0,0,10,0"
-                           VerticalAlignment="Center"
-                           FontSize="12"
-                           Foreground="{StaticResource ScMfd.TextBrush}"
-                           Padding="0"
-                           TextTrimming="CharacterEllipsis" />
+                <!--  Estado: jugadores conectados / sin conexion / errores unos segundos. Con conexion es un boton
+                      (subrayado fino) que abre la lista de nicks; si no, el code-behind lo deja sin hit-test y el clic
+                      arrastra la ventana como en el resto de la barra  -->
+                <Button x:Name="ScRadioStatusButton"
+                        MaxWidth="260"
+                        Margin="0,0,10,0"
+                        VerticalAlignment="Center"
+                        Click="ScRadioStatusButton_Click"
+                        Focusable="False"
+                        IsHitTestVisible="False"
+                        Style="{StaticResource ScRadio.StatusButton}"
+                        ToolTip="{x:Static p:ScRadio.ClientListTooltip}">
+                    <TextBlock x:Name="ScRadioStatusText"
+                               FontSize="12"
+                               Foreground="{StaticResource ScMfd.TextBrush}"
+                               Padding="0"
+                               TextTrimming="CharacterEllipsis" />
+                </Button>
+
+                <!--  Lista de nicks bajo el estado. StaysOpen=False: clic fuera la cierra. AllowsTransparency por las
+                      esquinas cortadas. Se escala con el overlay (un Popup no hereda el LayoutTransform)  -->
+                <Popup x:Name="ScRadioClientListPopup"
+                       AllowsTransparency="True"
+                       Placement="Bottom"
+                       PlacementTarget="{Binding ElementName=ScRadioStatusButton}"
+                       PopupAnimation="None"
+                       StaysOpen="False"
+                       VerticalOffset="3">
+                    <awacsRadioOverlayWindow:ScRadioClientList x:Name="ScRadioClientList">
+                        <awacsRadioOverlayWindow:ScRadioClientList.LayoutTransform>
+                            <ScaleTransform ScaleX="{Binding ElementName=RadioOverlayWin, Path=ScaleValue}"
+                                            ScaleY="{Binding ElementName=RadioOverlayWin, Path=ScaleValue}" />
+                        </awacsRadioOverlayWindow:ScRadioClientList.LayoutTransform>
+                    </awacsRadioOverlayWindow:ScRadioClientList>
+                </Popup>
 
                 <!--  Nick + lapiz (solo editable desconectado)  -->
                 <StackPanel Orientation="Horizontal">

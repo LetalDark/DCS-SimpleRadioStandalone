@@ -58,4 +58,13 @@
   <data name="NickDisconnectToChange" xml:space="preserve">
     <value>Desconecta para cambiar el nick</value>
   </data>
+  <data name="ClientListEmpty" xml:space="preserve">
+    <value>Sin jugadores</value>
+  </data>
+  <data name="ClientListYou" xml:space="preserve">
+    <value>tú</value>
+  </data>
+  <data name="ClientListTooltip" xml:space="preserve">
+    <value>Ver los jugadores conectados</value>
+  </data>
 </root>

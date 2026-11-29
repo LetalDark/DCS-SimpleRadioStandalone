@@ -32,6 +32,9 @@ public static class ScRadio
     public static string NickEditTooltip => Get(nameof(NickEditTooltip));
     public static string NickAcceptTooltip => Get(nameof(NickAcceptTooltip));
     public static string NickDisconnectToChange => Get(nameof(NickDisconnectToChange));
+    public static string ClientListEmpty => Get(nameof(ClientListEmpty));
+    public static string ClientListYou => Get(nameof(ClientListYou));
+    public static string ClientListTooltip => Get(nameof(ClientListTooltip));
 
     /// <summary>"Jugadores conectados: {0}" con el numero ya puesto.</summary>
     public static string StatusPlayers(int count)
