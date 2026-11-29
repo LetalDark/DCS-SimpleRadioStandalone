@@ -1,0 +1,41 @@
+using System.Globalization;
+using System.Resources;
+
+namespace Ciribob.DCS.SimpleRadio.Standalone.Client.Properties;
+
+// SC-Radio: acceso tipado a ScRadio.resx / ScRadio.es.resx. A mano (no generado): al anadir una clave al .resx,
+// anadir aqui su propiedad. El idioma sale de CultureInfo.CurrentUICulture (Windows o -lang:xx, ver App.xaml.cs).
+public static class ScRadio
+{
+    private static ResourceManager _resourceManager;
+
+    private static ResourceManager ResourceManager =>
+        _resourceManager ??= new ResourceManager(
+            "Ciribob.DCS.SimpleRadio.Standalone.Client.Properties.ScRadio", typeof(ScRadio).Assembly);
+
+    private static string Get(string name)
+    {
+        return ResourceManager.GetString(name, CultureInfo.CurrentUICulture) ?? name;
+    }
+
+    public static string SettingsTooltip => Get(nameof(SettingsTooltip));
+    public static string RadioNotConnected => Get(nameof(RadioNotConnected));
+    public static string RadioNoRadio => Get(nameof(RadioNoRadio));
+    public static string ConnectTooltip => Get(nameof(ConnectTooltip));
+    public static string DisconnectTooltip => Get(nameof(DisconnectTooltip));
+    public static string StatusDisconnected => Get(nameof(StatusDisconnected));
+    public static string StatusConnecting => Get(nameof(StatusConnecting));
+    public static string ErrorNoFavourite => Get(nameof(ErrorNoFavourite));
+    public static string ErrorMissingPassword => Get(nameof(ErrorMissingPassword));
+    public static string ErrorWrongPassword => Get(nameof(ErrorWrongPassword));
+    public static string ErrorNoResponse => Get(nameof(ErrorNoResponse));
+    public static string NickEditTooltip => Get(nameof(NickEditTooltip));
+    public static string NickAcceptTooltip => Get(nameof(NickAcceptTooltip));
+    public static string NickDisconnectToChange => Get(nameof(NickDisconnectToChange));
+
+    /// <summary>"Jugadores conectados: {0}" con el numero ya puesto.</summary>
+    public static string StatusPlayers(int count)
+    {
+        return string.Format(CultureInfo.CurrentUICulture, Get(nameof(StatusPlayers)), count);
+    }
+}

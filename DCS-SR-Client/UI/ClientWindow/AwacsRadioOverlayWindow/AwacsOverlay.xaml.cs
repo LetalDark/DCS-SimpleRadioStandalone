@@ -8,6 +8,7 @@ using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.DCS.Models.DCSState;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Singletons;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Utils;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.Player;
+using Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Singletons;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Settings;
 using NLog;
 
@@ -94,6 +95,8 @@ public partial class AwaRadioOverlayWindow : Window
 
     private void RadioRefresh(object sender, EventArgs eventArgs)
     {
+        ScRadioRefreshTitleBar();
+
         foreach (var radio in radioControlGroup)
         {
             radio.RepaintRadioStatus();
@@ -176,6 +179,238 @@ public partial class AwaRadioOverlayWindow : Window
         if (main.IsVisible && main.WindowState != WindowState.Minimized) main.Hide();
         else main.ScRadioShowSettings();
     }
+
+    #region SC-Radio: barra de titulo (conexion, estado y nick)
+
+    // Los textos salen de Properties/ScRadio.resx. El estado se repinta con el temporizador de 80 ms de RadioRefresh.
+    private const int ScRadioMessageSeconds = 5;
+
+    private bool _scRadioBusy; // conectando desde el icono
+    private bool _scRadioCancelRequested; // se pulso el icono mientras conectaba: se descarta el resultado
+    private bool _scRadioEditingNick;
+    private string _scRadioMessage;
+    private string _scRadioMessageBrushKey;
+    private DateTime _scRadioMessageUntil;
+
+    private static MainWindowViewModel ScRadioViewModel =>
+        (Application.Current.MainWindow as MainWindow)?.DataContext as MainWindowViewModel;
+
+    private void ScRadioShowMessage(string text, string brushKey = "ScMfd.AmberBrush")
+    {
+        _scRadioMessage = text;
+        _scRadioMessageBrushKey = brushKey;
+        _scRadioMessageUntil = DateTime.UtcNow.AddSeconds(ScRadioMessageSeconds);
+    }
+
+    private void ScRadioSetBrush(System.Windows.Controls.TextBlock target, string key)
+    {
+        if (TryFindResource(key) is Brush brush && !ReferenceEquals(target.Foreground, brush))
+            target.Foreground = brush;
+    }
+
+    private void ScRadioSetText(System.Windows.Controls.TextBlock target, string text)
+    {
+        if (target.Text != text) target.Text = text;
+    }
+
+    private void ScRadioRefreshTitleBar()
+    {
+        var vm = ScRadioViewModel;
+        var serverConnected = _clientStateSingleton.IsConnected;
+        var wantsConnection = vm?.IsConnected == true; // el VM lo pone a true en cuanto empieza a conectar
+        var inEam = _clientStateSingleton.ExternalAWACSModeConnected;
+        var connecting = _scRadioBusy || (wantsConnection && !serverConnected);
+
+        // Icono: verde = dentro de EAM; ambar = conectando (o conectado al servidor pero sin EAM); rojo = desconectado.
+        var iconKey = inEam && !_scRadioBusy ? "ScRadio.GreenBrush"
+            : connecting || serverConnected ? "ScMfd.AmberBrush"
+            : "ScMfd.RedBrush";
+        if (TryFindResource(iconKey) is Brush iconBrush && !ReferenceEquals(ScRadioConnectGlyph.Foreground, iconBrush))
+        {
+            ScRadioConnectGlyph.Foreground = iconBrush;
+            ScRadioConnectButton.BorderBrush = iconBrush;
+        }
+
+        var connectTip = wantsConnection || _scRadioBusy
+            ? Properties.ScRadio.DisconnectTooltip
+            : Properties.ScRadio.ConnectTooltip;
+        if (!Equals(ScRadioConnectButton.ToolTip, connectTip)) ScRadioConnectButton.ToolTip = connectTip;
+
+        // Estado: un mensaje (error / aviso) tapa unos segundos al texto normal.
+        if (_scRadioMessage != null && DateTime.UtcNow < _scRadioMessageUntil)
+        {
+            ScRadioSetText(ScRadioStatusText, _scRadioMessage);
+            ScRadioSetBrush(ScRadioStatusText, _scRadioMessageBrushKey);
+        }
+        else
+        {
+            _scRadioMessage = null;
+            if (serverConnected)
+                ScRadioSetText(ScRadioStatusText,
+                    Properties.ScRadio.StatusPlayers(ConnectedClientsSingleton.Instance.Total));
+            else if (connecting)
+                ScRadioSetText(ScRadioStatusText, Properties.ScRadio.StatusConnecting);
+            else
+                ScRadioSetText(ScRadioStatusText, Properties.ScRadio.StatusDisconnected);
+            ScRadioSetBrush(ScRadioStatusText, "ScMfd.TextBrush");
+        }
+
+        // Nick: si se conecta con la caja abierta, se confirma lo escrito y se cierra.
+        if (_scRadioEditingNick && (wantsConnection || serverConnected || _scRadioBusy))
+            ScRadioEndNickEdit(true);
+
+        if (!_scRadioEditingNick) ScRadioSetText(ScRadioNickText, _clientStateSingleton.LastSeenName);
+    }
+
+    // Icono: conecta al favorito por defecto (ScRadioConnectAsync) o desconecta. Pulsarlo mientras conecta cancela.
+    // Dialogos que salen de la logica de upstream (ConnectAsync): aviso de "Mic Output y Speaker Output iguales" e
+    // "IP o nombre de host no valido" (TaskDialog); no se sustituyen aqui.
+    private async void ScRadioConnectButton_Click(object sender, RoutedEventArgs e)
+    {
+        var vm = ScRadioViewModel;
+        if (vm == null) return;
+
+        if (_scRadioBusy || vm.IsConnected)
+        {
+            if (_scRadioBusy) _scRadioCancelRequested = true;
+            try
+            {
+                await vm.ScRadioDisconnectAsync();
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "SC-Radio: fallo al desconectar desde el overlay");
+            }
+
+            return;
+        }
+
+        _scRadioBusy = true;
+        _scRadioCancelRequested = false;
+        var result = ScRadioConnectResult.NoResponse;
+        try
+        {
+            result = await vm.ScRadioConnectAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "SC-Radio: fallo al conectar desde el overlay");
+        }
+        finally
+        {
+            _scRadioBusy = false;
+        }
+
+        if (_scRadioCancelRequested)
+        {
+            // El usuario cancelo: si aun asi llego a conectar, se deja desconectado.
+            if (vm.IsConnected) await vm.ScRadioDisconnectAsync();
+            return;
+        }
+
+        switch (result)
+        {
+            case ScRadioConnectResult.Ok:
+                _scRadioMessage = null;
+                break;
+            case ScRadioConnectResult.NoFavourite:
+                ScRadioShowMessage(Properties.ScRadio.ErrorNoFavourite, "ScMfd.RedBrush");
+                break;
+            case ScRadioConnectResult.MissingPassword:
+                // Falta la contrasena del favorito: se abre Ajustes en la pestana de servidores favoritos.
+                ScRadioShowMessage(Properties.ScRadio.ErrorMissingPassword, "ScMfd.RedBrush");
+                if (Application.Current.MainWindow is MainWindow main)
+                {
+                    main.ScRadioShowSettings();
+                    main.TabControl.SelectedItem = main.FavouritesSeversTab;
+                }
+
+                break;
+            case ScRadioConnectResult.WrongPassword:
+            case ScRadioConnectResult.NoResponse:
+                ScRadioShowMessage(
+                    result == ScRadioConnectResult.WrongPassword
+                        ? Properties.ScRadio.ErrorWrongPassword
+                        : Properties.ScRadio.ErrorNoResponse, "ScMfd.RedBrush");
+                // Conectado al servidor pero sin EAM: se desconecta para no dejar el icono a medias.
+                if (vm.IsConnected) await vm.ScRadioDisconnectAsync();
+                break;
+        }
+    }
+
+    // Lapiz: edita el nick (solo desconectado); con la caja abierta, confirma.
+    private void ScRadioNickButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_scRadioEditingNick)
+        {
+            ScRadioEndNickEdit(true);
+            return;
+        }
+
+        if (_scRadioBusy || _clientStateSingleton.IsConnected || ScRadioViewModel?.IsConnected == true)
+        {
+            ScRadioShowMessage(Properties.ScRadio.NickDisconnectToChange);
+            return;
+        }
+
+        _scRadioEditingNick = true;
+        ScRadioNickBox.Text = _clientStateSingleton.LastSeenName;
+        ScRadioNickText.Visibility = Visibility.Collapsed;
+        ScRadioNickBox.Visibility = Visibility.Visible;
+        ScRadioNickGlyph.Text = ""; // marca de confirmar
+        ScRadioNickButton.ToolTip = Properties.ScRadio.NickAcceptTooltip;
+        Activate();
+        ScRadioNickBox.Focus();
+        ScRadioNickBox.SelectAll();
+    }
+
+    private void ScRadioEndNickEdit(bool accept)
+    {
+        if (!_scRadioEditingNick) return;
+        _scRadioEditingNick = false;
+
+        var name = ScRadioNickBox.Text?.Trim();
+        if (accept && !string.IsNullOrEmpty(name) && name != _clientStateSingleton.LastSeenName)
+        {
+            // Mismo ajuste que la caja de EAM de la ventana principal (LastSeenName).
+            var vm = ScRadioViewModel;
+            if (vm != null) vm.EAMName = name;
+            else _clientStateSingleton.LastSeenName = name;
+        }
+
+        ScRadioNickBox.Visibility = Visibility.Collapsed;
+        ScRadioNickText.Visibility = Visibility.Visible;
+        ScRadioNickGlyph.Text = ""; // lapiz
+        ScRadioNickButton.ToolTip = Properties.ScRadio.NickEditTooltip;
+    }
+
+    private void ScRadioNickBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            ScRadioEndNickEdit(true);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            ScRadioEndNickEdit(false);
+            e.Handled = true;
+        }
+    }
+
+    // containerPanel hace DragMove con el boton izquierdo; sin esto, hacer clic en la caja arrastraria la ventana.
+    private void ScRadioNickBox_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+    }
+
+    protected override void OnDeactivated(EventArgs e)
+    {
+        base.OnDeactivated(e);
+        ScRadioEndNickEdit(true);
+    }
+
+    #endregion
 
     protected override void OnClosed(EventArgs e)
     {

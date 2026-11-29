@@ -17,6 +17,33 @@
     Style="{StaticResource ScMfd.Window}"
     Topmost="True"
     WindowStyle="None">
+    <Window.Resources>
+        <!--  SC-Radio: verde de "conectado" del icono de conexion (el tema MFD solo trae rojo y ambar)  -->
+        <SolidColorBrush x:Key="ScRadio.GreenBrush" Color="#3DDC84" />
+        <!--  SC-Radio: caja de edicion del nick en la barra de titulo (estilo MFD, sin Effect)  -->
+        <Style x:Key="ScRadio.NickBox" TargetType="{x:Type TextBox}">
+            <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{StaticResource ScMfd.TextBrush}" />
+            <Setter Property="Background" Value="{StaticResource ScMfd.ControlBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource ScMfd.AccentBrush}" />
+            <Setter Property="CaretBrush" Value="{StaticResource ScMfd.AccentBrush}" />
+            <Setter Property="SelectionBrush" Value="{StaticResource ScMfd.AccentBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type TextBox}">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                Padding="3,0">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
 
     <!--  SC-Radio: ventana de 815x225 (upstream 805x220). Cada radio mide 160x80 fijo; con celdas de 163 x 85 el hueco
           entre radios vecinas queda en 5 px (horizontal) y 7 px (vertical) en vez de 3 y 5, sin recortar su contenido.  -->
@@ -48,73 +75,157 @@
 
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0"
-                    Grid.Column="0"
-                    Grid.ColumnSpan="5"
-                    HorizontalAlignment="Right"
-                    Orientation="Horizontal">
+        <!--  SC-Radio: barra de titulo = titulo | [icono conexion] [estado] [nick + lapiz] | ajustes, minimizar, cerrar.
+              Clicables = Button (containerPanel hace DragMove con el boton izquierdo); el TextBox del nick lo evita en
+              el code-behind (ScRadioNickBox_MouseLeftButtonDown). Textos en Properties/ScRadio.resx.  -->
+        <Grid Grid.Row="0"
+              Grid.Column="0"
+              Grid.ColumnSpan="5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
             <TextBlock Name="ControlText"
-                       Width="643"
-                       Height="15"
+                       Grid.Column="0"
                        Margin="5,0,0,0"
                        VerticalAlignment="Center"
                        FontSize="13"
                        Foreground="#E7E7E7"
                        Padding="0"
                        Text="{x:Static p:Resources.OverlayAwacsPanel}" />
-            <!--  SC-Radio: boton de ajustes (abre la ventana principal de SRS)  -->
-            <Button x:Name="ScRadioSettingsButton"
-                    Height="15"
-                    Margin="0,0,2,0"
-                    VerticalAlignment="Center"
-                    Click="Button_Settings"
-                    Style="{StaticResource ScMfd.Button}"
-                    ToolTip="Ajustes">
-                <Button.Content>
-                    <Grid Width="10" Height="10">
-                        <TextBlock HorizontalAlignment="Center"
+
+            <Grid Grid.Column="1" Margin="14,0,8,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!--  Icono de conexion: rojo desconectado, ambar conectando, verde conectado. Clic = conectar / desconectar  -->
+                <Button x:Name="ScRadioConnectButton"
+                        Grid.Column="0"
+                        Width="20"
+                        Height="15"
+                        Margin="0,0,6,0"
+                        VerticalAlignment="Center"
+                        Click="ScRadioConnectButton_Click"
+                        Style="{StaticResource ScMfd.Button}">
+                    <TextBlock x:Name="ScRadioConnectGlyph"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="10"
+                               Foreground="{StaticResource ScMfd.RedBrush}"
+                               Text="&#xE71B;" />
+                </Button>
+
+                <!--  Estado: jugadores conectados / sin conexion / errores unos segundos  -->
+                <TextBlock x:Name="ScRadioStatusText"
+                           Grid.Column="1"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="{StaticResource ScMfd.TextBrush}"
+                           Padding="0"
+                           TextTrimming="CharacterEllipsis" />
+
+                <!--  Nick + lapiz (solo editable desconectado)  -->
+                <StackPanel Grid.Column="2"
+                            Margin="8,0,0,0"
+                            Orientation="Horizontal">
+                    <Grid VerticalAlignment="Center">
+                        <TextBlock x:Name="ScRadioNickText"
+                                   MaxWidth="150"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="{StaticResource ScMfd.AccentBrush}"
+                                   Padding="0"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBox x:Name="ScRadioNickBox"
+                                 Width="150"
+                                 Height="16"
+                                 MaxLength="32"
+                                 MouseLeftButtonDown="ScRadioNickBox_MouseLeftButtonDown"
+                                 PreviewKeyDown="ScRadioNickBox_PreviewKeyDown"
+                                 Style="{StaticResource ScRadio.NickBox}"
+                                 Visibility="Collapsed" />
+                    </Grid>
+                    <!--  Focusable=False: pulsar el lapiz con la caja abierta no le quita el foco (si no, la confirmaria antes del clic)  -->
+                    <Button x:Name="ScRadioNickButton"
+                            Width="20"
+                            Height="15"
+                            Margin="4,0,0,0"
+                            VerticalAlignment="Center"
+                            Click="ScRadioNickButton_Click"
+                            Focusable="False"
+                            Style="{StaticResource ScMfd.Button}">
+                        <TextBlock x:Name="ScRadioNickGlyph"
+                                   HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
                                    FontFamily="Segoe MDL2 Assets"
                                    FontSize="10"
-                                   Text="&#xE713;" />
-                    </Grid>
-                </Button.Content>
-            </Button>
-            <Button Height="15"
-                    Margin="0,0,0,0"
-                    VerticalAlignment="Center"
-                    Click="Button_Minimise"
-                    Style="{StaticResource ScMfd.Button}">
-                <Button.Content>
-                    <Grid Width="10" Height="10">
-                        <TextBlock HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   FontFamily="Marlett"
-                                   FontSize="14"
-                                   Padding="3.5,0,0,3"
-                                   Text="0" />
-                    </Grid>
-                </Button.Content>
-            </Button>
+                                   Text="&#xE70F;" />
+                    </Button>
+                </StackPanel>
+            </Grid>
 
-            <Button Height="15"
-                    Margin="2,0,5,0"
-                    VerticalAlignment="Center"
-                    Click="Button_Close"
-                    Style="{StaticResource ScMfd.Button}">
-                <Button.Content>
-                    <Grid Width="10" Height="10">
-                        <TextBlock HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   FontFamily="Marlett"
-                                   FontSize="14"
-                                   Padding="0,0,0,1"
-                                   Text="r" />
-                    </Grid>
-                </Button.Content>
-            </Button>
+            <StackPanel Grid.Column="2"
+                        HorizontalAlignment="Right"
+                        Orientation="Horizontal">
+                <!--  SC-Radio: boton de ajustes (abre la ventana principal de SRS)  -->
+                <Button x:Name="ScRadioSettingsButton"
+                        Height="15"
+                        Margin="0,0,2,0"
+                        VerticalAlignment="Center"
+                        Click="Button_Settings"
+                        Style="{StaticResource ScMfd.Button}"
+                        ToolTip="{x:Static p:ScRadio.SettingsTooltip}">
+                    <Button.Content>
+                        <Grid Width="10" Height="10">
+                            <TextBlock HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="10"
+                                       Text="&#xE713;" />
+                        </Grid>
+                    </Button.Content>
+                </Button>
+                <Button Height="15"
+                        Margin="0,0,0,0"
+                        VerticalAlignment="Center"
+                        Click="Button_Minimise"
+                        Style="{StaticResource ScMfd.Button}">
+                    <Button.Content>
+                        <Grid Width="10" Height="10">
+                            <TextBlock HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       FontFamily="Marlett"
+                                       FontSize="14"
+                                       Padding="3.5,0,0,3"
+                                       Text="0" />
+                        </Grid>
+                    </Button.Content>
+                </Button>
 
-        </StackPanel>
+                <Button Height="15"
+                        Margin="2,0,5,0"
+                        VerticalAlignment="Center"
+                        Click="Button_Close"
+                        Style="{StaticResource ScMfd.Button}">
+                    <Button.Content>
+                        <Grid Width="10" Height="10">
+                            <TextBlock HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       FontFamily="Marlett"
+                                       FontSize="14"
+                                       Padding="0,0,0,1"
+                                       Text="r" />
+                        </Grid>
+                    </Button.Content>
+                </Button>
+            </StackPanel>
+        </Grid>
 
         <awacsRadioOverlayWindow:RadioControlGroup x:Name="radio1"
                                                    Grid.Row="1"

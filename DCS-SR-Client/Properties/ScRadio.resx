@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- SC-Radio: textos propios del fork (ingles = idioma neutro; ScRadio.es.resx = espanol).
+       Archivo aparte de Resources.resx para no chocar con los merges de upstream.
+       La clase ScRadio.Designer.cs se mantiene a mano: al anadir una clave, anadir tambien su propiedad. -->
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SettingsTooltip" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="RadioNotConnected" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="RadioNoRadio" xml:space="preserve">
+    <value>No radio</value>
+  </data>
+  <data name="ConnectTooltip" xml:space="preserve">
+    <value>Connect to the default server</value>
+  </data>
+  <data name="DisconnectTooltip" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="StatusPlayers" xml:space="preserve">
+    <value>Connected players: {0}</value>
+  </data>
+  <data name="StatusDisconnected" xml:space="preserve">
+    <value>Not connected to a server</value>
+  </data>
+  <data name="StatusConnecting" xml:space="preserve">
+    <value>Connecting...</value>
+  </data>
+  <data name="ErrorNoFavourite" xml:space="preserve">
+    <value>No favourite server: add one in Settings</value>
+  </data>
+  <data name="ErrorMissingPassword" xml:space="preserve">
+    <value>Server password missing</value>
+  </data>
+  <data name="ErrorWrongPassword" xml:space="preserve">
+    <value>Wrong password</value>
+  </data>
+  <data name="ErrorNoResponse" xml:space="preserve">
+    <value>The server does not respond</value>
+  </data>
+  <data name="NickEditTooltip" xml:space="preserve">
+    <value>Edit nick</value>
+  </data>
+  <data name="NickAcceptTooltip" xml:space="preserve">
+    <value>Accept</value>
+  </data>
+  <data name="NickDisconnectToChange" xml:space="preserve">
+    <value>Disconnect to change the nick</value>
+  </data>
+</root>
