@@ -48,6 +48,7 @@
                                        VerticalAlignment="Center"
                                        Text="{x:Static p:ScRadio.AudioMic}" />
                             <ComboBox x:Name="Mic"
+                                      SelectionChanged="ScRadioAudioDevice_SelectionChanged"
                                       Grid.Row="0" Grid.Column="1"
                                       HorizontalAlignment="Stretch"
                                       IsEnabled="{Binding AudioSettingsEnabled}"
@@ -88,6 +89,7 @@
                                        VerticalAlignment="Center"
                                        Text="{x:Static p:ScRadio.AudioSpeakers}" />
                             <ComboBox x:Name="Speakers"
+                                      SelectionChanged="ScRadioAudioDevice_SelectionChanged"
                                       Grid.Row="2" Grid.Column="1"
                                       Margin="0,14,0,0"
                                       HorizontalAlignment="Stretch"
@@ -100,6 +102,7 @@
                                        VerticalAlignment="Center"
                                        Text="{x:Static p:ScRadio.AudioMicOutput}" />
                             <ComboBox x:Name="MicOutput"
+                                      SelectionChanged="ScRadioAudioDevice_SelectionChanged"
                                       Grid.Row="3" Grid.Column="1"
                                       Margin="0,14,0,0"
                                       HorizontalAlignment="Stretch"

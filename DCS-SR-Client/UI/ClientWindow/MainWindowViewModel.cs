@@ -301,7 +301,8 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
     {
         get
         {
-            if ((_audioPreview != null && _audioPreview.IsPreviewing) || IsConnected) return false;
+            // SC-Radio: tambien estando conectado (el cambio se aplica en vivo, ver MainWindowViewModel.ScRadioAudio.cs)
+            if (_audioPreview != null && _audioPreview.IsPreviewing) return false;
 
             return true;
         }

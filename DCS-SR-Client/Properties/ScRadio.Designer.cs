@@ -54,6 +54,7 @@ public static class ScRadio
     public static string AudioSpeakerBoost => Get(nameof(AudioSpeakerBoost));
     public static string AudioSpeakerLevel => Get(nameof(AudioSpeakerLevel));
     public static string ServersDefaultTooltip => Get(nameof(ServersDefaultTooltip));
+    public static string AudioDeviceFailed(string wanted, string kept) => string.Format(Get(nameof(AudioDeviceFailed)), wanted, kept);
 
     /// <summary>
     ///     Titulo de la ventana principal: "SC-Radio - 2.4.1.0-sc.2". Usa la version informativa del ensamblado

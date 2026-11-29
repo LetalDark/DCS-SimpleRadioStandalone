@@ -121,4 +121,7 @@
   <data name="ServersDefaultTooltip" xml:space="preserve">
     <value>Usar como servidor por defecto</value>
   </data>
+  <data name="AudioDeviceFailed" xml:space="preserve">
+    <value>No se pudo usar &quot;{0}&quot;. Se mantiene &quot;{1}&quot;.</value>
+  </data>
 </root>
