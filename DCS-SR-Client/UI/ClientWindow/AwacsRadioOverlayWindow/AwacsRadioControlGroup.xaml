@@ -53,7 +53,8 @@
                            Padding="0"
                            Text="{x:Static p:Resources.OverlayRadioTab}" />
             </TabItem.Header>
-            <StackPanel Orientation="Vertical">
+            <!--  SC-Radio: centrado, porque la radio puede ser mas ancha de 160 (overlay con menos de 10 radios)  -->
+            <StackPanel HorizontalAlignment="Center" Orientation="Vertical">
                 <!--    -->
                 <!--  <Label Style="{x:Null}" x:Name="radioLabel" Content="No Radio" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="10"  -->
                 <!--  Width="110" Padding="0" Margin="0" Foreground="#E7E7E7"/>  -->

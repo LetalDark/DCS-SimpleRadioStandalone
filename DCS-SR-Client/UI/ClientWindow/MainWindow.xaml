@@ -22,108 +22,132 @@
         <TabControl.Resources>
             <converters:MicAvailabilityTooltipConverter x:Key="MicAvailabilityTooltipConverter" />
         </TabControl.Resources>
-        <TabItem Header="{x:Static p:Resources.GeneralTab}">
+        <!-- SC-Radio: la pestana General pasa a ser "Audio"; el resto (servidor y conectar, overlays, presets, EAM, perfil) queda oculto, no borrado. -->
+        <TabItem Header="{x:Static p:ScRadio.AudioTab}">
             <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="auto">
                 <GroupBox x:Name="GroupBox"
                           Margin="5,0,5,0"
-                          Header="{x:Static p:Resources.SetupHeader}">
-                    <StackPanel Margin="0">
-                        <Label x:Name="MicLabel"
-                               HorizontalAlignment="Center"
-                               Content="{x:Static p:Resources.MicLabel}" />
-                        <ComboBox x:Name="Mic"
-                                  Width="250"
-                                  HorizontalAlignment="Center"
-                                  VerticalAlignment="Top"
-                                  IsEnabled="{Binding AudioSettingsEnabled}"
-                                  ItemsSource="{Binding Path=AudioInput.InputAudioDevices}"
-                                  SelectedItem="{Binding Path=AudioInput.SelectedAudioInput, Mode=TwoWay}"
-                                  ToolTip="{Binding Path=AudioInput.MicrophoneAvailable, Converter={StaticResource MicAvailabilityTooltipConverter}}" />
-                        <StackPanel Margin="0"
-                                    HorizontalAlignment="Center"
-                                    Orientation="Horizontal">
-                            <ProgressBar Name="Mic_VU"
-                                         Width="150"
-                                         Height="20"
-                                         Margin="10,10,0,0"
-                                         Value="{Binding MicVU, Mode=OneWay}"
-                                         Maximum="18"
-                                         Minimum="-100"
-                                         ToolTip="{Binding Path=AudioInput.MicrophoneAvailable, Converter={StaticResource MicAvailabilityTooltipConverter}}" />
-                        </StackPanel>
+                          Header="{x:Static p:ScRadio.AudioHeader}">
+                    <!-- SC-Radio: formulario de audio, una fila por cosa (etiqueta a la izquierda, control a la derecha), igual que Servidores -->
+                    <StackPanel Margin="0,10,0,0">
+                        <Grid MaxWidth="520" Margin="10,0,10,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
-                        <StackPanel Margin="0"
-                                    HorizontalAlignment="Center"
-                                    Orientation="Horizontal" />
+                            <TextBlock Grid.Row="0" Grid.Column="0"
+                                       VerticalAlignment="Center"
+                                       Text="{x:Static p:ScRadio.AudioMic}" />
+                            <ComboBox x:Name="Mic"
+                                      SelectionChanged="ScRadioAudioDevice_SelectionChanged"
+                                      Grid.Row="0" Grid.Column="1"
+                                      HorizontalAlignment="Stretch"
+                                      IsEnabled="{Binding AudioSettingsEnabled}"
+                                      ItemsSource="{Binding Path=AudioInput.InputAudioDevices}"
+                                      SelectedItem="{Binding Path=AudioInput.SelectedAudioInput, Mode=TwoWay}"
+                                      ToolTip="{Binding Path=AudioInput.MicrophoneAvailable, Converter={StaticResource MicAvailabilityTooltipConverter}}" />
 
-                        <Button x:Name="Preview"
-                                Margin="0,10,0,0"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Top"
-                                Command="{Binding PreviewCommand}"
-                                Content="{Binding PreviewText}"
+                            <TextBlock Grid.Row="1" Grid.Column="0"
+                                       Margin="0,14,0,0"
+                                       VerticalAlignment="Center"
+                                       Text="{x:Static p:ScRadio.AudioLevel}" />
+                            <Grid Grid.Row="1" Grid.Column="1" Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ProgressBar Name="Mic_VU"
+                                             Height="20"
+                                             VerticalAlignment="Center"
+                                             Value="{Binding MicVU, Mode=OneWay}"
+                                             Maximum="18"
+                                             Minimum="-100"
+                                             ToolTip="{Binding Path=AudioInput.MicrophoneAvailable, Converter={StaticResource MicAvailabilityTooltipConverter}}" />
+                                <Button x:Name="Preview"
+                                        Grid.Column="1"
+                                        Margin="10,0,0,0"
+                                        Padding="14,0"
+                                        VerticalAlignment="Center"
+                                        Command="{Binding PreviewCommand}"
+                                        Content="{Binding PreviewText}"
+                                        ToolTipService.ShowOnDisabled="True"
+                                        IsEnabled="{Binding PreviewEnabled}"
+                                        ToolTip="{Binding Path=AudioInput.MicrophoneAvailable, Converter={StaticResource MicAvailabilityTooltipConverter}}" />
+                            </Grid>
 
-                                ToolTipService.ShowOnDisabled="True"
-                                IsEnabled="{Binding PreviewEnabled}"
-                                ToolTip="{Binding Path=AudioInput.MicrophoneAvailable, Converter={StaticResource MicAvailabilityTooltipConverter}}" />
-
-                        <Label x:Name="SpeakerLabel"
-                               HorizontalAlignment="Center"
-                               Content="{x:Static p:Resources.SpeakerLabel}" />
-                        <StackPanel Margin="0"
-                                    HorizontalAlignment="Center"
-                                    Orientation="Horizontal">
+                            <TextBlock Grid.Row="2" Grid.Column="0"
+                                       Margin="0,14,0,0"
+                                       VerticalAlignment="Center"
+                                       Text="{x:Static p:ScRadio.AudioSpeakers}" />
                             <ComboBox x:Name="Speakers"
-                                      Width="200"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Top" Margin="0,0,5,0"
+                                      SelectionChanged="ScRadioAudioDevice_SelectionChanged"
+                                      Grid.Row="2" Grid.Column="1"
+                                      Margin="0,14,0,0"
+                                      HorizontalAlignment="Stretch"
                                       ItemsSource="{Binding Path=AudioOutput.OutputAudioDevices}"
                                       SelectedItem="{Binding Path=AudioOutput.SelectedAudioOutput, Mode=TwoWay}"
                                       IsEnabled="{Binding AudioSettingsEnabled}" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0"
+                                       Margin="0,14,0,0"
+                                       VerticalAlignment="Center"
+                                       Text="{x:Static p:ScRadio.AudioMicOutput}" />
                             <ComboBox x:Name="MicOutput"
-                                      Width="200"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Top" Margin="5,0,0,0"
+                                      SelectionChanged="ScRadioAudioDevice_SelectionChanged"
+                                      Grid.Row="3" Grid.Column="1"
+                                      Margin="0,14,0,0"
+                                      HorizontalAlignment="Stretch"
                                       ItemsSource="{Binding Path=AudioOutput.MicOutputAudioDevices}"
                                       SelectedItem="{Binding Path=AudioOutput.SelectedMicAudioOutput, Mode=TwoWay}"
                                       IsEnabled="{Binding AudioSettingsEnabled}" />
-                        </StackPanel>
 
+                            <TextBlock Grid.Row="4" Grid.Column="0"
+                                       Margin="0,14,0,0"
+                                       VerticalAlignment="Center"
+                                       Text="{x:Static p:ScRadio.AudioSpeakerBoost}" />
+                            <Grid Grid.Row="4" Grid.Column="1" Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Slider VerticalAlignment="Center"
+                                        VerticalContentAlignment="Center"
+                                        Maximum="1.0"
+                                        Minimum="0.0"
+                                        IsMoveToPointEnabled="true"
+                                        Value="{Binding Path=SpeakerBoost, Mode=TwoWay}" />
+                                <TextBlock x:Name="SpeakerBoostLabel"
+                                           Grid.Column="1"
+                                           MinWidth="70"
+                                           Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           Text="{Binding SpeakerBoostText}" />
+                            </Grid>
 
-                        <StackPanel Margin="0"
-                                    HorizontalAlignment="Center"
-                                    Orientation="Horizontal">
+                            <TextBlock Grid.Row="5" Grid.Column="0"
+                                       Margin="0,14,0,0"
+                                       VerticalAlignment="Center"
+                                       Text="{x:Static p:ScRadio.AudioSpeakerLevel}" />
+                            <ProgressBar Grid.Row="5" Grid.Column="1"
+                                         Height="20"
+                                         Margin="0,14,0,0"
+                                         VerticalAlignment="Center"
+                                         Value="{Binding Path=SpeakerVU, Mode=OneWay}"
+                                         Maximum="18"
+                                         Minimum="-100" />
+                        </Grid>
 
-                            <Slider
-                                Width="150"
-                                Margin="0,10,0,0"
-                                VerticalAlignment="Center"
-                                VerticalContentAlignment="Center"
-                                Maximum="1.0"
-                                Minimum="0.0"
-                                IsMoveToPointEnabled="true"
-                                Value="{Binding Path=SpeakerBoost, Mode=TwoWay}" />
-
-                            <ProgressBar
-                                Width="150"
-                                Height="20"
-                                Margin="10,10,0,0"
-                                Value="{Binding Path=SpeakerVU, Mode=OneWay}"
-                                Maximum="18"
-                                Minimum="-100" />
-                        </StackPanel>
-
-                        <StackPanel Margin="0"
-                                    HorizontalAlignment="Center"
-                                    Orientation="Horizontal">
-                            <Label HorizontalAlignment="Center" Content="{x:Static p:Resources.SpeakerBoost}" />
-
-                            <Label x:Name="SpeakerBoostLabel"
-                                   HorizontalAlignment="Center"
-                                   Content="{Binding SpeakerBoostText}" />
-
-                        </StackPanel>
-
+                        <!-- SC-Radio: desde aqui hasta el cierre (Donate) oculto; los controles siguen existiendo para el code-behind y el ViewModel. -->
+                        <StackPanel x:Name="ScRadioHiddenGeneral" Margin="0" Visibility="Collapsed">
                         <Label HorizontalAlignment="Center"
                                HorizontalContentAlignment="Center"
                                Content="{x:Static p:Resources.Server}" />
@@ -374,6 +398,7 @@
                                 Width="220"
                                 Margin="0,5,0,0" controls:ControlsHelper.ContentCharacterCasing="Normal"
                                 Style="{StaticResource MahApps.Styles.Button.Square.Accent}" />
+                        </StackPanel>
                     </StackPanel>
                 </GroupBox>
             </ScrollViewer>
@@ -384,8 +409,9 @@
                 <inputSettingsControl:InputSettings />
             </GroupBox>
         </TabItem>
-        <TabItem x:Name="FavouritesSeversTab" Header="{x:Static p:Resources.FavouritesSeversTab}">
-            <GroupBox Header="{x:Static p:Resources.FavouritesSeversHeader}">
+        <!-- SC-Radio: "Favourites" pasa a "Servidores"; se mantiene el nombre FavouritesSeversTab (lo usa el overlay). -->
+        <TabItem x:Name="FavouritesSeversTab" Header="{x:Static p:ScRadio.ServersTab}">
+            <GroupBox Header="{x:Static p:ScRadio.ServersTab}">
                 <favourites:FavouriteServersView DataContext="{Binding Path=FavouriteServersViewModel}"
                                                  x:Name="FavouriteServersView" />
             </GroupBox>

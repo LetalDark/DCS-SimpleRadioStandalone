@@ -32,7 +32,7 @@ using System.Windows.Forms;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Client.Audio.Managers;
 
-public class AudioManager : IHandle<SRClientUpdateMessage>
+public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: partial (ver AudioManager.ScRadio.cs)
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private readonly AudioInputSingleton _audioInputSingleton = AudioInputSingleton.Instance;

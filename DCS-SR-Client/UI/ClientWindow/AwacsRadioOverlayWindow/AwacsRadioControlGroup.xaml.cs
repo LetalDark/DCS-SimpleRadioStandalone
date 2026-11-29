@@ -328,7 +328,7 @@ public partial class RadioControlGroup : UserControl
         {
             RadioActive.Fill = new SolidColorBrush(Colors.Red);
             RadioLabel.Text = Properties.Resources.OverlayNoRadio;
-            RadioFrequency.Text = "No conectado"; // SC-Radio: antes "Unknown"
+            RadioFrequency.Text = Properties.ScRadio.RadioNotConnected; // SC-Radio: antes "Unknown"
             ScRadioWideStatusText(true);
 
             RadioMetaData.Text = "";
@@ -371,7 +371,7 @@ public partial class RadioControlGroup : UserControl
             {
                 RadioActive.Fill = new SolidColorBrush(Colors.Red);
                 RadioLabel.Text = Properties.Resources.OverlayNoRadio;
-                RadioFrequency.Text = "Sin radio"; // SC-Radio: conectado pero esta radio no existe o esta apagada
+                RadioFrequency.Text = Properties.ScRadio.RadioNoRadio; // SC-Radio: conectado pero esta radio no existe o esta apagada
                 ScRadioWideStatusText(true);
                 RadioMetaData.Text = "";
 

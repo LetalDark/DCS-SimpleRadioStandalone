@@ -61,8 +61,13 @@ public partial class App : Application
         } catch (CultureNotFoundException e){ Logger.Error(e.Message); }
         catch { /* ignored */ }
 
+        // SC-Radio: los hilos nuevos (tareas, temporizadores) toman el mismo idioma de interfaz que el hilo principal
+        // (el de Windows o el de -lang:), para que ScRadio.resx / ScRadio.es.resx se resuelvan igual en todos.
+        CultureInfo.DefaultThreadCurrentUICulture = Thread.CurrentThread.CurrentUICulture;
 
-        SentrySdk.Init("https://1b22a96cbcc34ee4b9db85c7fa3fe4e3@o414743.ingest.sentry.io/5304752");
+
+        // SC-Radio: sin telemetria; no se inicializa Sentry para no enviar informes de fallos al proyecto upstream.
+        // SentrySdk.Init("https://1b22a96cbcc34ee4b9db85c7fa3fe4e3@o414743.ingest.sentry.io/5304752");
         AppDomain.CurrentDomain.UnhandledException += UnhandledExceptionHandler;
 
         var location = AppDomain.CurrentDomain.BaseDirectory;

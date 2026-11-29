@@ -80,7 +80,7 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
             {
                 var button = devices[ControlInputBinding].Button;
                 DeviceText.Text =
-                    GetDeviceText(button, devices[ControlInputBinding].DeviceName);
+                    GetDeviceText(button, devices[ControlInputBinding].DeviceName, devices[ControlInputBinding].InstanceGuid);
                 Device.Text = devices[ControlInputBinding].DeviceName;
             }
             else
@@ -93,7 +93,7 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
             {
                 var button = devices[ModifierBinding].Button;
                 ModifierText.Text =
-                    GetDeviceText(button, devices[ModifierBinding].DeviceName);
+                    GetDeviceText(button, devices[ModifierBinding].DeviceName, devices[ModifierBinding].InstanceGuid);
                 ModifierDevice.Text = devices[ModifierBinding].DeviceName;
             }
             else
@@ -104,8 +104,12 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
         }
     }
 
-    private string GetDeviceText(int button, string name)
+    private string GetDeviceText(int button, string name, System.Guid instanceGuid)
     {
+        // SC-Radio: nombre real de la tecla (ver ScRadioKeyNames); null si no es un teclado
+        var scRadioKeyName = Utils.ScRadioKeyNames.TryGetName(button, name, instanceGuid);
+        if (scRadioKeyName != null) return scRadioKeyName;
+
         if (name.ToLowerInvariant() == "keyboard")
             try
             {
@@ -130,7 +134,7 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
             DeviceButton.IsEnabled = true;
 
             Device.Text = device.DeviceName;
-            DeviceText.Text = GetDeviceText(device.Button, device.DeviceName);
+            DeviceText.Text = GetDeviceText(device.Button, device.DeviceName, device.InstanceGuid);
 
             device.InputBind = ControlInputBinding;
 
@@ -158,7 +162,7 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
             ModifierButton.IsEnabled = true;
 
             ModifierDevice.Text = device.DeviceName;
-            ModifierText.Text = GetDeviceText(device.Button, device.DeviceName);
+            ModifierText.Text = GetDeviceText(device.Button, device.DeviceName, device.InstanceGuid);
             device.InputBind = ModifierBinding;
 
             GlobalSettingsStore.Instance.ProfileSettingsStore.SetControlSetting(device);

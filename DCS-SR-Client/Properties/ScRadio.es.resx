@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- SC-Radio: espanol de ScRadio.resx. -->
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SettingsTooltip" xml:space="preserve">
+    <value>Ajustes</value>
+  </data>
+  <data name="RadioNotConnected" xml:space="preserve">
+    <value>No conectado</value>
+  </data>
+  <data name="RadioNoRadio" xml:space="preserve">
+    <value>Sin radio</value>
+  </data>
+  <data name="ConnectTooltip" xml:space="preserve">
+    <value>Conectar al servidor por defecto</value>
+  </data>
+  <data name="DisconnectTooltip" xml:space="preserve">
+    <value>Desconectar</value>
+  </data>
+  <data name="StatusPlayers" xml:space="preserve">
+    <value>Jugadores conectados: {0}</value>
+  </data>
+  <data name="StatusDisconnected" xml:space="preserve">
+    <value>Sin conexión a servidor</value>
+  </data>
+  <data name="StatusConnecting" xml:space="preserve">
+    <value>Conectando...</value>
+  </data>
+  <data name="ErrorNoFavourite" xml:space="preserve">
+    <value>Sin servidor favorito: añade uno en Ajustes</value>
+  </data>
+  <data name="ErrorMissingPassword" xml:space="preserve">
+    <value>Falta la contraseña del servidor</value>
+  </data>
+  <data name="ErrorWrongPassword" xml:space="preserve">
+    <value>Contraseña incorrecta</value>
+  </data>
+  <data name="ErrorNoResponse" xml:space="preserve">
+    <value>El servidor no responde</value>
+  </data>
+  <data name="NickEditTooltip" xml:space="preserve">
+    <value>Editar nick</value>
+  </data>
+  <data name="NickAcceptTooltip" xml:space="preserve">
+    <value>Aceptar</value>
+  </data>
+  <data name="NickDisconnectToChange" xml:space="preserve">
+    <value>Desconecta para cambiar el nick</value>
+  </data>
+  <data name="ClientListEmpty" xml:space="preserve">
+    <value>Sin jugadores</value>
+  </data>
+  <data name="ClientListYou" xml:space="preserve">
+    <value>tú</value>
+  </data>
+  <data name="ClientListTooltip" xml:space="preserve">
+    <value>Ver los jugadores conectados</value>
+  </data>
+  <data name="ClientListMute" xml:space="preserve">
+    <value>Silenciar a este jugador</value>
+  </data>
+  <data name="ClientListUnmute" xml:space="preserve">
+    <value>Dejar de silenciar a este jugador</value>
+  </data>
+  <data name="ClientListSpeaking" xml:space="preserve">
+    <value>Hablando</value>
+  </data>
+  <data name="AudioTab" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="ServersTab" xml:space="preserve">
+    <value>Servidores</value>
+  </data>
+  <data name="ServerPassword" xml:space="preserve">
+    <value>Contraseña</value>
+  </data>
+  <data name="ServersAddTitle" xml:space="preserve">
+    <value>Añadir un servidor</value>
+  </data>
+  <data name="ServersAddButton" xml:space="preserve">
+    <value>Añadir servidor</value>
+  </data>
+  <data name="ServersColName" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="ServersColAddress" xml:space="preserve">
+    <value>Dirección</value>
+  </data>
+  <data name="ServersColPassword" xml:space="preserve">
+    <value>Contraseña</value>
+  </data>
+  <data name="ServersColDefault" xml:space="preserve">
+    <value>Defecto</value>
+  </data>
+  <data name="ServersRemoveButton" xml:space="preserve">
+    <value>Quitar el seleccionado</value>
+  </data>
+  <data name="AudioHeader" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="AudioMic" xml:space="preserve">
+    <value>Micrófono</value>
+  </data>
+  <data name="AudioLevel" xml:space="preserve">
+    <value>Nivel del micro</value>
+  </data>
+  <data name="AudioSpeakers" xml:space="preserve">
+    <value>Altavoces</value>
+  </data>
+  <data name="AudioMicOutput" xml:space="preserve">
+    <value>Salida de micro</value>
+  </data>
+  <data name="AudioSpeakerBoost" xml:space="preserve">
+    <value>Boost altavoces</value>
+  </data>
+  <data name="AudioSpeakerLevel" xml:space="preserve">
+    <value>Nivel altavoces</value>
+  </data>
+  <data name="ServersDefaultTooltip" xml:space="preserve">
+    <value>Usar como servidor por defecto</value>
+  </data>
+  <data name="AudioDeviceFailed" xml:space="preserve">
+    <value>No se pudo usar &quot;{0}&quot;. Se mantiene &quot;{1}&quot;.</value>
+  </data>
+</root>

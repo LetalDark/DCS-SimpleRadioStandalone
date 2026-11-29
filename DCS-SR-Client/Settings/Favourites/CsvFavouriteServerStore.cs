@@ -74,7 +74,8 @@ public class CsvFavouriteServerStore : IFavouriteServerStore
             }
             catch (Exception ex)
             {
-                var message = $"Failed to parse address from csv, text: {line}";
+                // SC-Radio: no se registra el texto de la linea; puede llevar la contrasena EAM (4o campo).
+                var message = "Failed to parse address from csv (line text omitted)";
                 Logger.Error(ex, message);
             }
 

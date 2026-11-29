@@ -555,7 +555,8 @@ public class InputDeviceManager : IDisposable
                 {
                     if (bindState.IsActive && bindState.MainDevice.InputBind == InputBinding.OverlayToggle)
                     {
-                        EventBus.Instance.PublishOnUIThreadAsync(new ToggleSingleStackRadioOverlayMessage());
+                        // SC-Radio: "Overlay Toggle" muestra/esconde el overlay AWACS (el radio overlay normal ya no se abre).
+                        EventBus.Instance.PublishOnUIThreadAsync(new ToogleAwacsRadioOverlayMessage());
                         break;
                     }
 

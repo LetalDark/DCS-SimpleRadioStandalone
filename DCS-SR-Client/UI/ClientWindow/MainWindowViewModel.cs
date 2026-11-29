@@ -36,7 +36,7 @@ using LogManager = NLog.LogManager;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow;
 
-public class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCPClientStatusMessage>,
+public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCPClientStatusMessage>,
     IHandle<VOIPStatusMessage>, IHandle<ProfileChangedMessage>, IHandle<EAMConnectedMessage>,
     IHandle<EAMDisconnectMessage>, IHandle<ServerSettingsUpdatedMessage>, IHandle<AutoConnectMessage>,
     IHandle<ToogleAwacsRadioOverlayMessage>, IHandle<ToggleSingleStackRadioOverlayMessage>
@@ -301,7 +301,8 @@ public class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCPClientSt
     {
         get
         {
-            if ((_audioPreview != null && _audioPreview.IsPreviewing) || IsConnected) return false;
+            // SC-Radio: tambien estando conectado (el cambio se aplica en vivo, ver MainWindowViewModel.ScRadioAudio.cs)
+            if (_audioPreview != null && _audioPreview.IsPreviewing) return false;
 
             return true;
         }
@@ -469,7 +470,8 @@ public class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCPClientSt
         {
             lastRadioToggleTime = DateTime.Now.Ticks;
             // Even though it should be the UI thread - it wasnt working so this forces the UI / STA thread
-            App.Current.Dispatcher.Invoke(DispatcherPriority.Normal, new Action(ToggleSingleRadioStack));
+            // SC-Radio: el radio overlay normal no se abre nunca; este mensaje abre/cierra el AWACS.
+            App.Current.Dispatcher.Invoke(DispatcherPriority.Normal, new Action(ToggleMultiRadioOverlay));
         }
 
         return Task.CompletedTask;
@@ -735,7 +737,8 @@ public class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCPClientSt
 
     private void SingleRadioStackOverlay()
     {
-        ToggleSingleRadioStack();
+        // SC-Radio: el radio overlay normal no se abre nunca; el comando (boton oculto) abre/cierra el AWACS.
+        ToggleMultiRadioOverlay();
     }
 
     private void ToggleSingleRadioStack()
