@@ -49,6 +49,10 @@ internal class AudioPreview
 
     public bool IsPreviewing => _waveOut != null;
 
+    // SC-Radio: mientras la vista previa esta activa no se envia voz al servidor (lo comprueba
+    // UDPClientAudioProcessor.Send, el unico sitio por el que sale la voz propia: PTT, VOX e intercom).
+    internal static volatile bool ScRadioMutesTx;
+
     public float SpeakerBoost
     {
         get => _speakerBoost;
@@ -159,6 +163,9 @@ internal class AudioPreview
 
             Environment.Exit(1);
         }
+
+        // SC-Radio: ya suena la vista previa: desde aqui la voz propia no sale al servidor.
+        ScRadioMutesTx = true;
     }
 
     private void ShowInputError()
@@ -333,6 +340,9 @@ internal class AudioPreview
 
     public void StopEncoding()
     {
+        // SC-Radio: se acabo la vista previa: la voz vuelve a poder salir.
+        ScRadioMutesTx = false;
+
         lock (lockob)
         {
             _wasapiCapture?.StopRecording();

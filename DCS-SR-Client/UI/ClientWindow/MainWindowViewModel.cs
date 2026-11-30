@@ -179,7 +179,8 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     public ICommand SingleStackOverlayCommand { get; set; }
 
-    public bool PreviewEnabled => AudioInput.MicrophoneAvailable && !IsConnected;
+    // SC-Radio: tambien estando conectado (la voz propia no sale mientras dura, ver AudioPreview.ScRadioMutesTx)
+    public bool PreviewEnabled => AudioInput.MicrophoneAvailable;
 
     public float SpeakerVU
     {
@@ -210,7 +211,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
     {
         get
         {
-            if (_audioPreview == null || !_audioPreview.IsPreviewing || IsConnected)
+            if (_audioPreview == null || !_audioPreview.IsPreviewing)
                 return Resources.PreviewAudio;
             return Resources.PreviewAudioStop;
         }
@@ -521,6 +522,9 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
             //stop preview
             _audioPreview?.StopEncoding();
             _audioPreview = null;
+            // SC-Radio: PreviewText ya no depende de IsConnected, hay que avisar a mano
+            NotifyPropertyChanged(nameof(PreviewText));
+            NotifyPropertyChanged(nameof(AudioSettingsEnabled));
 
             IsConnected = true;
             await ShowMicPassthroughWarningAsync();
