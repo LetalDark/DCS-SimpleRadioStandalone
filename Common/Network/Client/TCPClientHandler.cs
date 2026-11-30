@@ -459,6 +459,18 @@ public class TCPClientHandler : IHandle<DisconnectRequestMessage>, IHandle<UnitU
                                 }
 
                                 break;
+                            case NetworkMessage.MessageType.DISCONNECT_NOTICE:
+                                // The server tells us why it is about to close the connection. If there is no reason
+                                // (or one this version does not know) it is just another disconnection.
+                                if (serverMessage.DisconnectReason != null)
+                                {
+                                    Logger.Warn($"Server closing the connection: {serverMessage.DisconnectReason}");
+                                    await EventBus.Instance.PublishOnUIThreadAsync(
+                                        new ServerDisconnectNoticeMessage(serverMessage.DisconnectReason.Value));
+                                }
+
+                                await RequestDisconnectAsync();
+                                break;
                             default:
                                 Logger.Error($"Received unknown {line}");
                                 break;

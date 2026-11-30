@@ -450,6 +450,14 @@ public partial class AwaRadioOverlayWindow : Window
                 }
 
                 break;
+            case ScRadioConnectResult.Banned:
+            case ScRadioConnectResult.Kicked:
+                ScRadioShowMessage(
+                    result == ScRadioConnectResult.Banned
+                        ? Properties.ScRadio.ErrorBanned
+                        : Properties.ScRadio.ErrorKicked, "ScMfd.RedBrush");
+                if (vm.IsConnected) await vm.ScRadioDisconnectAsync();
+                break;
             case ScRadioConnectResult.WrongPassword:
             case ScRadioConnectResult.NoResponse:
             case ScRadioConnectResult.ServerUnreachable:

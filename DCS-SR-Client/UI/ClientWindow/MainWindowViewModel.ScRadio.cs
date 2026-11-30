@@ -33,7 +33,13 @@ public enum ScRadioConnectResult
     ServerUnreachable,
 
     /// <summary>Se conecto al servidor pero tiene EAM desactivado.</summary>
-    EamUnavailable
+    EamUnavailable,
+
+    /// <summary>El servidor avisa de que la IP esta baneada (al conectar, o en cuanto se conecto).</summary>
+    Banned,
+
+    /// <summary>El servidor expulso al cliente mientras se conectaba.</summary>
+    Kicked
 }
 
 // SC-Radio: conexion en un paso (servidor + EAM), reutilizable por el icono del overlay y por -host/-eam.
@@ -111,9 +117,13 @@ public partial class MainWindowViewModel
 
         // Esperar a que el servidor acepte la conexion y mande su configuracion (EAM activado).
         // Si la conexion cae mientras se espera (IsConnected pasa a false), no tiene sentido seguir.
-        for (var i = 0; i < 60 && !IsEAMAvailable && IsConnected; i++) await Task.Delay(500);
+        for (var i = 0; i < 60 && !IsEAMAvailable && IsConnected && _scRadioServerNotice == null; i++)
+            await Task.Delay(500);
         if (!IsEAMAvailable)
         {
+            var refused = ScRadioNoticeResult();
+            if (refused != null) return refused.Value;
+
             // Sin conexion TCP: servidor inaccesible (o direccion no valida). Con conexion pero sin EAM: lo tiene
             // desactivado el servidor. Las lineas siguen empezando por "no disponible" (launchers anteriores).
             if (!ClientStateSingleton.Instance.IsConnected)
@@ -141,7 +151,8 @@ public partial class MainWindowViewModel
                 Name = EAMName
             });
 
-            for (var i = 0; i < 20 && !clientState.ExternalAWACSModeConnected && !watcher.Rejected; i++)
+            for (var i = 0; i < 20 && !clientState.ExternalAWACSModeConnected && !watcher.Rejected
+                            && _scRadioServerNotice == null; i++)
                 await Task.Delay(500);
         }
         finally
@@ -154,6 +165,9 @@ public partial class MainWindowViewModel
             Logger.Info($"SC-Radio EAM: conectado como {EAMName}");
             return ScRadioConnectResult.Ok;
         }
+
+        var refusedAfterPassword = ScRadioNoticeResult();
+        if (refusedAfterPassword != null) return refusedAfterPassword.Value;
 
         // "no conectado" solo cuando el servidor ha rechazado la contrasena (launchers anteriores borran la guardada
         // con este prefijo); si no ha contestado, es "no disponible" y la contrasena se conserva.

@@ -174,4 +174,25 @@
   <data name="InputStickRight" xml:space="preserve">
     <value>Right stick</value>
   </data>
+  <data name="NoticeCaption" xml:space="preserve">
+    <value>SC-Radio</value>
+  </data>
+  <data name="NoticeKickedHeading" xml:space="preserve">
+    <value>You were kicked from the server</value>
+  </data>
+  <data name="NoticeBannedHeading" xml:space="preserve">
+    <value>You have been banned from this server</value>
+  </data>
+  <data name="NoticeBannedText" xml:space="preserve">
+    <value>Talk to an administrator.</value>
+  </data>
+  <data name="NoticeBannedOnConnectHeading" xml:space="preserve">
+    <value>You are banned from this server</value>
+  </data>
+  <data name="ErrorBanned" xml:space="preserve">
+    <value>Banned from this server</value>
+  </data>
+  <data name="ErrorKicked" xml:space="preserve">
+    <value>Removed from the server</value>
+  </data>
 </root>

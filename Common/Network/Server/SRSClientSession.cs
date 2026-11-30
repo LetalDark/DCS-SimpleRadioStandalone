@@ -3,8 +3,11 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.EventMessages;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.NetCoreServer;
@@ -25,6 +28,10 @@ public class SRSClientSession : TcpSession
     private string _ip;
     private long _lastFullRadioSent;
     private int _port;
+
+    // Set once the server has decided to close this connection (see DisconnectWithNotice): nothing the client sends
+    // from then on is processed.
+    private volatile bool _closing;
 
     public ConcurrentDictionary<string, string> GatewayClients { get; set; } = new();
 
@@ -54,6 +61,40 @@ public class SRSClientSession : TcpSession
     /// <summary>The connection log's record of this session, set when the socket opens.</summary>
     internal ConnectionLogSession ConnectionLog { get; set; }
 
+    private readonly object _closeReasonLock = new();
+    private ConnectionCloseReason? _closeReason;
+
+    /// <summary>
+    ///     Records why the server is closing this session, for the connection log. The first reason wins (a kick that
+    ///     races with the client leaving keeps saying kick).
+    /// </summary>
+    internal void SetCloseReason(ConnectionCloseReason reason)
+    {
+        lock (_closeReasonLock)
+        {
+            _closeReason ??= reason;
+        }
+    }
+
+    /// <summary>
+    ///     Why the session ended: what the server set, or, if nothing, whether the connection broke (any socket
+    ///     error, including a reset) or the client closed it.
+    /// </summary>
+    internal ConnectionCloseReason? GetCloseReason()
+    {
+        lock (_closeReasonLock)
+        {
+            return _closeReason;
+        }
+    }
+
+    internal ConnectionCloseReason ClosedByClientOrNetwork()
+    {
+        return LastSocketError == SocketError.Success
+            ? ConnectionCloseReason.ClientClosed
+            : ConnectionCloseReason.Timeout;
+    }
+
     protected override void OnConnected()
     {
         var clientIp = (IPEndPoint)Socket.RemoteEndPoint;
@@ -74,8 +115,84 @@ public class SRSClientSession : TcpSession
         {
             Logger.Warn("Disconnecting Banned Client -  " + clientIp.Address + " " + clientIp.Port);
 
-            Disconnect();
+            DisconnectWithNotice(NetworkMessage.DisconnectReasonCode.BANNED_ON_CONNECT, true);
         }
+    }
+
+    /// <summary>
+    ///     Tells the client why, then closes the connection. A plain Disconnect() throws away whatever is still waiting
+    ///     to be sent, so the notice would never arrive: it is queued, and the socket is only closed once it has been
+    ///     handed to the network stack (at most 500 ms).
+    ///     With <paramref name="waitForClient" /> the close also waits a moment so that what the client already sent is
+    ///     read first (closing a socket with unread data resets the connection, and the reset can destroy the notice
+    ///     before the client reads it): used for a connection that has only just been opened, where the client's first
+    ///     message is still on its way. That wait happens in the background so it never holds up the caller.
+    /// </summary>
+    /// <param name="logReason">
+    ///     What the connection log says when it differs from what the client is told (banned.txt reloaded: the client
+    ///     is told "banned", the log says "baneo-ip"). Null: derived from <paramref name="reason" />.
+    /// </param>
+    public void DisconnectWithNotice(NetworkMessage.DisconnectReasonCode reason, bool waitForClient,
+        ConnectionCloseReason? logReason = null)
+    {
+        if (!IsConnected) return;
+
+        SetCloseReason(logReason ?? reason switch
+        {
+            NetworkMessage.DisconnectReasonCode.KICKED => ConnectionCloseReason.Kicked,
+            NetworkMessage.DisconnectReasonCode.BANNED => ConnectionCloseReason.Banned,
+            _ => ConnectionCloseReason.RejectedBanned
+        });
+
+        _closing = true;
+
+        try
+        {
+            SendAsync(new NetworkMessage
+            {
+                MsgType = NetworkMessage.MessageType.DISCONNECT_NOTICE,
+                DisconnectReason = reason
+            }.Encode());
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Unable to send the disconnect notice");
+        }
+
+        if (waitForClient)
+            Task.Run(() => FlushAndDisconnect(150));
+        else
+            FlushAndDisconnect(0);
+    }
+
+    private void FlushAndDisconnect(int extraWaitMs)
+    {
+        try
+        {
+            var watch = Stopwatch.StartNew();
+            while (IsConnected && BytesPending + BytesSending > 0 && watch.ElapsedMilliseconds < 500)
+                Thread.Sleep(5);
+
+            if (extraWaitMs > 0 && IsConnected)
+            {
+                try
+                {
+                    // the notice is on its way: end our side of the stream cleanly (FIN after the data)
+                    Socket.Shutdown(SocketShutdown.Send);
+                }
+                catch (Exception)
+                {
+                }
+
+                Thread.Sleep(extraWaitMs);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Error while flushing the disconnect notice");
+        }
+
+        Disconnect();
     }
 
     protected override void OnSent(long sent, long pending)
@@ -84,6 +201,7 @@ public class SRSClientSession : TcpSession
         if (pending > 5e+7)
         {
             Logger.Error("Disconnecting - pending is too large");
+            SetCloseReason(ConnectionCloseReason.Timeout);
             Disconnect();
         }
     }
@@ -144,6 +262,8 @@ public class SRSClientSession : TcpSession
 
     protected override void OnReceived(byte[] buffer, long offset, long size)
     {
+        if (_closing) return;
+
         _receiveBuffer.Append(Encoding.UTF8.GetString(buffer, (int)offset, (int)size));
 
         LastMessageReceived = DateTime.Now.Ticks;

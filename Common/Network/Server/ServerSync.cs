@@ -31,6 +31,9 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
     private readonly IEventAggregator _eventAggregator;
     private readonly NatHandler _natHandler;
 
+    // Set when the server starts stopping: the sessions it then closes are logged as "servidor"
+    private volatile bool _stopping;
+
     private readonly ServerSettingsStore _serverSettings;
 
     public ServerSync(ConcurrentDictionary<string, SRClientBase> connectedClients, BannedIpList _bannedIps,
@@ -155,7 +158,10 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
             try
             {
-                _connectionLog.Tracker.Close(state.ConnectionLog, state.SRSGuid, client?.Name);
+                // what the server decided (kick, ban...), else the server stopping, else how the connection ended
+                var reason = state.GetCloseReason() ??
+                             (_stopping ? ConnectionCloseReason.ServerStopped : state.ClosedByClientOrNetwork());
+                _connectionLog.Tracker.Close(state.ConnectionLog, state.SRSGuid, client?.Name, reason);
             }
             catch (Exception ex)
             {
@@ -681,6 +687,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     public void RequestStop()
     {
+        _stopping = true;
+
         try
         {
             _natHandler?.CloseNATAsync();
