@@ -186,6 +186,9 @@ internal class Program : IHandle<SRSClientStatus>
         if (options.TransmissionLogEnabled != null && options.TransmissionLogEnabled.HasValue)
             ServerSettingsStore.Instance.SetGeneralSetting(ServerSettingsKeys.TRANSMISSION_LOG_ENABLED,
                 options.TransmissionLogEnabled.Value);
+        if (options.ConnectionLogEnabled != null && options.ConnectionLogEnabled.HasValue)
+            ServerSettingsStore.Instance.SetGeneralSetting(ServerSettingsKeys.CONNECTION_LOG_ENABLED,
+                options.ConnectionLogEnabled.Value);
         if (options.RadioEffectOverride != null && options.RadioEffectOverride.HasValue)
             ServerSettingsStore.Instance.SetGeneralSetting(ServerSettingsKeys.RADIO_EFFECT_OVERRIDE,
                 options.RadioEffectOverride.Value);
@@ -374,6 +377,11 @@ public class Options
         Required = false)]
     public bool? TransmissionLogEnabled { get; set; }
 
+    [Option("connectionLogEnabled",
+        HelpText = "Log every client connection and disconnection to a daily CSV. Default is false.",
+        Required = false)]
+    public bool? ConnectionLogEnabled { get; set; }
+
     [Option("httpServerEnabled",
         HelpText = "Enables the HTTP Server. Default is false.",
         Required = false)]
@@ -463,6 +471,7 @@ public class Options
             $"{nameof(RetransmissionNodeLimit)}: {RetransmissionNodeLimit}, \n" +
             $"{nameof(StrictRadioEncryption)}: {StrictRadioEncryption}, \n" +
             $"{nameof(TransmissionLogEnabled)}: {TransmissionLogEnabled}, \n" +
+            $"{nameof(ConnectionLogEnabled)}: {ConnectionLogEnabled}, \n" +
             $"{nameof(RadioEffectOverride)}: {RadioEffectOverride}, \n" +
             $"{nameof(ServerPresetChannelsEnabled)}: {ServerPresetChannelsEnabled}, \n" +
             $"{nameof(ServerEAMRadioPresetEnabled)}: {ServerEAMRadioPresetEnabled}, \n" +

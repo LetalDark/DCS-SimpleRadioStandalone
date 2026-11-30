@@ -1,0 +1,152 @@
+using System;
+using System.Text;
+
+namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Server.ConnectionLogging;
+
+/// <summary>
+///     What the connection log knows about one TCP session. Created when the socket opens (so the time connected
+///     counts from then) and handed back to <see cref="ConnectionLogTracker" /> on every change.
+/// </summary>
+public sealed class ConnectionLogSession
+{
+    internal readonly object Lock = new();
+    internal bool Closed;
+    internal bool ConnectLogged;
+    internal string Guid;
+    internal string Ip;
+    internal string Name; // last real name seen, null while the client has not sent one
+    internal DateTime OpenedUtc;
+}
+
+/// <summary>
+///     Decides what goes in the connection log (one CONNECT and one DISCONNECT per client, and a RENAME when the name
+///     changes in between) and formats the lines. It does not know about NLog: the lines are handed to
+///     <c>writeLine</c>, which adds the date.
+///
+///     Line contract (after the date that NLog writes, "yyyy-MM-dd HH:mm:ss.ffff"):
+///     <code>
+///     CONNECT, guid, name, ip
+///     DISCONNECT, guid, name, ip, seconds connected
+///     RENAME, guid, new name, ip, previous name
+///     EVENT, text
+///     </code>
+///     The name arrives after the connection is opened (in the SYNC or later), so CONNECT is written when the client
+///     has a name. A client that leaves without ever sending one gets its CONNECT and DISCONNECT together, at the
+///     moment it leaves, with an empty name. Sessions that never identify themselves (no GUID: a banned IP, a wrong
+///     version, a port scan) are not logged.
+/// </summary>
+public sealed class ConnectionLogTracker
+{
+    /// <summary>What SRClientBase.Name holds when the client has no name.</summary>
+    public const string NoName = "---";
+
+    private readonly Func<bool> _isEnabled;
+    private readonly Func<DateTime> _utcNow;
+    private readonly Action<string> _writeLine;
+
+    public ConnectionLogTracker(Action<string> writeLine, Func<bool> isEnabled, Func<DateTime> utcNow = null)
+    {
+        _writeLine = writeLine;
+        _isEnabled = isEnabled;
+        _utcNow = utcNow ?? (() => DateTime.UtcNow);
+    }
+
+    public ConnectionLogSession Open(string ip)
+    {
+        return new ConnectionLogSession { Ip = ip ?? "", OpenedUtc = _utcNow() };
+    }
+
+    /// <summary>
+    ///     Call after every message from the session, with the GUID and the name the server holds for it right now
+    ///     (null if there is none yet). Cheap when nothing changed.
+    /// </summary>
+    public void Update(ConnectionLogSession session, string guid, string name)
+    {
+        if (session == null || guid == null) return;
+
+        lock (session.Lock)
+        {
+            if (session.Closed) return;
+            session.Guid ??= guid;
+
+            if (!IsRealName(name)) return;
+
+            var previous = session.Name;
+            session.Name = name;
+
+            if (!session.ConnectLogged)
+            {
+                if (!_isEnabled()) return;
+                WriteConnect(session);
+            }
+            else if (previous != name && _isEnabled())
+            {
+                _writeLine($"RENAME, {Field(session.Guid)}, {Field(name)}, {Field(session.Ip)}, {Field(previous)}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Call once when the session ends, however it ends (the client leaves, a kick, a ban, the server stops).
+    ///     <c>name</c> is whatever the server still holds for the client, which may be empty or the no-name marker
+    ///     (an EAM client that leaves EAM loses its name before the socket closes): then the last real name is used.
+    /// </summary>
+    public void Close(ConnectionLogSession session, string guid, string name)
+    {
+        if (session == null) return;
+
+        lock (session.Lock)
+        {
+            if (session.Closed) return;
+            session.Closed = true;
+
+            session.Guid ??= guid;
+            if (session.Guid == null) return;
+
+            if (IsRealName(name)) session.Name = name;
+
+            if (!_isEnabled()) return;
+
+            if (!session.ConnectLogged) WriteConnect(session);
+
+            var seconds = (long)Math.Max(0, (_utcNow() - session.OpenedUtc).TotalSeconds);
+            _writeLine(
+                $"DISCONNECT, {Field(session.Guid)}, {Field(session.Name)}, {Field(session.Ip)}, {seconds}");
+        }
+    }
+
+    public void Event(string text)
+    {
+        _writeLine($"EVENT, {Field(text)}");
+    }
+
+    private void WriteConnect(ConnectionLogSession session)
+    {
+        session.ConnectLogged = true;
+        _writeLine($"CONNECT, {Field(session.Guid)}, {Field(session.Name)}, {Field(session.Ip)}");
+    }
+
+    private static bool IsRealName(string name)
+    {
+        return !string.IsNullOrWhiteSpace(name) && name != NoName;
+    }
+
+    /// <summary>
+    ///     One value of a line. Names are typed by the client, so nothing in them may start a new line (a name with a
+    ///     line break could write a line that looks real) and a comma or a quote is wrapped in quotes, like a CSV
+    ///     field, so the fields still split the same way.
+    /// </summary>
+    public static string Field(string value)
+    {
+        if (string.IsNullOrEmpty(value)) return "";
+
+        var sb = new StringBuilder(value.Length);
+        foreach (var c in value)
+            sb.Append(char.IsControl(c) || c is (char)0x2028 or (char)0x2029 ? ' ' : c);
+
+        var clean = sb.ToString().Trim();
+        if (clean.IndexOfAny(new[] { ',', '"' }) >= 0) clean = "\"" + clean.Replace("\"", "\"\"") + "\"";
+
+        return clean;
+    }
+}

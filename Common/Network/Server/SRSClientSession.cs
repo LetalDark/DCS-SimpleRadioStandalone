@@ -8,6 +8,7 @@ using System.Text.Json;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.EventMessages;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.NetCoreServer;
+using Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Server.ConnectionLogging;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Singletons;
 using NLog;
 
@@ -16,7 +17,7 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Server;
 public class SRSClientSession : TcpSession
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-    private readonly HashSet<IPAddress> _bannedIps;
+    private readonly BannedIpList _bannedIps;
 
     // Received data string.
     private readonly StringBuilder _receiveBuffer = new();
@@ -28,7 +29,7 @@ public class SRSClientSession : TcpSession
     public ConcurrentDictionary<string, string> GatewayClients { get; set; } = new();
 
     public SRSClientSession(ServerSync server,
-        HashSet<IPAddress> bannedIps) : base(server)
+        BannedIpList bannedIps) : base(server)
     {
         _bannedIps = bannedIps;
     }
@@ -50,6 +51,9 @@ public class SRSClientSession : TcpSession
 
     public string SRSGuid { get; set; }
 
+    /// <summary>The connection log's record of this session, set when the socket opens.</summary>
+    internal ConnectionLogSession ConnectionLog { get; set; }
+
     protected override void OnConnected()
     {
         var clientIp = (IPEndPoint)Socket.RemoteEndPoint;
@@ -63,6 +67,8 @@ public class SRSClientSession : TcpSession
 
         _ip = clientIp.Address.ToString();
         _port = clientIp.Port;
+
+        ConnectionLog = ((ServerSync)Server).ConnectionOpened(clientIp.Address);
 
         if (_bannedIps.Contains(clientIp.Address))
         {

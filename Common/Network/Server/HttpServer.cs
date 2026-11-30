@@ -6,6 +6,7 @@ using Ciribob.DCS.SimpleRadio.Standalone.Common.Settings.Setting;
 using NLog;
 using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -29,7 +30,10 @@ public class HttpServer
     private static readonly string CLIENT_BAN_NAME = "/client/ban/name";
     private static readonly string CLIENT_KICK_GUID = "/client/kick/guid";
     private static readonly string CLIENT_KICK_NAME = "/client/kick/name";
+    private static readonly string CLIENT_UNBAN_IP = "/client/unban/ip";
     private static readonly string CLIENTS_LIST = "/clients";
+    private static readonly string BANS_LIST = "/bans";
+    private static readonly string BANS_RELOAD = "/bans/reload";
     private static readonly string API_HEADER = "X-API-KEY";
 
     public HttpServer(ConcurrentDictionary<string, SRClientBase> connectedClients, ServerState serverState)
@@ -148,9 +152,43 @@ public class HttpServer
                 output.Flush();
             }
         }
+        else if (context.Request.HttpMethod == "GET" && context.Request.Url.AbsolutePath == BANS_LIST)
+        {
+            WriteJson(context, 200, BanListExport());
+        }
         else if (context.Request.HttpMethod == "POST")
         {
-            if (context.Request.Url.AbsolutePath.StartsWith(CLIENT_BAN_GUID))
+            if (context.Request.Url.AbsolutePath == BANS_RELOAD)
+            {
+                // banned.txt is read again on demand, not on every connection
+                if (_serverState.ReloadBanList() >= 0)
+                    WriteJson(context, 200, BanListExport());
+                else
+                    WriteJson(context, 500, new { Error = "Unable to read banned.txt" });
+            }
+            else if (context.Request.Url.AbsolutePath.StartsWith(CLIENT_UNBAN_IP))
+            {
+                var ipText = Uri.UnescapeDataString(context.Request.Url.AbsolutePath.Substring(CLIENT_UNBAN_IP.Length))
+                    .Trim().Trim('/');
+
+                if (!IPAddress.TryParse(ipText, out var ip))
+                {
+                    WriteJson(context, 400, new { Error = "Not a valid IP address", Ip = ipText });
+                }
+                else
+                {
+                    var result = _serverState.UnbanIp(ip);
+
+                    if (!result.WasBanned)
+                        WriteJson(context, 404, new { Error = "IP is not banned", Ip = ip.ToString() });
+                    else if (!result.Persisted)
+                        WriteJson(context, 500,
+                            new { Error = "Unbanned in memory but banned.txt could not be updated", Ip = ip.ToString() });
+                    else
+                        WriteJson(context, 200, BanListExport());
+                }
+            }
+            else if (context.Request.Url.AbsolutePath.StartsWith(CLIENT_BAN_GUID))
             {
                 var clientGuid = context.Request.Url.AbsolutePath.Replace(CLIENT_BAN_GUID, "");
 
@@ -211,6 +249,29 @@ public class HttpServer
         else
         {
             context.Response.StatusCode = 404;
+        }
+    }
+
+    private object BanListExport()
+    {
+        var ips = _serverState.GetBannedIps().Select(ip => ip.ToString()).OrderBy(ip => ip, StringComparer.Ordinal)
+            .ToList();
+
+        return new { Count = ips.Count, BannedIps = ips };
+    }
+
+    private static void WriteJson(HttpListenerContext context, int statusCode, object data)
+    {
+        var buffer = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(data) + "\n");
+
+        context.Response.StatusCode = statusCode;
+        context.Response.ContentType = "application/json";
+
+        var output = context.Response.OutputStream;
+        using (output)
+        {
+            output.Write(buffer, 0, buffer.Length);
+            output.Flush();
         }
     }
 }

@@ -12,6 +12,7 @@ using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.EventMessages;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.Player;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.NetCoreServer;
+using Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Server.ConnectionLogging;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Settings;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Settings.Setting;
 using NLog;
@@ -23,15 +24,16 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-    private readonly HashSet<IPAddress> _bannedIps;
+    private readonly BannedIpList _bannedIps;
 
     private readonly ConcurrentDictionary<string, SRClientBase> _clients = new();
+    private readonly ConnectionLogger _connectionLog;
     private readonly IEventAggregator _eventAggregator;
     private readonly NatHandler _natHandler;
 
     private readonly ServerSettingsStore _serverSettings;
 
-    public ServerSync(ConcurrentDictionary<string, SRClientBase> connectedClients, HashSet<IPAddress> _bannedIps,
+    public ServerSync(ConcurrentDictionary<string, SRClientBase> connectedClients, BannedIpList _bannedIps,
         IEventAggregator eventAggregator) : base(IPAddress.Any,
         ServerSettingsStore.Instance.GetServerPort())
     {
@@ -40,6 +42,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         _eventAggregator = eventAggregator;
         _eventAggregator.SubscribeOnPublishedThread(this);
         _serverSettings = ServerSettingsStore.Instance;
+        _connectionLog = new ConnectionLogger(_serverSettings);
 
         OptionKeepAlive = true;
         if (_serverSettings.GetServerSetting(ServerSettingsKeys.UPNP_ENABLED).BoolValue)
@@ -54,6 +57,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         {
             try
             {
+                _connectionLog.RefreshSettings();
                 HandleServerSettingsMessage();
             }
             catch (Exception ex)
@@ -61,6 +65,38 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 Logger.Error(ex, "Exception Sending Server Settings ");
             }
         });
+    }
+
+    /// <summary>Called when a client opens its TCP connection; returns what the connection log keeps for it.</summary>
+    internal ConnectionLogSession ConnectionOpened(IPAddress address)
+    {
+        try
+        {
+            if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+            return _connectionLog.Tracker.Open(address.ToString());
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Exception in the connection log");
+            return null;
+        }
+    }
+
+    /// <summary>Tells the connection log what the server now knows about the client of this session.</summary>
+    private void UpdateConnectionLog(SRSClientSession state)
+    {
+        try
+        {
+            var guid = state.SRSGuid;
+            if (guid == null) return;
+
+            _clients.TryGetValue(guid, out var client);
+            _connectionLog.Tracker.Update(state.ConnectionLog, guid, client?.Name);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Exception in the connection log");
+        }
     }
 
     protected override TcpSession CreateSession()
@@ -116,6 +152,15 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             //removed
             SRClientBase client;
             _clients.TryRemove(state.SRSGuid, out client);
+
+            try
+            {
+                _connectionLog.Tracker.Close(state.ConnectionLog, state.SRSGuid, client?.Name);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Exception in the connection log");
+            }
 
             if (client != null)
             {
@@ -198,6 +243,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         {
             Logger.Error(ex, "Exception Handling Message " + ex.Message);
         }
+
+        UpdateConnectionLog(state);
     }
 
     private void HandleGatewayClientDisconnect(SRSClientSession state, SRClientBase disconnectedClient)
