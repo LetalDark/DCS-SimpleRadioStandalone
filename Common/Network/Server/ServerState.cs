@@ -2,6 +2,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -28,7 +29,9 @@ public class ServerState : IHandle<StartServerMessage>, IHandle<StopServerMessag
 
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-    private readonly HashSet<IPAddress> _bannedIps = new();
+    private readonly BannedIpList _bannedIps = new();
+
+    private readonly object _banFileLock = new();
 
     private readonly ConcurrentDictionary<string, SRClientBase> _connectedClients =
         new();
@@ -312,29 +315,123 @@ public class ServerState : IHandle<StartServerMessage>, IHandle<StopServerMessag
         });
     }
 
+    private static string GetBanFilePath()
+    {
+        return Path.Combine(GetCurrentDirectory(), "banned.txt");
+    }
+
     private void PopulateBanList()
+    {
+        ReloadBanList();
+    }
+
+    public List<IPAddress> GetBannedIps()
+    {
+        return _bannedIps.Snapshot();
+    }
+
+    /// <summary>
+    ///     Reads banned.txt again and replaces the banned IPs held in memory with its content.
+    ///     Connected clients whose IP is now banned are kicked.
+    ///     Returns the number of banned IPs, or -1 if the file could not be read (the list in memory is left as it was).
+    /// </summary>
+    public int ReloadBanList()
     {
         try
         {
-            _bannedIps.Clear();
-
-            var path = Path.Combine(GetCurrentDirectory(), "banned.txt");
-            if (!File.Exists(path))
+            lock (_banFileLock)
             {
-                Logger.Info($"'{path}' was not found or you don't have permission to read the file");
-                return;
+                var ips = new List<IPAddress>();
+                var path = GetBanFilePath();
+
+                if (File.Exists(path))
+                {
+                    foreach (var line in File.ReadAllLines(path))
+                        if (IPAddress.TryParse(line.Trim(), out var ip))
+                        {
+                            Logger.Info($"Loaded Banned IP: {line}");
+                            ips.Add(ip);
+                        }
+                }
+                else
+                {
+                    Logger.Info($"'{path}' was not found or you don't have permission to read the file");
+                }
+
+                _bannedIps.Replace(ips);
             }
 
-            foreach (var line in File.ReadAllLines(path))
-                if (IPAddress.TryParse(line.Trim(), out var ip))
-                {
-                    Logger.Info($"Loaded Banned IP: {line}");
-                    _bannedIps.Add(ip);
-                }
+            KickBannedClients();
+
+            return _bannedIps.Snapshot().Count;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            Logger.Error("Unable to read banned.txt");
+            Logger.Error(ex, "Unable to read banned.txt");
+            return -1;
+        }
+    }
+
+    private void KickBannedClients()
+    {
+        var sync = _serverSync;
+        if (sync == null) return;
+
+        foreach (var client in _connectedClients.Values)
+            try
+            {
+                if (sync.FindSession(client.ClientSession)?.Socket.RemoteEndPoint is IPEndPoint endPoint &&
+                    _bannedIps.Contains(endPoint.Address))
+                {
+                    Logger.Warn($"Kicking client with banned IP after reloading banned.txt - {endPoint.Address}");
+                    KickClient(client);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Error kicking banned client after reloading banned.txt");
+            }
+    }
+
+    /// <summary>
+    ///     Removes an IP from the banned IPs in memory (it takes effect for the next connection straight away)
+    ///     and from banned.txt, leaving the rest of the file as it was.
+    /// </summary>
+    public UnbanResult UnbanIp(IPAddress ip)
+    {
+        lock (_banFileLock)
+        {
+            var wasBanned = _bannedIps.Remove(ip);
+            var persisted = true;
+
+            try
+            {
+                var path = GetBanFilePath();
+                if (File.Exists(path))
+                {
+                    var lines = File.ReadAllLines(path);
+                    var kept = lines.Where(line => !(IPAddress.TryParse(line.Trim(), out var parsed) && parsed.Equals(ip)))
+                        .ToArray();
+
+                    if (kept.Length != lines.Length)
+                    {
+                        wasBanned = true;
+
+                        var temp = path + ".tmp";
+                        File.WriteAllLines(temp, kept);
+                        File.Move(temp, path, true);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Error saving banned.txt after unbanning");
+                persisted = false;
+            }
+
+            if (wasBanned) Logger.Info($"Unbanned IP: {ip}");
+
+            return new UnbanResult(wasBanned, persisted);
         }
     }
 
@@ -368,10 +465,13 @@ public class ServerState : IHandle<StartServerMessage>, IHandle<StopServerMessag
 
             if (remoteIpEndPoint == null) return;
 
-            _bannedIps.Add(remoteIpEndPoint.Address);
+            lock (_banFileLock)
+            {
+                _bannedIps.Add(remoteIpEndPoint.Address);
 
-            File.AppendAllText(GetCurrentDirectory() + Path.DirectorySeparatorChar + "banned.txt",
-                remoteIpEndPoint.Address + "\r\n");
+                File.AppendAllText(GetCurrentDirectory() + Path.DirectorySeparatorChar + "banned.txt",
+                    remoteIpEndPoint.Address + "\r\n");
+            }
             
             KickClient(client);
         }
@@ -381,3 +481,6 @@ public class ServerState : IHandle<StartServerMessage>, IHandle<StopServerMessag
         }
     }
 }
+
+/// <summary>Result of removing an IP from the ban list: it was banned, and banned.txt was updated.</summary>
+public readonly record struct UnbanResult(bool WasBanned, bool Persisted);

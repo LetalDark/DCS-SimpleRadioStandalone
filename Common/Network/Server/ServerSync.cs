@@ -23,7 +23,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-    private readonly HashSet<IPAddress> _bannedIps;
+    private readonly BannedIpList _bannedIps;
 
     private readonly ConcurrentDictionary<string, SRClientBase> _clients = new();
     private readonly IEventAggregator _eventAggregator;
@@ -31,7 +31,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     private readonly ServerSettingsStore _serverSettings;
 
-    public ServerSync(ConcurrentDictionary<string, SRClientBase> connectedClients, HashSet<IPAddress> _bannedIps,
+    public ServerSync(ConcurrentDictionary<string, SRClientBase> connectedClients, BannedIpList _bannedIps,
         IEventAggregator eventAggregator) : base(IPAddress.Any,
         ServerSettingsStore.Instance.GetServerPort())
     {

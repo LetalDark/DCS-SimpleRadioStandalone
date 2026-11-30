@@ -16,7 +16,7 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Server;
 public class SRSClientSession : TcpSession
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-    private readonly HashSet<IPAddress> _bannedIps;
+    private readonly BannedIpList _bannedIps;
 
     // Received data string.
     private readonly StringBuilder _receiveBuffer = new();
@@ -28,7 +28,7 @@ public class SRSClientSession : TcpSession
     public ConcurrentDictionary<string, string> GatewayClients { get; set; } = new();
 
     public SRSClientSession(ServerSync server,
-        HashSet<IPAddress> bannedIps) : base(server)
+        BannedIpList bannedIps) : base(server)
     {
         _bannedIps = bannedIps;
     }
