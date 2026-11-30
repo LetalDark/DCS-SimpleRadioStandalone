@@ -62,6 +62,21 @@ public static class ScRadio
     public static string MouseDevice => Get(nameof(MouseDevice));
     public static string MouseButton(int number) => string.Format(Get(nameof(MouseButton)), number);
 
+    // SC-Radio: textos de joystick, seta y mando Xbox en la pestana Controls (formato en Utils/ScRadioInputNames.cs)
+    public static Utils.ScRadioInputLabels InputLabels => new()
+    {
+        Button = Get("InputButton"),
+        Pov = Get("InputPov"),
+        Dpad = Get("InputDpad"),
+        Up = Get("InputDirUp"),
+        Down = Get("InputDirDown"),
+        Left = Get("InputDirLeft"),
+        Right = Get("InputDirRight"),
+        Centre = Get("InputDirCentre"),
+        StickLeft = Get("InputStickLeft"),
+        StickRight = Get("InputStickRight")
+    };
+
     /// <summary>
     ///     Titulo de la ventana principal: "SC-Radio - 2.4.1.0-sc.2". Usa la version informativa del ensamblado
     ///     (la release la fija con el tag, ver sc-radio-release.yml) y si no existe, la numerica.

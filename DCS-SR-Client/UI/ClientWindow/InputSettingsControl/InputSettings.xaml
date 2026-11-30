@@ -6,8 +6,8 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:inputSettingsControl="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.InputSettingsControl"
              mc:Ignorable="d"
-             Width="575"
-             d:DesignHeight="450" d:DesignWidth="575">
+             Width="625"
+             d:DesignHeight="450" d:DesignWidth="625">
     <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Visible">
         <StackPanel Orientation="Vertical">
             <Button Width="150px" Content="{x:Static p:Resources.RescanInputDevices}" Click="Rescan_OnClick" />
@@ -20,7 +20,7 @@
                     Content="{x:Static p:Resources.DeviceLabel}" />
 
                 <Label
-                    Margin="70,0,0,0"
+                    Margin="95,0,0,0"
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Content="{x:Static p:Resources.ButtonLabel}" />
