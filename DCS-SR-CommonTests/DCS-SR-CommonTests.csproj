@@ -47,4 +47,8 @@
             </ItemGroup>
         </When>
     </Choose>
+    <ItemGroup>
+        <!-- SC-Radio: salida forzada del cliente al cerrar (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioForcedExit.cs" Link="Utils\ScRadioForcedExit.cs" />
+    </ItemGroup>
 </Project>

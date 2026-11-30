@@ -71,13 +71,8 @@ public partial class MainWindow
     {
         Logger.Info($"SC-Radio: arranque oculto sin conexion EAM ({why}): se cierra sin haberse mostrado");
 
-        // Si Close() no termina el proceso (hilos que lo mantengan vivo), se fuerza: no puede quedar un proceso invisible.
-        _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ =>
-        {
-            LogManager.Flush();
-            Environment.Exit(0);
-        });
-
-        ScRadioExit();
+        // Si Close() no termina el proceso (hilos que lo mantengan vivo), ScRadioExit lo fuerza a los 5 s (ScRadioForcedExit):
+        // no puede quedar un proceso invisible.
+        ScRadioExit($"arranque oculto sin conexion EAM: {why}");
     }
 }
