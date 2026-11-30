@@ -557,28 +557,15 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
                 else
                 {
                     //invalid ID
-                    await TaskDialog.ShowDialogAsync(new TaskDialogPage
-                    {
-                        Caption = "Host Name Error",
-                        Heading = "Invalid IP or Host Name!",
-                        Text = "Please check the IP address or host name you entered and try again.",
-                        Icon = TaskDialogIcon.Error,
-                        Buttons = [TaskDialogButton.OK]
-                    });
+                    // SC-Radio: el dialogo "Invalid IP or Host Name" esta en ScRadioShowInvalidHostAsync (sin dialogo en -ocultoHastaConectar)
+                    await ScRadioShowInvalidHostAsync();
 
                     IsConnected = false;
                 }
             }
             catch (Exception ex) when (ex is SocketException || ex is ArgumentException)
             {
-                await TaskDialog.ShowDialogAsync(new TaskDialogPage
-                {
-                    Caption = "Host Name Error",
-                    Heading = "Invalid IP or Host Name!",
-                    Text = "Please check the IP address or host name you entered and try again.",
-                    Icon = TaskDialogIcon.Error,
-                    Buttons = [TaskDialogButton.OK]
-                });
+                await ScRadioShowInvalidHostAsync();
 
                 IsConnected = false;
             }
@@ -652,6 +639,13 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
         if (_globalSettings.GetClientSetting(GlobalSettingsKeys.MicAudioOutputDeviceId).RawValue
             .Equals(_globalSettings.GetClientSetting(GlobalSettingsKeys.AudioOutputDeviceId).RawValue))
         {
+            // SC-Radio: con -ocultoHastaConectar no sale ningun dialogo antes de mostrar SC-Radio; solo se anota.
+            if (Utils.ScRadioStartupOptions.StillHidden)
+            {
+                Logger.Warn("SC-Radio: aviso 'Mic Output y Speaker Output iguales' omitido en el arranque oculto");
+                return;
+            }
+
             await TaskDialog.ShowDialogAsync(new TaskDialogPage
             {
                 Caption = "Mic Output and Speaker Output Matching",

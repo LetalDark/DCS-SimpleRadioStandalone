@@ -120,6 +120,16 @@ public partial class App : Application
                 {
                     Logger.Warn("Another SRS instance is already running, preventing second instance startup");
 
+                    // SC-Radio: con -ocultoHastaConectar no se ve nada: se avisa en el log y se sale con codigo 3. La linea
+                    // puede no llegar al log (la otra instancia tiene clientlog.txt abierto): el launcher usa el codigo.
+                    if (ScRadioStartupOptions.HiddenUntilConnected)
+                    {
+                        Logger.Warn("SC-Radio EAM: no disponible (ya hay otra instancia de SC-Radio abierta)");
+                        LogManager.Flush();
+                        Environment.Exit(3);
+                        return;
+                    }
+
                     TaskDialog.ShowDialog(new TaskDialogPage
                     {
                         Caption = "Multiple SimpleRadio clients started!",
@@ -137,6 +147,14 @@ public partial class App : Application
 
         RequireAdmin();
 
+        // SC-Radio: con -ocultoHastaConectar el icono de bandeja no sale hasta mostrar SC-Radio (ScRadioShowNotificationIcon).
+        if (!ScRadioStartupOptions.HiddenUntilConnected)
+            InitNotificationIcon();
+    }
+
+    // SC-Radio: lo llama MainWindow al mostrar SC-Radio tras un arranque con -ocultoHastaConectar.
+    public void ScRadioShowNotificationIcon()
+    {
         InitNotificationIcon();
     }
 
@@ -332,7 +350,15 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         ThemeHelper.ApplyTheme(GlobalSettingsStore.Instance.GetClientSettingBool(GlobalSettingsKeys.DarkMode));
+
         base.OnStartup(e);
+
+        // SC-Radio: antes App.xaml llevaba StartupUri="UI/ClientWindow/MainWindow.xaml", que siempre muestra la ventana.
+        // Ahora se crea aqui para poder no mostrarla nunca con -ocultoHastaConectar: en ese caso MainWindow decide, con
+        // el resultado de la conexion, si se muestra SC-Radio o se cierra sin haberse visto.
+        var mainWindow = new UI.ClientWindow.MainWindow();
+        if (!ScRadioStartupOptions.HiddenUntilConnected)
+            mainWindow.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
