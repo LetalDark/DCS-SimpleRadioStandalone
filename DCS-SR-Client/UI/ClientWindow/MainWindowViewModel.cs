@@ -527,6 +527,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
             NotifyPropertyChanged(nameof(AudioSettingsEnabled));
 
             IsConnected = true;
+            _scRadioServerNotice = null; // SC-Radio: aviso del servidor de la conexion anterior
             await ShowMicPassthroughWarningAsync();
 
             try

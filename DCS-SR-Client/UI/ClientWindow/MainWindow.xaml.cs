@@ -343,8 +343,10 @@ public partial class MainWindow : MetroWindow
     }
 
     // Cerrar el panel de radios (X) o "Quit" en la bandeja cierra SRS entero.
-    public void ScRadioExit()
+    // El motivo solo va a clientlog.txt ("SC-Radio: cerrando (<motivo>)"). Begin() tambien arma la salida forzada a los 5 s.
+    public void ScRadioExit(string reason = "ScRadioExit")
     {
+        ScRadioForcedExit.Instance.Begin(reason);
         _scRadioExitRequested = true;
         Close();
     }
@@ -357,7 +359,7 @@ public partial class MainWindow : MetroWindow
 
         Logger.Info("SC-Radio: panel cerrado: se cierra SC-Radio");
         // Aplazado: se llama desde OnClosed del panel y cerrar esta ventana ahi mismo, con el panel a medio cerrar, se atasca.
-        Dispatcher.BeginInvoke(new Action(ScRadioExit));
+        Dispatcher.BeginInvoke(new Action(() => ScRadioExit("panel de radios cerrado")));
     }
 
     // El propio programa esconde el panel (minimizar sin icono en la barra de tareas, atajo): SC-Radio sigue abierta
@@ -381,6 +383,8 @@ public partial class MainWindow : MetroWindow
             return;
         }
 
+        // SC-Radio: cierre que no pasa por ScRadioExit (Ajustes cerrada sin panel, Close() externo): tambien con red de seguridad.
+        ScRadioForcedExit.Instance.Begin("ventana principal cerrada");
         _scRadioExitRequested = true;
 
         ((MainWindowViewModel)DataContext).OnClosing();

@@ -57,7 +57,32 @@ public static class ScRadio
     public static string AudioSpeakerBoost => Get(nameof(AudioSpeakerBoost));
     public static string AudioSpeakerLevel => Get(nameof(AudioSpeakerLevel));
     public static string ServersDefaultTooltip => Get(nameof(ServersDefaultTooltip));
+    public static string NoticeCaption => Get(nameof(NoticeCaption));
+    public static string NoticeKickedHeading => Get(nameof(NoticeKickedHeading));
+    public static string NoticeBannedHeading => Get(nameof(NoticeBannedHeading));
+    public static string NoticeBannedText => Get(nameof(NoticeBannedText));
+    public static string NoticeBannedOnConnectHeading => Get(nameof(NoticeBannedOnConnectHeading));
+    public static string ErrorBanned => Get(nameof(ErrorBanned));
+    public static string ErrorKicked => Get(nameof(ErrorKicked));
     public static string AudioDeviceFailed(string wanted, string kept) => string.Format(Get(nameof(AudioDeviceFailed)), wanted, kept);
+    public static string AwacsPanelToggle => Get(nameof(AwacsPanelToggle));
+    public static string MouseDevice => Get(nameof(MouseDevice));
+    public static string MouseButton(int number) => string.Format(Get(nameof(MouseButton)), number);
+
+    // SC-Radio: textos de joystick, seta y mando Xbox en la pestana Controls (formato en Utils/ScRadioInputNames.cs)
+    public static Utils.ScRadioInputLabels InputLabels => new()
+    {
+        Button = Get("InputButton"),
+        Pov = Get("InputPov"),
+        Dpad = Get("InputDpad"),
+        Up = Get("InputDirUp"),
+        Down = Get("InputDirDown"),
+        Left = Get("InputDirLeft"),
+        Right = Get("InputDirRight"),
+        Centre = Get("InputDirCentre"),
+        StickLeft = Get("InputStickLeft"),
+        StickRight = Get("InputStickRight")
+    };
 
     /// <summary>
     ///     Titulo de la ventana principal: "SC-Radio - 2.4.1.0-sc.2". Usa la version informativa del ensamblado

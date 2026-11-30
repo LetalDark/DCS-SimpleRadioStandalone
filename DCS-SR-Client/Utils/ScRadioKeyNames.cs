@@ -28,6 +28,22 @@ public static class ScRadioKeyNames
         }
     });
 
+    // SC-Radio: ratones (DirectInput). Su producto sale como "Mouse" aunque el teclado salga traducido ("Teclado"):
+    // por eso se identifican por instancia y no por nombre.
+    private static readonly Lazy<HashSet<Guid>> MouseInstances = new(() =>
+    {
+        try
+        {
+            using var di = new DirectInput();
+            return di.GetDevices(DeviceClass.Pointer, DeviceEnumerationFlags.AllDevices)
+                .Where(d => d.Type == DeviceType.Mouse).Select(d => d.InstanceGuid).ToHashSet();
+        }
+        catch
+        {
+            return new HashSet<Guid>();
+        }
+    });
+
     // Teclas extendidas reales (prefijo E0): codigo DirectInput = 0x80 | scancode.
     // El resto de codigos >= 0x80 (multimedia, web, Kana...) no son scancodes y se muestran con el nombre del enum.
     private static readonly HashSet<Key> ExtendedKeys = new()
@@ -41,6 +57,19 @@ public static class ScRadioKeyNames
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetKeyNameText(int lParam, StringBuilder name, int size);
+
+    public static bool IsMouse(string deviceName, Guid instanceGuid)
+    {
+        return MouseInstances.Value.Contains(instanceGuid) ||
+               (deviceName ?? "").Trim().ToLowerInvariant() == "mouse";
+    }
+
+    // SC-Radio: el boton de raton se guarda como indice DirectInput (0 izquierdo, 1 derecho, 2 central, 3 y 4 laterales)
+    // y se muestra 1-based como en Windows (el 1, izquierdo, nunca se puede asignar). "Boton 5" no se confunde con la tecla 5.
+    public static string MouseButtonText(int button)
+    {
+        return Properties.ScRadio.MouseButton(button + 1);
+    }
 
     // null si el dispositivo no es un teclado (el llamador sigue con su logica de siempre)
     public static string TryGetName(int index, string deviceName, Guid instanceGuid)

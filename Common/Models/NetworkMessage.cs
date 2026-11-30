@@ -23,7 +23,19 @@ public class NetworkMessage
         ,
         GATEWAY_CLIENT_FULL_UPDATE,
         GATEWAY_CLIENT_METADATA_UPDATE,
-        GATEWAY_CLIENT_DISCONNECT
+        GATEWAY_CLIENT_DISCONNECT,
+
+        // Sent by the server just before it closes a connection on purpose (kick, ban), so the client can tell the
+        // player why. Appended at the end: the type is a number on the wire and older clients, which do not know it,
+        // log "unknown" and carry on (the connection is closed right after anyway).
+        DISCONNECT_NOTICE
+    }
+
+    public enum DisconnectReasonCode
+    {
+        KICKED, // an administrator kicked the client
+        BANNED, // an administrator banned the client (the IP goes to banned.txt)
+        BANNED_ON_CONNECT // the client connected from a banned IP
     }
 
     private static readonly JsonSerializerOptions JsonSerializerSettings = new()
@@ -47,6 +59,9 @@ public class NetworkMessage
     public string ExternalAWACSModePassword { get; set; }
 
     public string Version { get; set; }
+
+    // Only set on DISCONNECT_NOTICE.
+    public DisconnectReasonCode? DisconnectReason { get; set; }
 
     public string Encode()
     {

@@ -3,6 +3,34 @@ using System.Text;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Server.ConnectionLogging;
 
+/// <summary>Why a session ended; the last field of a DISCONNECT line (see <see cref="ConnectionLogTracker.ReasonText" />).</summary>
+public enum ConnectionCloseReason
+{
+    /// <summary>The server kicked the client (HTTP API or server UI).</summary>
+    Kicked,
+
+    /// <summary>The server banned the client's IP while it was connected.</summary>
+    Banned,
+
+    /// <summary>The client was connected when banned.txt was reloaded and its IP is now in it.</summary>
+    BannedIp,
+
+    /// <summary>
+    ///     A banned IP tried to connect. Never written today: that session never identifies itself with a GUID, and
+    ///     sessions without a GUID are not logged.
+    /// </summary>
+    RejectedBanned,
+
+    /// <summary>The client closed the connection (it sent the end of the stream).</summary>
+    ClientClosed,
+
+    /// <summary>The connection was cut or the client stopped answering (socket error, keep-alive, send buffer full).</summary>
+    Timeout,
+
+    /// <summary>The server stopped.</summary>
+    ServerStopped
+}
+
 /// <summary>
 ///     What the connection log knows about one TCP session. Created when the socket opens (so the time connected
 ///     counts from then) and handed back to <see cref="ConnectionLogTracker" /> on every change.
@@ -26,10 +54,13 @@ public sealed class ConnectionLogSession
 ///     Line contract (after the date that NLog writes, "yyyy-MM-dd HH:mm:ss.ffff"):
 ///     <code>
 ///     CONNECT, guid, name, ip
-///     DISCONNECT, guid, name, ip, seconds connected
+///     DISCONNECT, guid, name, ip, seconds connected, reason
 ///     RENAME, guid, new name, ip, previous name
 ///     EVENT, text
 ///     </code>
+///     The reason is the last field of DISCONNECT and was added later: lines written before it have one field
+///     less, so a reader must accept both. Values: expulsado, baneado, baneo-ip, rechazado-baneado, cierre,
+///     timeout, servidor (see <see cref="ConnectionCloseReason" />).
 ///     The name arrives after the connection is opened (in the SYNC or later), so CONNECT is written when the client
 ///     has a name. A client that leaves without ever sending one gets its CONNECT and DISCONNECT together, at the
 ///     moment it leaves, with an empty name. Sessions that never identify themselves (no GUID: a banned IP, a wrong
@@ -87,11 +118,12 @@ public sealed class ConnectionLogTracker
     }
 
     /// <summary>
-    ///     Call once when the session ends, however it ends (the client leaves, a kick, a ban, the server stops).
+    ///     Call once when the session ends, however it ends (the client leaves, a kick, a ban, the server stops),
+    ///     saying why.
     ///     <c>name</c> is whatever the server still holds for the client, which may be empty or the no-name marker
     ///     (an EAM client that leaves EAM loses its name before the socket closes): then the last real name is used.
     /// </summary>
-    public void Close(ConnectionLogSession session, string guid, string name)
+    public void Close(ConnectionLogSession session, string guid, string name, ConnectionCloseReason reason)
     {
         if (session == null) return;
 
@@ -111,8 +143,24 @@ public sealed class ConnectionLogTracker
 
             var seconds = (long)Math.Max(0, (_utcNow() - session.OpenedUtc).TotalSeconds);
             _writeLine(
-                $"DISCONNECT, {Field(session.Guid)}, {Field(session.Name)}, {Field(session.Ip)}, {seconds}");
+                $"DISCONNECT, {Field(session.Guid)}, {Field(session.Name)}, {Field(session.Ip)}, {seconds}, {ReasonText(reason)}");
         }
+    }
+
+    /// <summary>The text of a reason in the log.</summary>
+    public static string ReasonText(ConnectionCloseReason reason)
+    {
+        return reason switch
+        {
+            ConnectionCloseReason.Kicked => "expulsado",
+            ConnectionCloseReason.Banned => "baneado",
+            ConnectionCloseReason.BannedIp => "baneo-ip",
+            ConnectionCloseReason.RejectedBanned => "rechazado-baneado",
+            ConnectionCloseReason.ClientClosed => "cierre",
+            ConnectionCloseReason.Timeout => "timeout",
+            ConnectionCloseReason.ServerStopped => "servidor",
+            _ => "cierre"
+        };
     }
 
     public void Event(string text)

@@ -14,7 +14,8 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="1*" />
             <ColumnDefinition Width="160" />
-            <ColumnDefinition Width="80" />
+            <!-- SC-Radio: 130 y no 80, para que quepa "POV 2 arriba dcha." -->
+            <ColumnDefinition Width="130" />
             <ColumnDefinition Width="50" />
             <ColumnDefinition Width="50" />
         </Grid.ColumnDefinitions>

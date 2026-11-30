@@ -697,6 +697,9 @@ public class TcpSession : IDisposable
     /// <param name="error">Socket error code</param>
     private void SendError(SocketError error)
     {
+        // Remember it even when it is one of the disconnect errors skipped below: it tells how the session ended
+        LastSocketError = error;
+
         // Skip disconnect errors
         if (error == SocketError.ConnectionAborted ||
             error == SocketError.ConnectionRefused ||
@@ -707,6 +710,9 @@ public class TcpSession : IDisposable
 
         OnError(error);
     }
+
+    /// <summary>The last socket error this session got (even the disconnect errors that OnError is not told about).</summary>
+    public SocketError LastSocketError { get; private set; } = SocketError.Success;
 
     protected virtual void OnTrySendException(Exception ex)
     {

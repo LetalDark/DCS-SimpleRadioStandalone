@@ -328,6 +328,8 @@ public partial class App : Application
         _notifyIcon = new NotifyIcon
         {
             Icon = Client.Properties.Resources.audio_headset,
+            // SC-Radio: sin texto, el icono salia sin nombre en el area de notificacion de Windows.
+            Text = "SC-Radio",
             Visible = true
         };
 
@@ -344,7 +346,7 @@ public partial class App : Application
     private void NotifyIcon_Quit(object sender, EventArgs args)
     {
         // SC-Radio: "Quit" cierra SRS aunque el panel de radios este abierto.
-        if (MainWindow is UI.ClientWindow.MainWindow main) main.ScRadioExit();
+        if (MainWindow is UI.ClientWindow.MainWindow main) main.ScRadioExit("Quit de la bandeja");
         else MainWindow?.Close();
     }
     protected override void OnStartup(StartupEventArgs e)
@@ -363,8 +365,12 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        // SC-Radio: huella en el log del cierre ordenado y red de seguridad si el cierre empezo por otra via (Shutdown()).
+        Logger.Info("SC-Radio: OnExit");
+        ScRadioForcedExit.Instance.Begin("OnExit");
+
         ClientStateSingleton.Instance.Close();
-        
+
         if (_notifyIcon != null)
             _notifyIcon.Visible = false;
         base.OnExit(e);

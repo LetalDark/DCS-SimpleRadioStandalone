@@ -33,12 +33,12 @@ public class ConnectionLogTrackerTests
 
         tracker.Update(session, Guid, "Pilot One");
         _now = _now.AddSeconds(125.9);
-        tracker.Close(session, Guid, "Pilot One");
+        tracker.Close(session, Guid, "Pilot One", ConnectionCloseReason.ClientClosed);
 
         CollectionAssert.AreEqual(new[]
         {
             $"CONNECT, {Guid}, Pilot One, {Ip}",
-            $"DISCONNECT, {Guid}, Pilot One, {Ip}, 125"
+            $"DISCONNECT, {Guid}, Pilot One, {Ip}, 125, cierre"
         }, _lines);
     }
 
@@ -64,8 +64,8 @@ public class ConnectionLogTrackerTests
         Assert.AreEqual(1, _lines.Count);
 
         _now = _now.AddSeconds(50);
-        tracker.Close(session, Guid, "Late Name");
-        Assert.AreEqual($"DISCONNECT, {Guid}, Late Name, {Ip}, 60", _lines[1]);
+        tracker.Close(session, Guid, "Late Name", ConnectionCloseReason.ClientClosed);
+        Assert.AreEqual($"DISCONNECT, {Guid}, Late Name, {Ip}, 60, cierre", _lines[1]);
     }
 
     [TestMethod]
@@ -76,12 +76,12 @@ public class ConnectionLogTrackerTests
 
         tracker.Update(session, Guid, "---");
         _now = _now.AddSeconds(3);
-        tracker.Close(session, Guid, "---");
+        tracker.Close(session, Guid, "---", ConnectionCloseReason.ClientClosed);
 
         CollectionAssert.AreEqual(new[]
         {
             $"CONNECT, {Guid}, , {Ip}",
-            $"DISCONNECT, {Guid}, , {Ip}, 3"
+            $"DISCONNECT, {Guid}, , {Ip}, 3, cierre"
         }, _lines);
     }
 
@@ -94,9 +94,9 @@ public class ConnectionLogTrackerTests
         tracker.Update(session, Guid, "Awacs 1");
         // EAM disconnect resets the name to "---" before the socket closes
         tracker.Update(session, Guid, "---");
-        tracker.Close(session, Guid, null);
+        tracker.Close(session, Guid, null, ConnectionCloseReason.ClientClosed);
 
-        Assert.AreEqual($"DISCONNECT, {Guid}, Awacs 1, {Ip}, 0", _lines.Last());
+        Assert.AreEqual($"DISCONNECT, {Guid}, Awacs 1, {Ip}, 0, cierre", _lines.Last());
     }
 
     [TestMethod]
@@ -108,13 +108,13 @@ public class ConnectionLogTrackerTests
         tracker.Update(session, Guid, "Old");
         tracker.Update(session, Guid, "New");
         tracker.Update(session, Guid, "New");
-        tracker.Close(session, Guid, "New");
+        tracker.Close(session, Guid, "New", ConnectionCloseReason.ClientClosed);
 
         CollectionAssert.AreEqual(new[]
         {
             $"CONNECT, {Guid}, Old, {Ip}",
             $"RENAME, {Guid}, New, {Ip}, Old",
-            $"DISCONNECT, {Guid}, New, {Ip}, 0"
+            $"DISCONNECT, {Guid}, New, {Ip}, 0, cierre"
         }, _lines);
     }
 
@@ -125,7 +125,7 @@ public class ConnectionLogTrackerTests
         var session = tracker.Open(Ip);
 
         tracker.Update(session, null, "Nobody");
-        tracker.Close(session, null, null);
+        tracker.Close(session, null, null, ConnectionCloseReason.ClientClosed);
 
         Assert.AreEqual(0, _lines.Count);
     }
@@ -142,7 +142,7 @@ public class ConnectionLogTrackerTests
 
         _enabled = true;
         tracker.Update(session, Guid, "Pilot");
-        tracker.Close(session, Guid, "Pilot");
+        tracker.Close(session, Guid, "Pilot", ConnectionCloseReason.ClientClosed);
 
         Assert.AreEqual(2, _lines.Count);
         StringAssert.StartsWith(_lines[0], "CONNECT");
@@ -152,7 +152,7 @@ public class ConnectionLogTrackerTests
         _enabled = false;
         var other = tracker.Open(Ip);
         tracker.Update(other, "OtherGuid", "Other");
-        tracker.Close(other, "OtherGuid", "Other");
+        tracker.Close(other, "OtherGuid", "Other", ConnectionCloseReason.ClientClosed);
         Assert.AreEqual(2, _lines.Count);
     }
 
@@ -163,8 +163,8 @@ public class ConnectionLogTrackerTests
         var session = tracker.Open(Ip);
 
         tracker.Update(session, Guid, "Pilot");
-        tracker.Close(session, Guid, "Pilot");
-        tracker.Close(session, Guid, "Pilot");
+        tracker.Close(session, Guid, "Pilot", ConnectionCloseReason.ClientClosed);
+        tracker.Close(session, Guid, "Pilot", ConnectionCloseReason.ClientClosed);
         tracker.Update(session, Guid, "Changed after leaving");
 
         Assert.AreEqual(2, _lines.Count);
@@ -190,6 +190,47 @@ public class ConnectionLogTrackerTests
     }
 
     [TestMethod]
+    public void EveryReasonHasItsAgreedTextAsTheLastField()
+    {
+        var expected = new Dictionary<ConnectionCloseReason, string>
+        {
+            [ConnectionCloseReason.Kicked] = "expulsado",
+            [ConnectionCloseReason.Banned] = "baneado",
+            [ConnectionCloseReason.BannedIp] = "baneo-ip",
+            [ConnectionCloseReason.RejectedBanned] = "rechazado-baneado",
+            [ConnectionCloseReason.ClientClosed] = "cierre",
+            [ConnectionCloseReason.Timeout] = "timeout",
+            [ConnectionCloseReason.ServerStopped] = "servidor"
+        };
+
+        Assert.AreEqual(Enum.GetValues<ConnectionCloseReason>().Length, expected.Count);
+
+        foreach (var pair in expected)
+        {
+            _lines.Clear();
+            var tracker = NewTracker();
+            var session = tracker.Open(Ip);
+            tracker.Update(session, Guid, "Pilot");
+            _now = _now.AddSeconds(7);
+            tracker.Close(session, Guid, "Pilot", pair.Key);
+
+            Assert.AreEqual($"DISCONNECT, {Guid}, Pilot, {Ip}, 7, {pair.Value}", _lines.Last());
+        }
+    }
+
+    [TestMethod]
+    public void TheReasonIsTheLastFieldSoOldReadersStillSplitTheFirstFiveTheSame()
+    {
+        var tracker = NewTracker();
+        var session = tracker.Open(Ip);
+        tracker.Update(session, Guid, "Two, Words");
+        tracker.Close(session, Guid, "Two, Words", ConnectionCloseReason.Kicked);
+
+        // the name keeps its quotes, and the reason comes after the seconds
+        Assert.AreEqual($"DISCONNECT, {Guid}, \"Two, Words\", {Ip}, 0, expulsado", _lines.Last());
+    }
+
+    [TestMethod]
     public void EventLine()
     {
         NewTracker().Event("CONNECTION LOGGING ENABLED");
@@ -209,7 +250,7 @@ public class ConnectionLogTrackerTests
             var tasks = Enumerable.Range(0, 4).Select(i => Task.Run(() =>
             {
                 for (var n = 0; n < 20; n++) tracker.Update(session, Guid, "Pilot");
-            })).Append(Task.Run(() => tracker.Close(session, Guid, "Pilot"))).ToArray();
+            })).Append(Task.Run(() => tracker.Close(session, Guid, "Pilot", ConnectionCloseReason.ClientClosed))).ToArray();
             Task.WaitAll(tasks);
 
             Assert.AreEqual(1, _lines.Count(l => l.StartsWith("CONNECT")), $"round {round}");
