@@ -23,14 +23,17 @@ public enum ScRadioConnectResult
     /// <summary>Ni el favorito ni la memoria de la sesion tienen contrasena EAM.</summary>
     MissingPassword,
 
-    /// <summary>El servidor ha rechazado la contrasena (o no ha contestado tras enviarla).</summary>
+    /// <summary>El servidor ha rechazado la contrasena (EAMDisconnectMessage como respuesta).</summary>
     WrongPassword,
 
-    /// <summary>
-    ///     No se ha llegado a poder pedir EAM: sin conexion al servidor, tiempo agotado o EAM desactivado en el
-    ///     servidor.
-    /// </summary>
-    NoResponse
+    /// <summary>Se envio la contrasena y el servidor no ha contestado en el plazo (10 s).</summary>
+    NoResponse,
+
+    /// <summary>No hay conexion con el servidor: sin red, puerto cerrado, direccion no valida o version incompatible.</summary>
+    ServerUnreachable,
+
+    /// <summary>Se conecto al servidor pero tiene EAM desactivado.</summary>
+    EamUnavailable
 }
 
 // SC-Radio: conexion en un paso (servidor + EAM), reutilizable por el icono del overlay y por -host/-eam.
@@ -96,6 +99,10 @@ public partial class MainWindowViewModel
     {
         var password = ScRadioResolvePassword(address, favourite);
 
+        // ConnectAsync ya termino: se recoge (y se limpia) si la direccion no era valida.
+        var invalidHost = _scRadioInvalidHost;
+        _scRadioInvalidHost = false;
+
         if (string.IsNullOrWhiteSpace(password))
         {
             Logger.Warn("SC-Radio EAM: sin contrasena (ni en el favorito ni en SRS_EAM_PASSWORD)");
@@ -107,8 +114,18 @@ public partial class MainWindowViewModel
         for (var i = 0; i < 60 && !IsEAMAvailable && IsConnected; i++) await Task.Delay(500);
         if (!IsEAMAvailable)
         {
-            Logger.Warn("SC-Radio EAM: no disponible (sin conexion al servidor o EAM desactivado en el servidor)");
-            return ScRadioConnectResult.NoResponse;
+            // Sin conexion TCP: servidor inaccesible (o direccion no valida). Con conexion pero sin EAM: lo tiene
+            // desactivado el servidor. Las lineas siguen empezando por "no disponible" (launchers anteriores).
+            if (!ClientStateSingleton.Instance.IsConnected)
+            {
+                Logger.Warn(invalidHost
+                    ? "SC-Radio EAM: no disponible (servidor inaccesible: direccion no valida)"
+                    : "SC-Radio EAM: no disponible (servidor inaccesible: sin conexion, sin red o version incompatible)");
+                return ScRadioConnectResult.ServerUnreachable;
+            }
+
+            Logger.Warn("SC-Radio EAM: no disponible (EAM desactivado en el servidor)");
+            return ScRadioConnectResult.EamUnavailable;
         }
 
         var clientState = ClientStateSingleton.Instance;
@@ -138,8 +155,39 @@ public partial class MainWindowViewModel
             return ScRadioConnectResult.Ok;
         }
 
-        Logger.Warn("SC-Radio EAM: no conectado (contrasena incorrecta?)");
-        return ScRadioConnectResult.WrongPassword;
+        // "no conectado" solo cuando el servidor ha rechazado la contrasena (launchers anteriores borran la guardada
+        // con este prefijo); si no ha contestado, es "no disponible" y la contrasena se conserva.
+        if (watcher.Rejected)
+        {
+            Logger.Warn("SC-Radio EAM: no conectado (contrasena incorrecta)");
+            return ScRadioConnectResult.WrongPassword;
+        }
+
+        Logger.Warn("SC-Radio EAM: no disponible (el servidor no ha respondido a la contrasena)");
+        return ScRadioConnectResult.NoResponse;
+    }
+
+    // Se pone a true cuando ConnectAsync no pudo resolver la direccion (con -ocultoHastaConectar no sale el dialogo).
+    private bool _scRadioInvalidHost;
+
+    // Dialogo "Invalid IP or Host Name" de ConnectAsync; con -ocultoHastaConectar no se ve nada: solo se anota.
+    private async Task ScRadioShowInvalidHostAsync()
+    {
+        _scRadioInvalidHost = true;
+        if (Utils.ScRadioStartupOptions.StillHidden)
+        {
+            Logger.Warn("SC-Radio: direccion de servidor no valida (dialogo omitido en el arranque oculto)");
+            return;
+        }
+
+        await System.Windows.Forms.TaskDialog.ShowDialogAsync(new System.Windows.Forms.TaskDialogPage
+        {
+            Caption = "Host Name Error",
+            Heading = "Invalid IP or Host Name!",
+            Text = "Please check the IP address or host name you entered and try again.",
+            Icon = System.Windows.Forms.TaskDialogIcon.Error,
+            Buttons = [System.Windows.Forms.TaskDialogButton.OK]
+        });
     }
 
     // Contrasena: la del favorito (el dado, o el que coincide con la direccion); si no tiene, la de la memoria

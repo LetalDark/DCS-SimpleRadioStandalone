@@ -433,6 +433,8 @@ public partial class AwaRadioOverlayWindow : Window
                 break;
             case ScRadioConnectResult.WrongPassword:
             case ScRadioConnectResult.NoResponse:
+            case ScRadioConnectResult.ServerUnreachable:
+            case ScRadioConnectResult.EamUnavailable:
                 ScRadioShowMessage(
                     result == ScRadioConnectResult.WrongPassword
                         ? Properties.ScRadio.ErrorWrongPassword

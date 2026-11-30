@@ -69,6 +69,14 @@ public partial class MainWindow : MetroWindow
             Logger.Info("Started DCS SRS Client " + UpdaterChecker.VERSION);
         }
 
+        // SC-Radio: -eamNombre=<nombre> fija el nombre EAM como si se escribiera en Ajustes (LastSeenName), antes de
+        // crear el ViewModel y de conectar. Sin la opcion (o vacia) no se toca nada.
+        if (ScRadioStartupOptions.EamName != null)
+        {
+            Singletons.ClientStateSingleton.Instance.LastSeenName =ScRadioStartupOptions.EamName;
+            Logger.Info($"SC-Radio: nombre EAM fijado por -eamNombre: {ScRadioStartupOptions.EamName}");
+        }
+
         DataContext = new MainWindowViewModel()
         {
             FavouriteServersViewModel = new FavouriteServersViewModel(new CsvFavouriteServerStore())
@@ -80,7 +88,12 @@ public partial class MainWindow : MetroWindow
         // Arranca minimizada y fuera de la barra de tareas para que no parpadee antes de ocultarla.
         WindowState = WindowState.Minimized;
         ShowInTaskbar = false;
-        Loaded += ScRadioShowRadioPanelOnStartup;
+        // Con -ocultoHastaConectar esta ventana no se muestra nunca (ver MainWindow.ScRadioHidden.cs): el panel se
+        // abre al conectar, y este Loaded se dispararia mas tarde, al abrir Ajustes por primera vez.
+        if (ScRadioStartupOptions.HiddenUntilConnected)
+            ScRadioHiddenStartWatchdog();
+        else
+            Loaded += ScRadioShowRadioPanelOnStartup;
 
         // SC-Radio: no buscar actualizaciones oficiales al arrancar. Nuestra version llega por SRS-Launcher,
         // y con la cuota de la API de GitHub agotada esta comprobacion bloqueaba la ventana ~15 minutos.
@@ -158,11 +171,12 @@ public partial class MainWindow : MetroWindow
                         // SC-Radio: con -eam, conectar tambien el EAM al terminar de conectar al servidor
                         // (la logica y las lineas "SC-Radio EAM:" de clientlog.txt estan en MainWindowViewModel.ScRadio.cs).
                         if (args.Contains("-eam", StringComparer.OrdinalIgnoreCase))
-                            await context.ScRadioEnterEamAfterConnectAsync(address);
+                            ScRadioHiddenFinish(await context.ScRadioEnterEamAfterConnectAsync(address));
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
-                        // ignored
+                        // ignored (con -ocultoHastaConectar, se anota y se cierra)
+                        ScRadioHiddenFailed(ex);
                     }
                 });
 
@@ -180,11 +194,12 @@ public partial class MainWindow : MetroWindow
                 try
                 {
                     Logger.Info("Received -eam without -host, connecting to the default favourite server");
-                    await context.ScRadioConnectAsync();
+                    ScRadioHiddenFinish(await context.ScRadioConnectAsync());
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    // ignored
+                    // ignored (con -ocultoHastaConectar, se anota y se cierra)
+                    ScRadioHiddenFailed(ex);
                 }
             });
         }
