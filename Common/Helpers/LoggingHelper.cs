@@ -37,4 +37,37 @@ public static class LoggingHelper
 
         return config;
     }
+
+    public const string ConnectionTargetName = "asyncConnectionFileTarget";
+
+    /// <summary>
+    ///     Target and rule for the daily connection log (yyyy-MM-dd-connectionlog.csv), laid out like the
+    ///     transmission log. The rule goes first and is final, so those lines (names, IPs) do not also end up in
+    ///     serverlog.txt.
+    /// </summary>
+    public static LoggingConfiguration GenerateConnectionLoggingConfig(LoggingConfiguration config, int archiveFiles,
+        string loggerName)
+    {
+        var connectionFileTarget = new FileTarget
+        {
+            FileName = @"${date:format=yyyy-MM-dd}-connectionlog.csv",
+            ArchiveOldFileOnStartup = true,
+            ArchiveFileName = @"${basedir}/ConnectionLogArchive/connectionlog.old.csv",
+            MaxArchiveFiles = archiveFiles,
+            ArchiveEvery = FileArchivePeriod.Day,
+            Layout = @"${longdate}, ${message}"
+        };
+
+        var connectionWrapper =
+            new AsyncTargetWrapper(connectionFileTarget, 5000, AsyncTargetWrapperOverflowAction.Discard);
+
+        config.AddTarget(ConnectionTargetName, connectionWrapper);
+
+        var connectionRule = new LoggingRule(loggerName, LogLevel.Info, connectionWrapper);
+        connectionRule.Final = true;
+
+        config.LoggingRules.Insert(0, connectionRule);
+
+        return config;
+    }
 }
