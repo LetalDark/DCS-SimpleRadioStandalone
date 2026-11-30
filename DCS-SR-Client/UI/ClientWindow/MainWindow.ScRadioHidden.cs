@@ -15,16 +15,12 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow;
 public partial class MainWindow
 {
     private bool _scRadioHiddenDone;
-    private bool _scRadioSettingsEverVisible;
     private Timer _scRadioHiddenWatchdog;
 
     // Red de seguridad: si por lo que sea no hay resultado en HiddenTimeoutSeconds, SC-Radio no se queda oculto
     // para siempre (seria un proceso invisible con el microfono y los puertos cogidos).
     private void ScRadioHiddenStartWatchdog()
     {
-        // Para saber si el usuario ha visto Ajustes alguna vez (ver ScRadioOnRadioPanelClosed).
-        IsVisibleChanged += (_, _) => { if (IsVisible) _scRadioSettingsEverVisible = true; };
-
         _scRadioHiddenWatchdog = new Timer(_ =>
         {
             if (_scRadioHiddenDone) return;

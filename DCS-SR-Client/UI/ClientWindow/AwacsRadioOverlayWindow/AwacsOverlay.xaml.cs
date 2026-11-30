@@ -142,6 +142,9 @@ public partial class AwaRadioOverlayWindow : Window
         DragMove();
     }
 
+    // SC-Radio: lo pone MainWindowViewModel justo antes de cerrar este panel para abrir otro en su lugar (no es un cierre del usuario).
+    public bool ScRadioReplaced { get; set; }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         _globalSettings.SetPositionSetting(GlobalSettingsKeys.AwacsX, Left);
@@ -570,7 +573,8 @@ public partial class AwaRadioOverlayWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
-        (Application.Current.MainWindow as MainWindow)?.ScRadioOnRadioPanelClosed();
+        // SC-Radio: cerrar el panel cierra SC-Radio entero, salvo que lo cierre el propio programa para sustituirlo por otro nuevo.
+        if (!ScRadioReplaced) (Application.Current.MainWindow as MainWindow)?.ScRadioOnRadioPanelClosed();
         //TODO reset the state for the radios, remove intercom mode and clear the selected intercom radios
        
         //TODO force a radio resync so it goes back to normal radio if there were entries in the instructor intercom units list

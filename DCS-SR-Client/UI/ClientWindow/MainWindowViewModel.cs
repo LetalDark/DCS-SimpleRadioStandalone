@@ -774,6 +774,8 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
             _singleRadioOverlay?.Close();
             _singleRadioOverlay = null;
 
+            // SC-Radio: se sustituye por uno nuevo, no es un cierre del panel (que cerraria SC-Radio).
+            if (_awacsRadioOverlay != null) _awacsRadioOverlay.ScRadioReplaced = true;
             _awacsRadioOverlay?.Close();
 
             _awacsRadioOverlay = new AwaRadioOverlayWindow();
