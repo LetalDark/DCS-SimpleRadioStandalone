@@ -741,7 +741,8 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
             _singleRadioOverlay.WindowState == WindowState.Minimized)
         {
             //hide awacs panel
-            _awacsRadioOverlay?.Close();
+            // SC-Radio: lo cierra el programa para abrir otro overlay, no el usuario: no cierra SC-Radio.
+            _awacsRadioOverlay?.ScRadioCloseReplaced();
             _awacsRadioOverlay = null;
 
             _singleRadioOverlay?.Close();
@@ -775,8 +776,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
             _singleRadioOverlay = null;
 
             // SC-Radio: se sustituye por uno nuevo, no es un cierre del panel (que cerraria SC-Radio).
-            if (_awacsRadioOverlay != null) _awacsRadioOverlay.ScRadioReplaced = true;
-            _awacsRadioOverlay?.Close();
+            _awacsRadioOverlay?.ScRadioCloseReplaced();
 
             _awacsRadioOverlay = new AwaRadioOverlayWindow();
             _awacsRadioOverlay.ShowInTaskbar =
@@ -785,7 +785,8 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
         }
         else
         {
-            _awacsRadioOverlay?.Close();
+            // SC-Radio: el atajo esconde el panel (como antes): no cierra SC-Radio, se muestra Ajustes.
+            _awacsRadioOverlay?.ScRadioCloseHidden();
             _awacsRadioOverlay = null;
         }
     }

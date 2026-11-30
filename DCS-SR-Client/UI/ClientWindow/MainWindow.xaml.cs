@@ -360,6 +360,16 @@ public partial class MainWindow : MetroWindow
         Dispatcher.BeginInvoke(new Action(ScRadioExit));
     }
 
+    // El propio programa esconde el panel (minimizar sin icono en la barra de tareas, atajo): SC-Radio sigue abierta
+    // y se muestra Ajustes para que quede alguna ventana desde la que recuperar el panel.
+    public void ScRadioOnRadioPanelHidden()
+    {
+        if (_scRadioExitRequested) return;
+
+        Logger.Info("SC-Radio: panel escondido por el programa: se muestra Ajustes");
+        if (!IsVisible) ScRadioShowSettings();
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         // SC-Radio: con el panel de radios abierto, cerrar "Ajustes" solo la oculta.
