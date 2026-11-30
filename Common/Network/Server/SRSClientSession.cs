@@ -61,6 +61,40 @@ public class SRSClientSession : TcpSession
     /// <summary>The connection log's record of this session, set when the socket opens.</summary>
     internal ConnectionLogSession ConnectionLog { get; set; }
 
+    private readonly object _closeReasonLock = new();
+    private ConnectionCloseReason? _closeReason;
+
+    /// <summary>
+    ///     Records why the server is closing this session, for the connection log. The first reason wins (a kick that
+    ///     races with the client leaving keeps saying kick).
+    /// </summary>
+    internal void SetCloseReason(ConnectionCloseReason reason)
+    {
+        lock (_closeReasonLock)
+        {
+            _closeReason ??= reason;
+        }
+    }
+
+    /// <summary>
+    ///     Why the session ended: what the server set, or, if nothing, whether the connection broke (any socket
+    ///     error, including a reset) or the client closed it.
+    /// </summary>
+    internal ConnectionCloseReason? GetCloseReason()
+    {
+        lock (_closeReasonLock)
+        {
+            return _closeReason;
+        }
+    }
+
+    internal ConnectionCloseReason ClosedByClientOrNetwork()
+    {
+        return LastSocketError == SocketError.Success
+            ? ConnectionCloseReason.ClientClosed
+            : ConnectionCloseReason.Timeout;
+    }
+
     protected override void OnConnected()
     {
         var clientIp = (IPEndPoint)Socket.RemoteEndPoint;
@@ -94,9 +128,21 @@ public class SRSClientSession : TcpSession
     ///     before the client reads it): used for a connection that has only just been opened, where the client's first
     ///     message is still on its way. That wait happens in the background so it never holds up the caller.
     /// </summary>
-    public void DisconnectWithNotice(NetworkMessage.DisconnectReasonCode reason, bool waitForClient)
+    /// <param name="logReason">
+    ///     What the connection log says when it differs from what the client is told (banned.txt reloaded: the client
+    ///     is told "banned", the log says "baneo-ip"). Null: derived from <paramref name="reason" />.
+    /// </param>
+    public void DisconnectWithNotice(NetworkMessage.DisconnectReasonCode reason, bool waitForClient,
+        ConnectionCloseReason? logReason = null)
     {
         if (!IsConnected) return;
+
+        SetCloseReason(logReason ?? reason switch
+        {
+            NetworkMessage.DisconnectReasonCode.KICKED => ConnectionCloseReason.Kicked,
+            NetworkMessage.DisconnectReasonCode.BANNED => ConnectionCloseReason.Banned,
+            _ => ConnectionCloseReason.RejectedBanned
+        });
 
         _closing = true;
 
@@ -155,6 +201,7 @@ public class SRSClientSession : TcpSession
         if (pending > 5e+7)
         {
             Logger.Error("Disconnecting - pending is too large");
+            SetCloseReason(ConnectionCloseReason.Timeout);
             Disconnect();
         }
     }

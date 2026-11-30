@@ -15,6 +15,7 @@ using Ciribob.DCS.SimpleRadio.Standalone.Common.Helpers;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.EventMessages;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.Player;
+using Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Server.ConnectionLogging;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Settings;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Settings.Setting;
 using NLog;
@@ -384,7 +385,7 @@ public class ServerState : IHandle<StartServerMessage>, IHandle<StopServerMessag
                     _bannedIps.Contains(endPoint.Address))
                 {
                     Logger.Warn($"Kicking client with banned IP after reloading banned.txt - {endPoint.Address}");
-                    KickClient(client, NetworkMessage.DisconnectReasonCode.BANNED);
+                    KickClient(client, NetworkMessage.DisconnectReasonCode.BANNED, ConnectionCloseReason.BannedIp);
                 }
             }
             catch (Exception ex)
@@ -450,12 +451,14 @@ public class ServerState : IHandle<StartServerMessage>, IHandle<StopServerMessag
     }
 
     /// <summary>Closes the client's connection after telling it why (kicked or banned).</summary>
-    public void KickClient(SRClientBase client, NetworkMessage.DisconnectReasonCode reason)
+    public void KickClient(SRClientBase client, NetworkMessage.DisconnectReasonCode reason,
+        ConnectionCloseReason? logReason = null)
     {
         if (client != null)
             try
             {
-                (_serverSync.FindSession(client.ClientSession) as SRSClientSession)?.DisconnectWithNotice(reason, false);
+                (_serverSync.FindSession(client.ClientSession) as SRSClientSession)?.DisconnectWithNotice(reason, false,
+                    logReason);
             }
             catch (Exception e)
             {
