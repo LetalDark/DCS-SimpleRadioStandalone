@@ -192,7 +192,7 @@ public partial class AwaRadioOverlayWindow : Window
     // SC-Radio: el panel de radios es la ventana principal; su X cierra SRS entero.
     private void Button_Close(object sender, RoutedEventArgs e)
     {
-        if (Application.Current.MainWindow is MainWindow main) main.ScRadioExit();
+        if (Application.Current.MainWindow is MainWindow main) main.ScRadioExit("boton X del panel");
         else Close();
     }
 
