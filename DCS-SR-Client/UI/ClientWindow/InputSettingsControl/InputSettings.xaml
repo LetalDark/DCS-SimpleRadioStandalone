@@ -6,8 +6,8 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:inputSettingsControl="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.InputSettingsControl"
              mc:Ignorable="d"
-             Width="575"
-             d:DesignHeight="450" d:DesignWidth="575">
+             Width="625"
+             d:DesignHeight="450" d:DesignWidth="625">
     <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Visible">
         <StackPanel Orientation="Vertical">
             <Button Width="150px" Content="{x:Static p:Resources.RescanInputDevices}" Click="Rescan_OnClick" />
@@ -20,28 +20,18 @@
                     Content="{x:Static p:Resources.DeviceLabel}" />
 
                 <Label
-                    Margin="70,0,0,0"
+                    Margin="95,0,0,0"
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Content="{x:Static p:Resources.ButtonLabel}" />
             </StackPanel>
 
 
-            <inputSettingsControl:InputBindingControl x:Name="Radio1"
-                                                      ControlInputBinding="Switch1"
-                                                      InputName="{x:Static p:Resources.InputRadio1}" />
-            <inputSettingsControl:InputBindingControl x:Name="Radio2"
-
-                                                      ControlInputBinding="Switch2"
-                                                      InputName="{x:Static p:Resources.InputRadio2}" />
-            <inputSettingsControl:InputBindingControl x:Name="Radio3"
-                                                      ControlInputBinding="Switch3"
-                                                      InputName="{x:Static p:Resources.InputRadio3}" />
-
-
+            <!-- SC-Radio: primero PTT, intercom y overlay; despues las radios en orden. -->
             <inputSettingsControl:InputBindingControl x:Name="PTT"
                                                       ControlInputBinding="Ptt"
                                                       InputName="{x:Static p:Resources.InputPTT}" />
+
             <inputSettingsControl:InputBindingControl x:Name="Intercom"
                                                       ControlInputBinding="Intercom"
                                                       InputName="{x:Static p:Resources.InputIntercom}" />
@@ -50,16 +40,31 @@
                                                       ControlInputBinding="IntercomPTT"
                                                       InputName="{x:Static p:Resources.InputIntercomPTT}" />
 
-            <inputSettingsControl:InputBindingControl x:Name="RadioOverlay"
-                                                      ControlInputBinding="OverlayToggle"
-                                                      InputName="{x:Static p:Resources.InputRadioOverlay}" />
+            <inputSettingsControl:InputBindingControl x:Name="AwacsOverlayToggle"
+                                                      ControlInputBinding="AwacsOverlayToggle"
+                                                      InputName="{x:Static p:ScRadio.AwacsPanelToggle}" />
+
+            <inputSettingsControl:InputBindingControl x:Name="Radio1"
+                                                      ControlInputBinding="Switch1"
+                                                      InputName="{x:Static p:Resources.InputRadio1}" />
+
+            <inputSettingsControl:InputBindingControl x:Name="Radio2"
+
+                                                      ControlInputBinding="Switch2"
+                                                      InputName="{x:Static p:Resources.InputRadio2}" />
+
+            <inputSettingsControl:InputBindingControl x:Name="Radio3"
+                                                      ControlInputBinding="Switch3"
+                                                      InputName="{x:Static p:Resources.InputRadio3}" />
 
             <inputSettingsControl:InputBindingControl x:Name="Radio4"
                                                       ControlInputBinding="Switch4"
                                                       InputName="{x:Static p:Resources.InputRadio4}" />
+
             <inputSettingsControl:InputBindingControl x:Name="Radio5"
                                                       ControlInputBinding="Switch5"
                                                       InputName="{x:Static p:Resources.InputRadio5}" />
+
             <inputSettingsControl:InputBindingControl x:Name="Radio6"
                                                       ControlInputBinding="Switch6"
                                                       InputName="{x:Static p:Resources.InputRadio6}" />
@@ -79,7 +84,6 @@
             <inputSettingsControl:InputBindingControl x:Name="Radio10"
                                                       ControlInputBinding="Switch10"
                                                       InputName="{x:Static p:Resources.InputRadio10}" />
-
 
             <inputSettingsControl:InputBindingControl x:Name="Up100"
                                                       ControlInputBinding="Up100"
@@ -104,7 +108,6 @@
             <inputSettingsControl:InputBindingControl x:Name="Up0001"
                                                       ControlInputBinding="Up0001"
                                                       InputName="{x:Static p:Resources.InputUp0001}" />
-
 
             <inputSettingsControl:InputBindingControl x:Name="Down100"
                                                       ControlInputBinding="Down100"
@@ -137,7 +140,6 @@
             <inputSettingsControl:InputBindingControl x:Name="NextRadio"
                                                       ControlInputBinding="NextRadio"
                                                       InputName="{x:Static p:Resources.InputNextRadio}" />
-
 
             <inputSettingsControl:InputBindingControl x:Name="PreviousRadio"
                                                       ControlInputBinding="PreviousRadio"
@@ -179,11 +181,14 @@
                                                       ControlInputBinding="RadioVolumeDown"
                                                       InputName="{x:Static p:Resources.InputRadioVolumeDown}" />
 
-            <inputSettingsControl:InputBindingControl x:Name="AwacsOverlayToggle"
-                                                      ControlInputBinding="AwacsOverlayToggle"
-                                                      InputName="{x:Static p:Resources.InputAwacsOverlay}" />
-
-
+            <!-- SC-Radio: oculto (no borrado: quien ya tenga una tecla asignada la sigue usando). Overlay Toggle y
+                 Awacs Toggle abren el mismo panel, asi que solo se muestra una fila (Awacs Toggle, "Mostrar/ocultar panel").
+                 Para volver a mostrarlo, sacarlo de este panel. -->
+            <StackPanel x:Name="ScRadioHiddenBindings" Orientation="Vertical" Visibility="Collapsed">
+                <inputSettingsControl:InputBindingControl x:Name="RadioOverlay"
+                                                          ControlInputBinding="OverlayToggle"
+                                                          InputName="{x:Static p:Resources.InputRadioOverlay}" />
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

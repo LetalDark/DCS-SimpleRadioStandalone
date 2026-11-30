@@ -133,4 +133,43 @@
   <data name="AudioDeviceFailed" xml:space="preserve">
     <value>No se pudo usar &quot;{0}&quot;. Se mantiene &quot;{1}&quot;.</value>
   </data>
+  <data name="MouseDevice" xml:space="preserve">
+    <value>Ratón</value>
+  </data>
+  <data name="MouseButton" xml:space="preserve">
+    <value>Botón {0}</value>
+  </data>
+  <data name="AwacsPanelToggle" xml:space="preserve">
+    <value>Mostrar/ocultar panel</value>
+  </data>
+  <data name="InputButton" xml:space="preserve">
+    <value>Botón {0}</value>
+  </data>
+  <data name="InputPov" xml:space="preserve">
+    <value>POV {0} {1}</value>
+  </data>
+  <data name="InputDpad" xml:space="preserve">
+    <value>Cruceta {0}</value>
+  </data>
+  <data name="InputDirUp" xml:space="preserve">
+    <value>arriba</value>
+  </data>
+  <data name="InputDirDown" xml:space="preserve">
+    <value>abajo</value>
+  </data>
+  <data name="InputDirLeft" xml:space="preserve">
+    <value>izq.</value>
+  </data>
+  <data name="InputDirRight" xml:space="preserve">
+    <value>dcha.</value>
+  </data>
+  <data name="InputDirCentre" xml:space="preserve">
+    <value>centro</value>
+  </data>
+  <data name="InputStickLeft" xml:space="preserve">
+    <value>Stick izq.</value>
+  </data>
+  <data name="InputStickRight" xml:space="preserve">
+    <value>Stick dcha.</value>
+  </data>
 </root>

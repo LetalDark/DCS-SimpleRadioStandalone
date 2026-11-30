@@ -135,4 +135,43 @@
   <data name="AudioDeviceFailed" xml:space="preserve">
     <value>Could not use &quot;{0}&quot;. Keeping &quot;{1}&quot;.</value>
   </data>
+  <data name="MouseDevice" xml:space="preserve">
+    <value>Mouse</value>
+  </data>
+  <data name="MouseButton" xml:space="preserve">
+    <value>Button {0}</value>
+  </data>
+  <data name="AwacsPanelToggle" xml:space="preserve">
+    <value>Show/hide panel</value>
+  </data>
+  <data name="InputButton" xml:space="preserve">
+    <value>Button {0}</value>
+  </data>
+  <data name="InputPov" xml:space="preserve">
+    <value>POV {0} {1}</value>
+  </data>
+  <data name="InputDpad" xml:space="preserve">
+    <value>D-pad {0}</value>
+  </data>
+  <data name="InputDirUp" xml:space="preserve">
+    <value>up</value>
+  </data>
+  <data name="InputDirDown" xml:space="preserve">
+    <value>down</value>
+  </data>
+  <data name="InputDirLeft" xml:space="preserve">
+    <value>left</value>
+  </data>
+  <data name="InputDirRight" xml:space="preserve">
+    <value>right</value>
+  </data>
+  <data name="InputDirCentre" xml:space="preserve">
+    <value>centre</value>
+  </data>
+  <data name="InputStickLeft" xml:space="preserve">
+    <value>Left stick</value>
+  </data>
+  <data name="InputStickRight" xml:space="preserve">
+    <value>Right stick</value>
+  </data>
 </root>

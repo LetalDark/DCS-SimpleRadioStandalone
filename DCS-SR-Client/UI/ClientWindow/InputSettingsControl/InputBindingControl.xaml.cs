@@ -80,8 +80,8 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
             {
                 var button = devices[ControlInputBinding].Button;
                 DeviceText.Text =
-                    GetDeviceText(button, devices[ControlInputBinding].DeviceName, devices[ControlInputBinding].InstanceGuid);
-                Device.Text = devices[ControlInputBinding].DeviceName;
+                    GetDeviceText(button, devices[ControlInputBinding].ButtonValue, devices[ControlInputBinding].DeviceName, devices[ControlInputBinding].InstanceGuid);
+                Device.Text = GetDeviceName(devices[ControlInputBinding].DeviceName, devices[ControlInputBinding].InstanceGuid);
             }
             else
             {
@@ -93,8 +93,8 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
             {
                 var button = devices[ModifierBinding].Button;
                 ModifierText.Text =
-                    GetDeviceText(button, devices[ModifierBinding].DeviceName, devices[ModifierBinding].InstanceGuid);
-                ModifierDevice.Text = devices[ModifierBinding].DeviceName;
+                    GetDeviceText(button, devices[ModifierBinding].ButtonValue, devices[ModifierBinding].DeviceName, devices[ModifierBinding].InstanceGuid);
+                ModifierDevice.Text = GetDeviceName(devices[ModifierBinding].DeviceName, devices[ModifierBinding].InstanceGuid);
             }
             else
             {
@@ -104,11 +104,21 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
         }
     }
 
-    private string GetDeviceText(int button, string name, System.Guid instanceGuid)
+    // SC-Radio: solo cambia lo que se muestra; el nombre guardado en el perfil no se toca
+    private static string GetDeviceName(string name, System.Guid instanceGuid)
+    {
+        return Utils.ScRadioKeyNames.IsMouse(name, instanceGuid) ? Properties.ScRadio.MouseDevice : name;
+    }
+
+    private string GetDeviceText(int button, int buttonValue, string name, System.Guid instanceGuid)
     {
         // SC-Radio: nombre real de la tecla (ver ScRadioKeyNames); null si no es un teclado
         var scRadioKeyName = Utils.ScRadioKeyNames.TryGetName(button, name, instanceGuid);
         if (scRadioKeyName != null) return scRadioKeyName;
+
+        // SC-Radio: el raton se muestra como "Boton N", no como un numero suelto
+        if (button < 128 && Utils.ScRadioKeyNames.IsMouse(name, instanceGuid))
+            return Utils.ScRadioKeyNames.MouseButtonText(button);
 
         if (name.ToLowerInvariant() == "keyboard")
             try
@@ -120,7 +130,9 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
             {
             }
 
-        return button < 128 ? (button + 1).ToString() : "POV " + (button - 127);
+        // SC-Radio: joystick ("Boton 5"), seta ("POV 1 arriba") o mando Xbox ("A", "LB"...); ver ScRadioInputNames
+        var isXInput = instanceGuid == Input.XInputController.DeviceGuid || name == "XInputController";
+        return Utils.ScRadioInputNames.Describe(button, buttonValue, isXInput, Properties.ScRadio.InputLabels);
     }
 
     private void Device_Click(object sender, RoutedEventArgs e)
@@ -133,8 +145,8 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
             DeviceClear.IsEnabled = true;
             DeviceButton.IsEnabled = true;
 
-            Device.Text = device.DeviceName;
-            DeviceText.Text = GetDeviceText(device.Button, device.DeviceName, device.InstanceGuid);
+            Device.Text = GetDeviceName(device.DeviceName, device.InstanceGuid);
+            DeviceText.Text = GetDeviceText(device.Button, device.ButtonValue, device.DeviceName, device.InstanceGuid);
 
             device.InputBind = ControlInputBinding;
 
@@ -161,8 +173,8 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
             ModifierButtonClear.IsEnabled = true;
             ModifierButton.IsEnabled = true;
 
-            ModifierDevice.Text = device.DeviceName;
-            ModifierText.Text = GetDeviceText(device.Button, device.DeviceName, device.InstanceGuid);
+            ModifierDevice.Text = GetDeviceName(device.DeviceName, device.InstanceGuid);
+            ModifierText.Text = GetDeviceText(device.Button, device.ButtonValue, device.DeviceName, device.InstanceGuid);
             device.InputBind = ModifierBinding;
 
             GlobalSettingsStore.Instance.ProfileSettingsStore.SetControlSetting(device);
