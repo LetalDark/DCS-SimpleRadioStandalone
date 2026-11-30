@@ -353,7 +353,19 @@ public partial class MainWindow : MetroWindow
     // se vuelve a mostrar esta ventana para que SRS nunca quede sin ninguna ventana visible.
     public void ScRadioOnRadioPanelClosed()
     {
-        if (!_scRadioExitRequested && !IsVisible) ScRadioShowSettings();
+        if (_scRadioExitRequested) return;
+
+        // Con -ocultoHastaConectar, si Ajustes nunca se ha visto, el panel es lo unico que el usuario conoce de SC-Radio:
+        // cerrarlo (p. ej. desde la barra de tareas, que no pasa por el boton X) cierra SC-Radio entero, igual que la X.
+        // Si no, saldria de golpe una ventana de configuracion que nadie ha pedido.
+        if (ScRadioStartupOptions.HiddenUntilConnected && !_scRadioSettingsEverVisible)
+        {
+            Logger.Info("SC-Radio: panel cerrado sin haber mostrado Ajustes (arranque oculto): se cierra SC-Radio");
+            ScRadioExit();
+            return;
+        }
+
+        if (!IsVisible) ScRadioShowSettings();
     }
 
     protected override void OnClosing(CancelEventArgs e)
