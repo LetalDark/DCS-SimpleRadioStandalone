@@ -69,6 +69,14 @@ public partial class MainWindow : MetroWindow
             Logger.Info("Started DCS SRS Client " + UpdaterChecker.VERSION);
         }
 
+        // SC-Radio: -eamNombre=<nombre> fija el nombre EAM como si se escribiera en Ajustes (LastSeenName), antes de
+        // crear el ViewModel y de conectar. Sin la opcion (o vacia) no se toca nada.
+        if (ScRadioStartupOptions.EamName != null)
+        {
+            Singletons.ClientStateSingleton.Instance.LastSeenName =ScRadioStartupOptions.EamName;
+            Logger.Info($"SC-Radio: nombre EAM fijado por -eamNombre: {ScRadioStartupOptions.EamName}");
+        }
+
         DataContext = new MainWindowViewModel()
         {
             FavouriteServersViewModel = new FavouriteServersViewModel(new CsvFavouriteServerStore())
