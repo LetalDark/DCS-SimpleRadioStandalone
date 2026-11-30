@@ -349,11 +349,25 @@ public partial class MainWindow : MetroWindow
         Close();
     }
 
-    // Si el panel se cierra de otra forma (atajo de teclado, cambio al overlay normal),
-    // se vuelve a mostrar esta ventana para que SRS nunca quede sin ninguna ventana visible.
+    // El panel de radios es el programa: se cierre como se cierre (X, barra de tareas, Alt+F4, atajo, WM_CLOSE),
+    // se cierra SC-Radio entero, incluida la ventana de Ajustes, este abierta u oculta, con o sin -ocultoHastaConectar.
     public void ScRadioOnRadioPanelClosed()
     {
-        if (!_scRadioExitRequested && !IsVisible) ScRadioShowSettings();
+        if (_scRadioExitRequested) return;
+
+        Logger.Info("SC-Radio: panel cerrado: se cierra SC-Radio");
+        // Aplazado: se llama desde OnClosed del panel y cerrar esta ventana ahi mismo, con el panel a medio cerrar, se atasca.
+        Dispatcher.BeginInvoke(new Action(ScRadioExit));
+    }
+
+    // El propio programa esconde el panel (minimizar sin icono en la barra de tareas, atajo): SC-Radio sigue abierta
+    // y se muestra Ajustes para que quede alguna ventana desde la que recuperar el panel.
+    public void ScRadioOnRadioPanelHidden()
+    {
+        if (_scRadioExitRequested) return;
+
+        Logger.Info("SC-Radio: panel escondido por el programa: se muestra Ajustes");
+        if (!IsVisible) ScRadioShowSettings();
     }
 
     protected override void OnClosing(CancelEventArgs e)

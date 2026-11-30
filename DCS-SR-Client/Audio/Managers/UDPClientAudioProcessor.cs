@@ -366,7 +366,9 @@ public class UDPClientAudioProcessor : IDisposable
         List<DCSRadio> transmittingRadios;
         //if either PTT is true, a microphone is available && socket connected etc
         var sendingOn = -1;
+        // SC-Radio: con la vista previa de audio activa no se envia voz (PTT, VOX ni intercom)
         if (_udpClient.Ready
+            && !AudioPreview.ScRadioMutesTx
             && _clientStateSingleton.DcsPlayerRadioInfo.IsCurrent()
             && _audioInputSingleton.MicrophoneAvailable
             && bytes != null
