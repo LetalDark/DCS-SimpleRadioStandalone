@@ -139,4 +139,7 @@
   <data name="MouseButton" xml:space="preserve">
     <value>Botón {0}</value>
   </data>
+  <data name="AwacsPanelToggle" xml:space="preserve">
+    <value>Mostrar/ocultar panel</value>
+  </data>
 </root>

@@ -40,13 +40,9 @@
                                                       ControlInputBinding="IntercomPTT"
                                                       InputName="{x:Static p:Resources.InputIntercomPTT}" />
 
-            <inputSettingsControl:InputBindingControl x:Name="RadioOverlay"
-                                                      ControlInputBinding="OverlayToggle"
-                                                      InputName="{x:Static p:Resources.InputRadioOverlay}" />
-
             <inputSettingsControl:InputBindingControl x:Name="AwacsOverlayToggle"
                                                       ControlInputBinding="AwacsOverlayToggle"
-                                                      InputName="{x:Static p:Resources.InputAwacsOverlay}" />
+                                                      InputName="{x:Static p:ScRadio.AwacsPanelToggle}" />
 
             <inputSettingsControl:InputBindingControl x:Name="Radio1"
                                                       ControlInputBinding="Switch1"
@@ -184,6 +180,15 @@
             <inputSettingsControl:InputBindingControl x:Name="RadioVolumeDown"
                                                       ControlInputBinding="RadioVolumeDown"
                                                       InputName="{x:Static p:Resources.InputRadioVolumeDown}" />
+
+            <!-- SC-Radio: oculto (no borrado: quien ya tenga una tecla asignada la sigue usando). Overlay Toggle y
+                 Awacs Toggle abren el mismo panel, asi que solo se muestra una fila (Awacs Toggle, "Mostrar/ocultar panel").
+                 Para volver a mostrarlo, sacarlo de este panel. -->
+            <StackPanel x:Name="ScRadioHiddenBindings" Orientation="Vertical" Visibility="Collapsed">
+                <inputSettingsControl:InputBindingControl x:Name="RadioOverlay"
+                                                          ControlInputBinding="OverlayToggle"
+                                                          InputName="{x:Static p:Resources.InputRadioOverlay}" />
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
