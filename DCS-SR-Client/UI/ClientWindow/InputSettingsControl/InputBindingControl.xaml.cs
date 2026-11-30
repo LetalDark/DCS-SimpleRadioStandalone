@@ -81,7 +81,7 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
                 var button = devices[ControlInputBinding].Button;
                 DeviceText.Text =
                     GetDeviceText(button, devices[ControlInputBinding].DeviceName, devices[ControlInputBinding].InstanceGuid);
-                Device.Text = devices[ControlInputBinding].DeviceName;
+                Device.Text = GetDeviceName(devices[ControlInputBinding].DeviceName, devices[ControlInputBinding].InstanceGuid);
             }
             else
             {
@@ -94,7 +94,7 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
                 var button = devices[ModifierBinding].Button;
                 ModifierText.Text =
                     GetDeviceText(button, devices[ModifierBinding].DeviceName, devices[ModifierBinding].InstanceGuid);
-                ModifierDevice.Text = devices[ModifierBinding].DeviceName;
+                ModifierDevice.Text = GetDeviceName(devices[ModifierBinding].DeviceName, devices[ModifierBinding].InstanceGuid);
             }
             else
             {
@@ -104,11 +104,21 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
         }
     }
 
+    // SC-Radio: solo cambia lo que se muestra; el nombre guardado en el perfil no se toca
+    private static string GetDeviceName(string name, System.Guid instanceGuid)
+    {
+        return Utils.ScRadioKeyNames.IsMouse(name, instanceGuid) ? Properties.ScRadio.MouseDevice : name;
+    }
+
     private string GetDeviceText(int button, string name, System.Guid instanceGuid)
     {
         // SC-Radio: nombre real de la tecla (ver ScRadioKeyNames); null si no es un teclado
         var scRadioKeyName = Utils.ScRadioKeyNames.TryGetName(button, name, instanceGuid);
         if (scRadioKeyName != null) return scRadioKeyName;
+
+        // SC-Radio: el raton se muestra como "Boton N", no como un numero suelto
+        if (button < 128 && Utils.ScRadioKeyNames.IsMouse(name, instanceGuid))
+            return Utils.ScRadioKeyNames.MouseButtonText(button);
 
         if (name.ToLowerInvariant() == "keyboard")
             try
@@ -133,7 +143,7 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
             DeviceClear.IsEnabled = true;
             DeviceButton.IsEnabled = true;
 
-            Device.Text = device.DeviceName;
+            Device.Text = GetDeviceName(device.DeviceName, device.InstanceGuid);
             DeviceText.Text = GetDeviceText(device.Button, device.DeviceName, device.InstanceGuid);
 
             device.InputBind = ControlInputBinding;
@@ -161,7 +171,7 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
             ModifierButtonClear.IsEnabled = true;
             ModifierButton.IsEnabled = true;
 
-            ModifierDevice.Text = device.DeviceName;
+            ModifierDevice.Text = GetDeviceName(device.DeviceName, device.InstanceGuid);
             ModifierText.Text = GetDeviceText(device.Button, device.DeviceName, device.InstanceGuid);
             device.InputBind = ModifierBinding;
 

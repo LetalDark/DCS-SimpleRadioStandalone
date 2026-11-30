@@ -135,4 +135,10 @@
   <data name="AudioDeviceFailed" xml:space="preserve">
     <value>Could not use &quot;{0}&quot;. Keeping &quot;{1}&quot;.</value>
   </data>
+  <data name="MouseDevice" xml:space="preserve">
+    <value>Mouse</value>
+  </data>
+  <data name="MouseButton" xml:space="preserve">
+    <value>Button {0}</value>
+  </data>
 </root>
