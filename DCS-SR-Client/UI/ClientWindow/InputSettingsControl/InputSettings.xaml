@@ -44,6 +44,10 @@
                                                       ControlInputBinding="OverlayToggle"
                                                       InputName="{x:Static p:Resources.InputRadioOverlay}" />
 
+            <inputSettingsControl:InputBindingControl x:Name="AwacsOverlayToggle"
+                                                      ControlInputBinding="AwacsOverlayToggle"
+                                                      InputName="{x:Static p:Resources.InputAwacsOverlay}" />
+
             <inputSettingsControl:InputBindingControl x:Name="Radio1"
                                                       ControlInputBinding="Switch1"
                                                       InputName="{x:Static p:Resources.InputRadio1}" />
@@ -180,14 +184,6 @@
             <inputSettingsControl:InputBindingControl x:Name="RadioVolumeDown"
                                                       ControlInputBinding="RadioVolumeDown"
                                                       InputName="{x:Static p:Resources.InputRadioVolumeDown}" />
-
-            <!-- SC-Radio: oculto (no borrado: el binding guardado sigue funcionando) porque cambiaba al modo AWACS, que ya
-                 no se usa. Para volver a mostrarlo, sacarlo de este panel. -->
-            <StackPanel x:Name="ScRadioHiddenBindings" Orientation="Vertical" Visibility="Collapsed">
-                <inputSettingsControl:InputBindingControl x:Name="AwacsOverlayToggle"
-                                                          ControlInputBinding="AwacsOverlayToggle"
-                                                          InputName="{x:Static p:Resources.InputAwacsOverlay}" />
-            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
