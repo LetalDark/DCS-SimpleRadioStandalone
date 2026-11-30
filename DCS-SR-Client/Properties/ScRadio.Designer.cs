@@ -57,6 +57,13 @@ public static class ScRadio
     public static string AudioSpeakerBoost => Get(nameof(AudioSpeakerBoost));
     public static string AudioSpeakerLevel => Get(nameof(AudioSpeakerLevel));
     public static string ServersDefaultTooltip => Get(nameof(ServersDefaultTooltip));
+    public static string NoticeCaption => Get(nameof(NoticeCaption));
+    public static string NoticeKickedHeading => Get(nameof(NoticeKickedHeading));
+    public static string NoticeBannedHeading => Get(nameof(NoticeBannedHeading));
+    public static string NoticeBannedText => Get(nameof(NoticeBannedText));
+    public static string NoticeBannedOnConnectHeading => Get(nameof(NoticeBannedOnConnectHeading));
+    public static string ErrorBanned => Get(nameof(ErrorBanned));
+    public static string ErrorKicked => Get(nameof(ErrorKicked));
     public static string AudioDeviceFailed(string wanted, string kept) => string.Format(Get(nameof(AudioDeviceFailed)), wanted, kept);
 
     /// <summary>

@@ -133,4 +133,25 @@
   <data name="AudioDeviceFailed" xml:space="preserve">
     <value>No se pudo usar &quot;{0}&quot;. Se mantiene &quot;{1}&quot;.</value>
   </data>
+  <data name="NoticeCaption" xml:space="preserve">
+    <value>SC-Radio</value>
+  </data>
+  <data name="NoticeKickedHeading" xml:space="preserve">
+    <value>Te han expulsado del servidor</value>
+  </data>
+  <data name="NoticeBannedHeading" xml:space="preserve">
+    <value>Te han baneado de este servidor</value>
+  </data>
+  <data name="NoticeBannedText" xml:space="preserve">
+    <value>Habla con un administrador.</value>
+  </data>
+  <data name="NoticeBannedOnConnectHeading" xml:space="preserve">
+    <value>Estás baneado de este servidor</value>
+  </data>
+  <data name="ErrorBanned" xml:space="preserve">
+    <value>Baneado de este servidor</value>
+  </data>
+  <data name="ErrorKicked" xml:space="preserve">
+    <value>Expulsado del servidor</value>
+  </data>
 </root>

@@ -3,8 +3,11 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.EventMessages;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.NetCoreServer;
@@ -25,6 +28,10 @@ public class SRSClientSession : TcpSession
     private string _ip;
     private long _lastFullRadioSent;
     private int _port;
+
+    // Set once the server has decided to close this connection (see DisconnectWithNotice): nothing the client sends
+    // from then on is processed.
+    private volatile bool _closing;
 
     public ConcurrentDictionary<string, string> GatewayClients { get; set; } = new();
 
@@ -74,8 +81,72 @@ public class SRSClientSession : TcpSession
         {
             Logger.Warn("Disconnecting Banned Client -  " + clientIp.Address + " " + clientIp.Port);
 
-            Disconnect();
+            DisconnectWithNotice(NetworkMessage.DisconnectReasonCode.BANNED_ON_CONNECT, true);
         }
+    }
+
+    /// <summary>
+    ///     Tells the client why, then closes the connection. A plain Disconnect() throws away whatever is still waiting
+    ///     to be sent, so the notice would never arrive: it is queued, and the socket is only closed once it has been
+    ///     handed to the network stack (at most 500 ms).
+    ///     With <paramref name="waitForClient" /> the close also waits a moment so that what the client already sent is
+    ///     read first (closing a socket with unread data resets the connection, and the reset can destroy the notice
+    ///     before the client reads it): used for a connection that has only just been opened, where the client's first
+    ///     message is still on its way. That wait happens in the background so it never holds up the caller.
+    /// </summary>
+    public void DisconnectWithNotice(NetworkMessage.DisconnectReasonCode reason, bool waitForClient)
+    {
+        if (!IsConnected) return;
+
+        _closing = true;
+
+        try
+        {
+            SendAsync(new NetworkMessage
+            {
+                MsgType = NetworkMessage.MessageType.DISCONNECT_NOTICE,
+                DisconnectReason = reason
+            }.Encode());
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Unable to send the disconnect notice");
+        }
+
+        if (waitForClient)
+            Task.Run(() => FlushAndDisconnect(150));
+        else
+            FlushAndDisconnect(0);
+    }
+
+    private void FlushAndDisconnect(int extraWaitMs)
+    {
+        try
+        {
+            var watch = Stopwatch.StartNew();
+            while (IsConnected && BytesPending + BytesSending > 0 && watch.ElapsedMilliseconds < 500)
+                Thread.Sleep(5);
+
+            if (extraWaitMs > 0 && IsConnected)
+            {
+                try
+                {
+                    // the notice is on its way: end our side of the stream cleanly (FIN after the data)
+                    Socket.Shutdown(SocketShutdown.Send);
+                }
+                catch (Exception)
+                {
+                }
+
+                Thread.Sleep(extraWaitMs);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Error while flushing the disconnect notice");
+        }
+
+        Disconnect();
     }
 
     protected override void OnSent(long sent, long pending)
@@ -144,6 +215,8 @@ public class SRSClientSession : TcpSession
 
     protected override void OnReceived(byte[] buffer, long offset, long size)
     {
+        if (_closing) return;
+
         _receiveBuffer.Append(Encoding.UTF8.GetString(buffer, (int)offset, (int)size));
 
         LastMessageReceived = DateTime.Now.Ticks;

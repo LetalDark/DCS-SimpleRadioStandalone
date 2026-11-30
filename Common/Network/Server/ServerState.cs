@@ -384,7 +384,7 @@ public class ServerState : IHandle<StartServerMessage>, IHandle<StopServerMessag
                     _bannedIps.Contains(endPoint.Address))
                 {
                     Logger.Warn($"Kicking client with banned IP after reloading banned.txt - {endPoint.Address}");
-                    KickClient(client);
+                    KickClient(client, NetworkMessage.DisconnectReasonCode.BANNED);
                 }
             }
             catch (Exception ex)
@@ -446,10 +446,16 @@ public class ServerState : IHandle<StartServerMessage>, IHandle<StopServerMessag
 
     public void KickClient(SRClientBase client)
     {
+        KickClient(client, NetworkMessage.DisconnectReasonCode.KICKED);
+    }
+
+    /// <summary>Closes the client's connection after telling it why (kicked or banned).</summary>
+    public void KickClient(SRClientBase client, NetworkMessage.DisconnectReasonCode reason)
+    {
         if (client != null)
             try
             {
-                _serverSync.FindSession(client.ClientSession)?.Disconnect();
+                (_serverSync.FindSession(client.ClientSession) as SRSClientSession)?.DisconnectWithNotice(reason, false);
             }
             catch (Exception e)
             {
@@ -473,7 +479,7 @@ public class ServerState : IHandle<StartServerMessage>, IHandle<StopServerMessag
                     remoteIpEndPoint.Address + "\r\n");
             }
             
-            KickClient(client);
+            KickClient(client, NetworkMessage.DisconnectReasonCode.BANNED);
         }
         catch (Exception ex)
         {
