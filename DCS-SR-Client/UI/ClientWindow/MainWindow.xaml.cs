@@ -364,7 +364,8 @@ public partial class MainWindow : MetroWindow
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        // SC-Radio: con el panel de radios abierto, cerrar "Ajustes" solo la oculta.
+        // SC-Radio: con el panel de radios vivo (visible, minimizado u oculto), cerrar "Ajustes" solo la oculta: SC-Radio
+        // se cierra con la X del panel o "Quit" de la bandeja (ScRadioExit).
         if (!_scRadioExitRequested && ((MainWindowViewModel)DataContext).IsAwacsOverlayOpen)
         {
             e.Cancel = true;
