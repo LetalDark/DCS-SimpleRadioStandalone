@@ -155,11 +155,9 @@ public partial class AwaRadioOverlayWindow : Window
         }
     }
 
-    // SC-Radio: cierres que hace el propio programa (no los pide el usuario) y que no cierran SC-Radio.
-    // Sustituido: se abre otro panel nuevo en su lugar. Escondido: se queda sin panel y se muestra Ajustes
-    // para que SC-Radio no quede sin ninguna ventana (el panel vuelve con el atajo o el boton de Ajustes).
+    // SC-Radio: el unico cierre del panel que hace el propio programa y que no cierra SC-Radio: sustituirlo por otro nuevo.
+    // Esconderlo ya no lo cierra (ScRadioHidePanel): cerrar el panel es cerrar SC-Radio.
     private bool _scRadioReplaced;
-    private bool _scRadioHiddenByProgram;
 
     public void ScRadioCloseReplaced()
     {
@@ -167,10 +165,24 @@ public partial class AwaRadioOverlayWindow : Window
         Close();
     }
 
-    public void ScRadioCloseHidden()
+    // SC-Radio: esconder / mostrar el panel (atajo, boton de minimizar, bandeja). No lo cierra ni abre Ajustes. Con boton
+    // en la barra de tareas se minimiza (el boton lo trae de vuelta); sin el, minimizar dejaria un trozo de la ventana a
+    // la vista (ver Button_Minimise), asi que se oculta y vuelve con el atajo o desde la bandeja.
+    public void ScRadioHidePanel()
     {
-        _scRadioHiddenByProgram = true;
-        Close();
+        if (ShowInTaskbar) WindowState = WindowState.Minimized;
+        else Hide();
+    }
+
+    public void ScRadioShowPanel()
+    {
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+
+        // Delante aunque este detras de otras ventanas.
+        Topmost = false;
+        Topmost = true;
+        Activate();
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -194,11 +206,9 @@ public partial class AwaRadioOverlayWindow : Window
     {
         // Minimising a window without a taskbar icon leads to the window's menu bar still showing up in the bottom of screen
         // Since controls are unusable, but a very small portion of the always-on-top window still showing, we're closing it instead, similar to toggling the overlay
-        // SC-Radio: ese cierre lo hace el programa, no el usuario: no cierra SC-Radio (se muestra Ajustes).
-        if (_globalSettings.GetClientSettingBool(GlobalSettingsKeys.RadioOverlayTaskbarHide))
-            ScRadioCloseHidden();
-        else
-            WindowState = WindowState.Minimized;
+        // SC-Radio: con RadioOverlayTaskbarHide ya no se cierra: se oculta (ScRadioHidePanel), porque cerrar el panel cierra
+        // SC-Radio. Sin la opcion, minimiza como siempre.
+        ScRadioHidePanel();
     }
 
 
@@ -618,10 +628,9 @@ public partial class AwaRadioOverlayWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
-        // SC-Radio: cerrar el panel cierra SC-Radio entero, salvo que lo cierre el propio programa (sustituirlo o esconderlo).
+        // SC-Radio: cerrar el panel cierra SC-Radio entero, salvo que lo cierre el propio programa para sustituirlo.
         var main = Application.Current.MainWindow as MainWindow;
         if (_scRadioReplaced) { }
-        else if (_scRadioHiddenByProgram) main?.ScRadioOnRadioPanelHidden();
         else main?.ScRadioOnRadioPanelClosed();
         //TODO reset the state for the radios, remove intercom mode and clear the selected intercom radios
        

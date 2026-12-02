@@ -54,5 +54,7 @@
     <ItemGroup>
         <!-- SC-Radio: salida forzada del cliente al cerrar (puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioForcedExit.cs" Link="Utils\ScRadioForcedExit.cs" />
+        <!-- SC-Radio: que hace el atajo Mostrar/ocultar panel segun el estado del panel AWACS (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioPanelToggle.cs" Link="Utils\ScRadioPanelToggle.cs" />
     </ItemGroup>
 </Project>
