@@ -339,8 +339,16 @@ public partial class App : Application
 
     private void NotifyIcon_Show(object sender, EventArgs args)
     {
+        // SC-Radio: "Show" y el doble clic muestran el panel de radios y lo traen al frente; Ajustes solo se abre con la
+        // tuerca del panel.
+        if (MainWindow is UI.ClientWindow.MainWindow main)
+        {
+            main.ScRadioShowRadioPanel();
+            return;
+        }
+
         MainWindow?.Show();
-        MainWindow.WindowState = WindowState.Normal;
+        if (MainWindow != null) MainWindow.WindowState = WindowState.Normal;
     }
 
     private void NotifyIcon_Quit(object sender, EventArgs args)

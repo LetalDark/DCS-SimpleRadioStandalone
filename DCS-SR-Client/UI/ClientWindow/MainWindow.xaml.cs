@@ -342,6 +342,13 @@ public partial class MainWindow : MetroWindow
         Activate();
     }
 
+    // Bandeja ("Show" y doble clic): muestra el panel de radios (lo trae de vuelta si esta minimizado u oculto).
+    public void ScRadioShowRadioPanel()
+    {
+        if (_scRadioExitRequested) return;
+        ((MainWindowViewModel)DataContext).ScRadioShowRadioPanel();
+    }
+
     // Cerrar el panel de radios (X) o "Quit" en la bandeja cierra SRS entero.
     // El motivo solo va a clientlog.txt ("SC-Radio: cerrando (<motivo>)"). Begin() tambien arma la salida forzada a los 5 s.
     public void ScRadioExit(string reason = "ScRadioExit")
