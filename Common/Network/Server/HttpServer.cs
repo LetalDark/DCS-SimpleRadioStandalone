@@ -6,6 +6,7 @@ using Ciribob.DCS.SimpleRadio.Standalone.Common.Settings.Setting;
 using NLog;
 using System;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -34,6 +35,7 @@ public class HttpServer
     private static readonly string CLIENTS_LIST = "/clients";
     private static readonly string BANS_LIST = "/bans";
     private static readonly string BANS_RELOAD = "/bans/reload";
+    private static readonly string EAM_PASSWORDS = "/eam/passwords";
     private static readonly string API_HEADER = "X-API-KEY";
 
     public HttpServer(ConcurrentDictionary<string, SRClientBase> connectedClients, ServerState serverState)
@@ -166,6 +168,19 @@ public class HttpServer
                 else
                     WriteJson(context, 500, new { Error = "Unable to read banned.txt" });
             }
+            else if (context.Request.Url.AbsolutePath == EAM_PASSWORDS)
+            {
+                // The passwords are in the body, not in the URL: the URL is written to the log
+                if (!TryReadBody(context.Request, EamPasswordChange.MaxBodyBytes, out var body))
+                {
+                    WriteJson(context, 400, new { Error = "Body is too large" });
+                }
+                else
+                {
+                    var result = EamPasswordChange.Apply(ServerSettingsStore.Instance, body);
+                    WriteJson(context, result.StatusCode, result.Data);
+                }
+            }
             else if (context.Request.Url.AbsolutePath.StartsWith(CLIENT_UNBAN_IP))
             {
                 var ipText = Uri.UnescapeDataString(context.Request.Url.AbsolutePath.Substring(CLIENT_UNBAN_IP.Length))
@@ -258,6 +273,25 @@ public class HttpServer
             .ToList();
 
         return new { Count = ips.Count, BannedIps = ips };
+    }
+
+    /// <summary>
+    ///     Reads the body as UTF-8 (whatever charset the request claims) up to maxChars characters. False if it is longer
+    /// </summary>
+    private static bool TryReadBody(HttpListenerRequest request, int maxChars, out string body)
+    {
+        body = null;
+
+        if (request.ContentLength64 > maxChars * 4L) return false;
+
+        using var reader = new StreamReader(request.InputStream, new UTF8Encoding(false), false);
+        var buffer = new char[maxChars + 1];
+        var read = reader.ReadBlock(buffer, 0, buffer.Length);
+
+        if (read > maxChars) return false;
+
+        body = new string(buffer, 0, read);
+        return true;
     }
 
     private static void WriteJson(HttpListenerContext context, int statusCode, object data)
