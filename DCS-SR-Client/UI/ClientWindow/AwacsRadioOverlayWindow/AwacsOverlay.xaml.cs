@@ -68,8 +68,9 @@ public partial class AwaRadioOverlayWindow : Window
         // SC-Radio: rejilla segun las radios que existen (la ultima conocida; al principio, las 10) y tamano inicial.
         ScRadioApplyLayout(new ScRadioOverlayLayout(ScRadioLastVisible), true);
 
-        //allows click and drag anywhere on the window
-        containerPanel.MouseLeftButtonDown += WrapPanel_MouseLeftButtonDown;
+        // SC-Radio: se arrastra desde cualquier sitio de la ventana que no sea un control (antes solo desde lo que cuelga de
+        // containerPanel con algo pintado: el fondo y el marco son de la plantilla de la ventana, fuera de containerPanel).
+        MouseLeftButtonDown += WrapPanel_MouseLeftButtonDown;
 
         //      Top = AppConfiguration.Instance.RadioX;
         //        Left = AppConfiguration.Instance.RadioY;
@@ -139,7 +140,19 @@ public partial class AwaRadioOverlayWindow : Window
 
     private void WrapPanel_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        DragMove();
+        // SC-Radio: no arrastrar desde un control (los botones, deslizadores y cajas ya marcan el evento como atendido;
+        // esto cubre lo que no lo hace: LED, texto de frecuencia, pestanas) ni desde el desplegable de la lista de nicks.
+        if (e.ChangedButton != MouseButton.Left) return;
+        if (!ScRadioDragZone.ShouldDrag(e.OriginalSource as DependencyObject, this)) return;
+
+        try
+        {
+            DragMove();
+        }
+        catch (InvalidOperationException)
+        {
+            // el boton se solto antes de empezar el arrastre
+        }
     }
 
     // SC-Radio: cierres que hace el propio programa (no los pide el usuario) y que no cierran SC-Radio.
