@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
     xmlns:p="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.Properties"
+    xmlns:scr="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.AwacsRadioOverlayWindow"
     Name="RadioControlContainer"
     Width="310"
     Height="35">
@@ -30,6 +31,7 @@
                  VerticalAlignment="Center"
                  Fill="#FF9900"
                  MouseDown="RadioSelectSwitch"
+                 scr:ScRadioDragZone.NoDrag="True"
                  Stroke="Black"
                  Style="{StaticResource ScMfd.StatusLed}"
                  ToolTip="{x:Static p:Resources.ToolTipSelectedRadio}" />

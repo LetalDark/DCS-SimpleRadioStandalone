@@ -342,6 +342,13 @@ public partial class MainWindow : MetroWindow
         Activate();
     }
 
+    // Bandeja ("Show" y doble clic): muestra el panel de radios (lo trae de vuelta si esta minimizado u oculto).
+    public void ScRadioShowRadioPanel()
+    {
+        if (_scRadioExitRequested) return;
+        ((MainWindowViewModel)DataContext).ScRadioShowRadioPanel();
+    }
+
     // Cerrar el panel de radios (X) o "Quit" en la bandeja cierra SRS entero.
     // El motivo solo va a clientlog.txt ("SC-Radio: cerrando (<motivo>)"). Begin() tambien arma la salida forzada a los 5 s.
     public void ScRadioExit(string reason = "ScRadioExit")
@@ -362,19 +369,10 @@ public partial class MainWindow : MetroWindow
         Dispatcher.BeginInvoke(new Action(() => ScRadioExit("panel de radios cerrado")));
     }
 
-    // El propio programa esconde el panel (minimizar sin icono en la barra de tareas, atajo): SC-Radio sigue abierta
-    // y se muestra Ajustes para que quede alguna ventana desde la que recuperar el panel.
-    public void ScRadioOnRadioPanelHidden()
-    {
-        if (_scRadioExitRequested) return;
-
-        Logger.Info("SC-Radio: panel escondido por el programa: se muestra Ajustes");
-        if (!IsVisible) ScRadioShowSettings();
-    }
-
     protected override void OnClosing(CancelEventArgs e)
     {
-        // SC-Radio: con el panel de radios abierto, cerrar "Ajustes" solo la oculta.
+        // SC-Radio: con el panel de radios vivo (visible, minimizado u oculto), cerrar "Ajustes" solo la oculta: SC-Radio
+        // se cierra con la X del panel o "Quit" de la bandeja (ScRadioExit).
         if (!_scRadioExitRequested && ((MainWindowViewModel)DataContext).IsAwacsOverlayOpen)
         {
             e.Cancel = true;
