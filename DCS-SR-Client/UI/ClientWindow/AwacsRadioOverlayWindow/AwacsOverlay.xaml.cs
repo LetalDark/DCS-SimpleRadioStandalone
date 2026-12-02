@@ -443,12 +443,7 @@ public partial class AwaRadioOverlayWindow : Window
             case ScRadioConnectResult.MissingPassword:
                 // Falta la contrasena del favorito: se abre Ajustes en la pestana de servidores favoritos.
                 ScRadioShowMessage(Properties.ScRadio.ErrorMissingPassword, "ScMfd.RedBrush");
-                if (Application.Current.MainWindow is MainWindow main)
-                {
-                    main.ScRadioShowSettings();
-                    main.TabControl.SelectedItem = main.FavouritesSeversTab;
-                }
-
+                ScRadioShowFavouriteServersSettings();
                 break;
             case ScRadioConnectResult.Banned:
             case ScRadioConnectResult.Kicked:
@@ -468,7 +463,20 @@ public partial class AwaRadioOverlayWindow : Window
                         : Properties.ScRadio.ErrorNoResponse, "ScMfd.RedBrush");
                 // Conectado al servidor pero sin EAM: se desconecta para no dejar el icono a medias.
                 if (vm.IsConnected) await vm.ScRadioDisconnectAsync();
+                // Contrasena incorrecta (p. ej. la cambiaron en el servidor): igual que cuando falta, se abre Ajustes
+                // en los servidores favoritos para poner la nueva.
+                if (result == ScRadioConnectResult.WrongPassword) ScRadioShowFavouriteServersSettings();
                 break;
+        }
+    }
+
+    // Abre Ajustes en la pestana de servidores favoritos (donde se escribe la contrasena del servidor).
+    private static void ScRadioShowFavouriteServersSettings()
+    {
+        if (Application.Current.MainWindow is MainWindow main)
+        {
+            main.ScRadioShowSettings();
+            main.TabControl.SelectedItem = main.FavouritesSeversTab;
         }
     }
 

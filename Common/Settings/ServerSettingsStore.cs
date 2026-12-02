@@ -83,12 +83,33 @@ public class ServerSettingsStore
         }
     }
 
+    public const string SecretMask = "********";
+
+    /// <summary>
+    ///     Passwords and API keys must never be printed: they end up in the console, journald and shared logs
+    /// </summary>
+    public static bool IsSecretSetting(string name)
+    {
+        return name != null
+               && (name.EndsWith("_PASSWORD", StringComparison.OrdinalIgnoreCase)
+                   || name.EndsWith("_API_KEY", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///     Every setting as "NAME = value", for printing. Secret values are masked (an empty one stays empty, so
+    ///     it can still be seen whether it is set)
+    /// </summary>
     public List<string> GetAllSettings()
     {
         var list = new List<string>();
         foreach (var section in _configuration)
         foreach (var setting in section)
-            list.Add($"{setting.Name} = {setting.RawValue}");
+        {
+            var value = IsSecretSetting(setting.Name) && !string.IsNullOrEmpty(setting.RawValue)
+                ? SecretMask
+                : setting.RawValue;
+            list.Add($"{setting.Name} = {value}");
+        }
 
         return list;
     }
@@ -133,6 +154,26 @@ public class ServerSettingsStore
         SetSetting("External AWACS Mode Settings", key.ToString(), value);
     }
 
+    /// <summary>
+    ///     Changes the External AWACS Mode passwords together and saves the file once. A null value is left as it is.
+    ///     The change is in memory before the file is written (the next connection attempt already uses it).
+    ///     Returns false if server.cfg could not be written
+    /// </summary>
+    public bool SetExternalAWACSModePasswords(string bluePassword, string redPassword)
+    {
+        lock (_lock)
+        {
+            if (bluePassword != null)
+                SetValue("External AWACS Mode Settings", ServerSettingsKeys.EXTERNAL_AWACS_MODE_BLUE_PASSWORD.ToString(),
+                    bluePassword);
+            if (redPassword != null)
+                SetValue("External AWACS Mode Settings", ServerSettingsKeys.EXTERNAL_AWACS_MODE_RED_PASSWORD.ToString(),
+                    redPassword);
+
+            return TrySave();
+        }
+    }
+
     private SharpConfig.Setting GetSetting(string section, string setting)
     {
         if (!_configuration.Contains(section)) _configuration.Add(section);
@@ -152,6 +193,13 @@ public class ServerSettingsStore
 
     private void SetSetting(string section, string key, string setting)
     {
+        SetValue(section, key, setting);
+
+        Save();
+    }
+
+    private void SetValue(string section, string key, string setting)
+    {
         if (setting == null) setting = "";
 
         if (!_configuration.Contains(section)) _configuration.Add(section);
@@ -160,21 +208,26 @@ public class ServerSettingsStore
             _configuration[section].Add(new SharpConfig.Setting(key, setting));
         else
             _configuration[section][key].StringValue = setting;
-
-        Save();
     }
 
     public void Save()
+    {
+        TrySave();
+    }
+
+    public bool TrySave()
     {
         lock (_lock)
         {
             try
             {
                 _configuration.SaveToFile(CFG_FILE_NAME, new UTF8Encoding(false, true));
+                return true;
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, "Unable to save settings!");
+                return false;
             }
         }
     }

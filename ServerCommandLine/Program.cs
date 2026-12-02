@@ -445,6 +445,11 @@ public class Options
         Required = false)]
     public bool? AllowInstructorMode { get; set; }
 
+    private static string MaskSecret(string value)
+    {
+        return string.IsNullOrEmpty(value) ? value : ServerSettingsStore.SecretMask;
+    }
+
     public override string ToString()
     {
         return
@@ -457,10 +462,10 @@ public class Options
             $"{nameof(RealRadioTX)}: {RealRadioTX}, \n" +
             $"{nameof(RealRadioRX)}: {RealRadioRX}, \n" +
             $"{nameof(RadioExpansion)}: {RadioExpansion}, \n" +
-            $"{nameof(EnableEAM)}: {EAMBluePassword}, \n" +
-            $"{nameof(EAMRedPassword)}: {ClientExportPath}, \n" +
+            $"{nameof(EnableEAM)}: {EnableEAM}, \n" +
+            $"{nameof(EAMRedPassword)}: {MaskSecret(EAMRedPassword)}, \n" +
             $"{nameof(CheckBETAUpdates)}: {CheckBETAUpdates}, \n" +
-            $"{nameof(EAMBluePassword)}: {EAMBluePassword}, \n" +
+            $"{nameof(EAMBluePassword)}: {MaskSecret(EAMBluePassword)}, \n" +
             $"{nameof(AllowRadioEncryption)}: {AllowRadioEncryption}, \n" +
             $"{nameof(TestFrequencies)}: {TestFrequencies}, \n" +
             $"{nameof(ShowTunedCount)}: {ShowTunedCount}, \n" +
