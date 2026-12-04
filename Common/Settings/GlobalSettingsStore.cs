@@ -272,7 +272,8 @@ public class GlobalSettingsStore
         { GlobalSettingsKeys.SettingsProfiles.ToString(), new[] { "default.cfg" } }
     };
 
-    private static readonly int CurrentVersion = 1;
+    // SC-Radio: 2 = Ajustes en modo oscuro por defecto (ver UpgradeSettings).
+    private static readonly int CurrentVersion = 2;
 
     private readonly Dictionary<string, string> defaultGlobalSettings = new()
     {
@@ -377,7 +378,8 @@ public class GlobalSettingsStore
         { GlobalSettingsKeys.LastPresetsFolder.ToString(), string.Empty },
         
         { GlobalSettingsKeys.DISEntityID.ToString(), "-1" },
-        { GlobalSettingsKeys.DarkMode.ToString(), "false" },
+        // SC-Radio: modo oscuro por defecto (solo afecta a la ventana de Ajustes y a las que se abren desde ella).
+        { GlobalSettingsKeys.DarkMode.ToString(), "true" },
         { GlobalSettingsKeys.ScRadioCompactView.ToString(), "false" }
     };
 
@@ -691,6 +693,17 @@ public class GlobalSettingsStore
 
             Save();
             loadedVersion = 1;
+        }
+
+        if (loadedVersion == 1)
+        {
+            // SC-Radio: Update to V2: una sola vez, Ajustes pasa a modo oscuro (el defecto de las instalaciones que
+            // ya existian era claro). Despues se respeta lo que elija cada uno.
+            SetClientSetting(GlobalSettingsKeys.DarkMode, true);
+            SetClientSetting(GlobalSettingsKeys.Version, 2);
+
+            Save();
+            loadedVersion = 2;
         }
     }
 }

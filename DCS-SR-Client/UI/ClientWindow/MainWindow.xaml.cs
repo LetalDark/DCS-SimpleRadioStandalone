@@ -44,6 +44,8 @@ public partial class MainWindow : MetroWindow
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
 
         InitializeComponent();
+        // SC-Radio: tema claro/oscuro solo de esta ventana (ver ThemeHelper).
+        Utils.ThemeHelper.ApplyToWindow(this);
 
         // Initialize images/icons
         Images.Init();

@@ -18,6 +18,8 @@ public partial class InputProfileWindow : MetroWindow
     public InputProfileWindow(CreateProfileCallback callback, bool rename = false, string initialText = "")
     {
         InitializeComponent();
+        // SC-Radio: tema claro/oscuro solo de esta ventana (ver ThemeHelper).
+        Utils.ThemeHelper.ApplyToWindow(this);
         _callback = callback;
         if (rename)
         {

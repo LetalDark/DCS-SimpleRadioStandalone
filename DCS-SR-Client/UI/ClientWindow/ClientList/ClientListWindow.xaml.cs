@@ -24,6 +24,8 @@ public partial class ClientListWindow : MetroWindow
     public ClientListWindow()
     {
         InitializeComponent();
+        // SC-Radio: tema claro/oscuro solo de esta ventana (ver ThemeHelper).
+        Utils.ThemeHelper.ApplyToWindow(this);
         ClientList.ItemsSource = _clientList;
         UpdateList();
 

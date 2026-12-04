@@ -360,8 +360,8 @@ public partial class App : Application
     }
     protected override void OnStartup(StartupEventArgs e)
     {
-        ThemeHelper.ApplyTheme(GlobalSettingsStore.Instance.GetClientSettingBool(GlobalSettingsKeys.DarkMode));
-
+        // SC-Radio: el tema de MahApps ya no se aplica a la aplicacion entera (App.xaml deja Light.Blue, que es lo que
+        // ve el panel AWACS); lo pone cada ventana de Ajustes con ThemeHelper.ApplyToWindow.
         base.OnStartup(e);
 
         // SC-Radio: antes App.xaml llevaba StartupUri="UI/ClientWindow/MainWindow.xaml", que siempre muestra la ventana.
