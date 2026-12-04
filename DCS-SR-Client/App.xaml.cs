@@ -65,6 +65,10 @@ public partial class App : Application
         // (el de Windows o el de -lang:), para que ScRadio.resx / ScRadio.es.resx se resuelvan igual en todos.
         CultureInfo.DefaultThreadCurrentUICulture = Thread.CurrentThread.CurrentUICulture;
 
+        // SC-Radio: los textos de Resources.resx que traduce Resources.es.resx (pestana Ajustes) salen siempre en castellano,
+        // sea cual sea el idioma de Windows o -lang:. Lo que no esta en Resources.es.resx cae al ingles de Resources.resx.
+        Ciribob.DCS.SimpleRadio.Standalone.Client.Properties.Resources.Culture = new CultureInfo("es");
+
 
         // SC-Radio: sin telemetria; no se inicializa Sentry para no enviar informes de fallos al proyecto upstream.
         // SentrySdk.Init("https://1b22a96cbcc34ee4b9db85c7fa3fe4e3@o414743.ingest.sentry.io/5304752");
@@ -132,9 +136,10 @@ public partial class App : Application
 
                     TaskDialog.ShowDialog(new TaskDialogPage
                     {
-                        Caption = "Multiple SimpleRadio clients started!",
-                        Heading = "Another instance of the SimpleRadio client is already running!",
-                        Text = $"This one will now quit. Check your system tray for the SRS Icon",
+                        // SC-Radio: textos propios (ScRadio.resx / ScRadio.es.resx) sin "SimpleRadio" ni "SRS".
+                        Caption = Client.Properties.ScRadio.AlreadyRunningCaption,
+                        Heading = Client.Properties.ScRadio.AlreadyRunningHeading,
+                        Text = Client.Properties.ScRadio.AlreadyRunningText,
                         Icon = TaskDialogIcon.Error,
                         Buttons = { TaskDialogButton.OK }
                     });
@@ -225,9 +230,9 @@ public partial class App : Application
                 {
                     await TaskDialog.ShowDialogAsync(new TaskDialogPage
                     {
-                        Caption = "UAC Error",
-                        Heading = "SRS could not restart with elevated privileges.",
-                        Text = $"Unless you have a very specific need you should disable the Require Admin option in the settings.",
+                        Caption = Client.Properties.ScRadio.ElevateErrorCaption,
+                        Heading = Client.Properties.ScRadio.ElevateErrorHeading,
+                        Text = Client.Properties.ScRadio.ElevateErrorText,
                         Icon = TaskDialogIcon.Warning,
                         Buttons = { TaskDialogButton.OK }
                     });
@@ -359,8 +364,8 @@ public partial class App : Application
     }
     protected override void OnStartup(StartupEventArgs e)
     {
-        ThemeHelper.ApplyTheme(GlobalSettingsStore.Instance.GetClientSettingBool(GlobalSettingsKeys.DarkMode));
-
+        // SC-Radio: el tema de MahApps ya no se aplica a la aplicacion entera (App.xaml deja Light.Blue, que es lo que
+        // ve el panel AWACS); lo pone cada ventana de Ajustes con ThemeHelper.ApplyToWindow.
         base.OnStartup(e);
 
         // SC-Radio: antes App.xaml llevaba StartupUri="UI/ClientWindow/MainWindow.xaml", que siempre muestra la ventana.

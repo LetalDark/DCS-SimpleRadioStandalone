@@ -62,7 +62,7 @@ public partial class MainWindow
         ScRadioStartupOptions.Revealed = true;
 
         WindowState = WindowState.Normal;
-        ShowInTaskbar = true;
+        // SC-Radio: Ajustes no lleva boton propio en la barra de tareas (es del panel, ver MainWindow.ScRadioWindows.cs).
         (Application.Current as App)?.ScRadioShowNotificationIcon();
         ((MainWindowViewModel)DataContext).AwacsRadioOverlayCommand.Execute(null);
     }

@@ -152,6 +152,9 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
     // escondido (minimizado u oculto): ahi sigue vivo y es lo que mantiene abierta SC-Radio.
     public bool IsAwacsOverlayOpen => _awacsRadioOverlay != null;
 
+    // SC-Radio: el panel actual (null si no hay), para enganchar Ajustes como su ventana propia (MainWindow.ScRadioWindows.cs).
+    public AwaRadioOverlayWindow ScRadioPanel => _awacsRadioOverlay;
+
     public ClientStateSingleton ClientState { get; } = ClientStateSingleton.Instance;
     public ConnectedClientsSingleton Clients { get; } = ConnectedClientsSingleton.Instance;
     public AudioInputSingleton AudioInput { get; } = AudioInputSingleton.Instance;
@@ -730,10 +733,10 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
                 var audioOutputErrorDialog = TaskDialog.ShowDialog(new TaskDialogPage
                 {
-                    Caption = "Audio Output Error",
-                    Heading = "Problem initialising Audio Output!",
-                    Text =
-                        "Try a different Output device and check privacy settings\n\nIf the problem persists, disable ALL other outputs and restart DCS SRS",
+                    // SC-Radio: textos propios (ScRadio.resx / ScRadio.es.resx) sin "SRS".
+                    Caption = ScRadio.AudioOutputCaption,
+                    Heading = ScRadio.AudioOutputHeading,
+                    Text = ScRadio.AudioOutputText,
                     Icon = TaskDialogIcon.Error,
                     Buttons =
                     {
@@ -824,6 +827,9 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
         _awacsRadioOverlay.ShowInTaskbar =
             !_globalSettings.GetClientSettingBool(GlobalSettingsKeys.RadioOverlayTaskbarHide);
         _awacsRadioOverlay.Show();
+
+        // SC-Radio: Ajustes pasa a ser del panel nuevo (el viejo la solto al cerrarse, ver AwaRadioOverlayWindow.OnClosing).
+        (App.Current.MainWindow as MainWindow)?.ScRadioAttachToPanel(_awacsRadioOverlay);
     }
 
     private void ToggleServerSettings()

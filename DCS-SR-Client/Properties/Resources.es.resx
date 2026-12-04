@@ -1,0 +1,379 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- SC-Radio: espanol de la pestana Ajustes (ClientSettings.xaml). Solo las claves que usa; el resto cae al ingles de Resources.resx. -->
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="GlobalSettingsHeader" xml:space="preserve">
+    <value>Ajustes generales</value>
+  </data>
+  <data name="AutoConnectHeader" xml:space="preserve">
+    <value>Conexión automática</value>
+  </data>
+  <data name="AutoConnectEnabled" xml:space="preserve">
+    <value>Conectar automáticamente</value>
+  </data>
+  <data name="AutoConnectPrompt" xml:space="preserve">
+    <value>Preguntar antes de conectar</value>
+  </data>
+  <data name="AutoConnectMismatchPrompt" xml:space="preserve">
+    <value>Preguntar si el servidor es otro</value>
+  </data>
+  <data name="SRSInterfaceHeader" xml:space="preserve">
+    <value>Interfaz de SC-Radio</value>
+  </data>
+  <data name="ResetRadioOverlay" xml:space="preserve">
+    <value>Restablecer el "Overlay" de radios</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>Restablecer</value>
+  </data>
+  <data name="RadioOverlayTaskbarItem" xml:space="preserve">
+    <value>Ocultar el "Overlay" de la barra de tareas</value>
+  </data>
+  <data name="RefocusDCS" xml:space="preserve">
+    <value>Volver a DCS automáticamente</value>
+  </data>
+  <data name="Minimisetotray" xml:space="preserve">
+    <value>Minimizar a la bandeja</value>
+  </data>
+  <data name="Startminimised" xml:space="preserve">
+    <value>Iniciar minimizado</value>
+  </data>
+  <data name="ShowTransmitterName" xml:space="preserve">
+    <value>Mostrar quién transmite
+(si el servidor lo permite)</value>
+  </data>
+  <data name="DarkMode" xml:space="preserve">
+    <value>Modo oscuro</value>
+  </data>
+  <data name="MicrophoneHeader" xml:space="preserve">
+    <value>Micrófono</value>
+  </data>
+  <data name="MicDenoise" xml:space="preserve">
+    <value>Supresión de ruido del micrófono</value>
+  </data>
+  <data name="IncomingAudioHeader" xml:space="preserve">
+    <value>Audio entrante</value>
+  </data>
+  <data name="IncomingAudioAGC" xml:space="preserve">
+    <value>Ganancia automática del audio entrante</value>
+  </data>
+  <data name="IncomingAudioAGCMaxDBToolTip" xml:space="preserve">
+    <value>Cuánto sube el volumen del audio entrante.
+Recomendado: 40 dB</value>
+  </data>
+  <data name="IncomingAudioAGCMaxDB" xml:space="preserve">
+    <value>Ganancia máxima (dB)</value>
+  </data>
+  <data name="IncomingAudioAGCTargetLevelToolTip" xml:space="preserve">
+    <value>Amplitud que tendrá el audio entrante.
+Recomendado: 20000</value>
+  </data>
+  <data name="IncomingAudioAGCTargetLevel" xml:space="preserve">
+    <value>Nivel objetivo ("volumen")</value>
+  </data>
+  <data name="IncomingAudioDenoise" xml:space="preserve">
+    <value>Supresión de ruido</value>
+  </data>
+  <data name="VOXHeader" xml:space="preserve">
+    <value>Detección de voz del micro abierto del intercom</value>
+  </data>
+  <data name="VOXEnabled" xml:space="preserve">
+    <value>Detección de voz (VOX) en el intercom</value>
+  </data>
+  <data name="VOXMinimimumTXTime" xml:space="preserve">
+    <value>Duración mínima de la transmisión (ms)</value>
+  </data>
+  <data name="VOXMinimimumTXTime0" xml:space="preserve">
+    <value>0</value>
+  </data>
+  <data name="VOXMinimimumTXTime1000" xml:space="preserve">
+    <value>1000</value>
+  </data>
+  <data name="VOXMinimimumTXTime2000" xml:space="preserve">
+    <value>2000</value>
+  </data>
+  <data name="VOXMode" xml:space="preserve">
+    <value>Sensibilidad de la detección de voz</value>
+  </data>
+  <data name="ToolTipVOXSensitivity" xml:space="preserve">
+    <value>Con más sensibilidad se pierde menos voz, pero hay más falsos positivos.</value>
+  </data>
+  <data name="VOXModeHigher" xml:space="preserve">
+    <value>Mayor</value>
+  </data>
+  <data name="VOXModeLower" xml:space="preserve">
+    <value>Menor</value>
+  </data>
+  <data name="VOXMinimumRMS" xml:space="preserve">
+    <value>Umbral de la detección de voz</value>
+  </data>
+  <data name="VOXMinimumRMSLower" xml:space="preserve">
+    <value>Menor</value>
+  </data>
+  <data name="VOXMinimumRMSHigher" xml:space="preserve">
+    <value>Mayor</value>
+  </data>
+  <data name="RecordingHeader" xml:space="preserve">
+    <value>Grabación</value>
+  </data>
+  <data name="AllowTransmissionsRecord" xml:space="preserve">
+    <value>Permitir grabar las transmisiones</value>
+  </data>
+  <data name="RecordTransmissions" xml:space="preserve">
+    <value>Grabar transmisiones</value>
+  </data>
+  <data name="SingleFileMixdown" xml:space="preserve">
+    <value>Grabar en un solo archivo</value>
+  </data>
+  <data name="RecordingFormat" xml:space="preserve">
+    <value>Formato de grabación (requiere reiniciar)</value>
+  </data>
+  <data name="RecordingQuality" xml:space="preserve">
+    <value>Calidad de grabación (solo mp3)</value>
+  </data>
+  <data name="ToolTipRecordQuality" xml:space="preserve">
+    <value>La calidad solo se cambia con "Grabar transmisiones" en No.</value>
+  </data>
+  <data name="RecordingQuality0" xml:space="preserve">
+    <value>0 - Máxima</value>
+  </data>
+  <data name="RecordingQuality9" xml:space="preserve">
+    <value>Mínima - 9</value>
+  </data>
+  <data name="DisallowedAudioTone" xml:space="preserve">
+    <value>Grabar el tono del audio no permitido</value>
+  </data>
+  <data name="MiscellanousHeader" xml:space="preserve">
+    <value>Otros ajustes</value>
+  </data>
+  <data name="AutoSelectInputProfile" xml:space="preserve">
+    <value>Elegir el perfil según el avión</value>
+  </data>
+  <data name="CheckForBetaUpdates" xml:space="preserve">
+    <value>Buscar versiones beta</value>
+  </data>
+  <data name="SetSRSPath" xml:space="preserve">
+    <value>Indicar la ruta de SC-Radio para DCS</value>
+  </data>
+  <data name="SetSRSPathBtn" xml:space="preserve">
+    <value>Elegir ruta</value>
+  </data>
+  <data name="RequireAdminToggle" xml:space="preserve">
+    <value>Ejecutar como administrador</value>
+  </data>
+  <data name="VAICOMTXInhibitEnabled" xml:space="preserve">
+    <value>Permitir la inhibición de TX de VAICOM</value>
+  </data>
+  <data name="ExpandInputDevices" xml:space="preserve">
+    <value>Permitir más dispositivos de control</value>
+  </data>
+  <data name="AllowXInputController" xml:space="preserve">
+    <value>Permitir mando Xbox (XInput)</value>
+  </data>
+  <data name="PlayConnectionSounds" xml:space="preserve">
+    <value>Sonidos de conexión</value>
+  </data>
+  <data name="TemplateHeader" xml:space="preserve">
+    <value>Plantilla</value>
+  </data>
+  <data name="ProfileHeader" xml:space="preserve">
+    <value>Perfil</value>
+  </data>
+  <data name="CreateProfile" xml:space="preserve">
+    <value>Crear perfil</value>
+  </data>
+  <data name="CopyProfile" xml:space="preserve">
+    <value>Copiar perfil</value>
+  </data>
+  <data name="RenameProfile" xml:space="preserve">
+    <value>Renombrar perfil</value>
+  </data>
+  <data name="DeleteProfile" xml:space="preserve">
+    <value>Borrar perfil</value>
+  </data>
+  <data name="ProfileSettingsHeader" xml:space="preserve">
+    <value>Ajustes del perfil</value>
+  </data>
+  <data name="IntegrationHeader" xml:space="preserve">
+    <value>Controles</value>
+  </data>
+  <data name="RadioSwitchIsPTT" xml:space="preserve">
+    <value>Elegir radio = pulsar para hablar (PTT)</value>
+  </data>
+  <data name="AutoSelectChannel" xml:space="preserve">
+    <value>Elegir el primer canal guardado</value>
+  </data>
+  <data name="AlwaysAllowHotas" xml:space="preserve">
+    <value>Permitir SIEMPRE los atajos de SC-Radio</value>
+  </data>
+  <data name="AlwaysAllowTransponderOverlay" xml:space="preserve">
+    <value>Permitir SIEMPRE los controles del transpondedor</value>
+  </data>
+  <data name="AllowDCSPTT" xml:space="preserve">
+    <value>Permitir el PTT de la cabina de DCS</value>
+  </data>
+  <data name="AllowRotaryIncrement" xml:space="preserve">
+    <value>Subir/bajar frecuencia estilo rotativo</value>
+  </data>
+  <data name="PTTReleaseDelay" xml:space="preserve">
+    <value>Retardo al soltar pulsar para hablar (PTT)
+(ms; solo con atajos)</value>
+  </data>
+  <data name="PTTReleaseDelay0" xml:space="preserve">
+    <value>0</value>
+  </data>
+  <data name="PTTReleaseDelay500" xml:space="preserve">
+    <value>500</value>
+  </data>
+  <data name="PTTReleaseDelay1000" xml:space="preserve">
+    <value>1000</value>
+  </data>
+  <data name="PTTStartDelay" xml:space="preserve">
+    <value>Retardo al pulsar para hablar (PTT)
+(ms; solo con atajos)</value>
+  </data>
+  <data name="PTTStartDelay0" xml:space="preserve">
+    <value>0</value>
+  </data>
+  <data name="PTTStartDelay500" xml:space="preserve">
+    <value>500</value>
+  </data>
+  <data name="PTTStartDelay1000" xml:space="preserve">
+    <value>1000</value>
+  </data>
+  <data name="DisableExpansionRadios" xml:space="preserve">
+    <value>Desactivar radios de expansión</value>
+  </data>
+  <data name="ServerPresetsConfiguration" xml:space="preserve">
+    <value>Origen de los canales guardados</value>
+  </data>
+  <data name="AllowServerEAMRadioPreset" xml:space="preserve">
+    <value>El servidor puede configurar las radios</value>
+  </data>
+  <data name="InstructorMode" xml:space="preserve">
+    <value>Modo instructor (necesita ajuste del servidor)</value>
+  </data>
+  <data name="RadioEffectHeader" xml:space="preserve">
+    <value>Efectos de radio</value>
+  </data>
+  <data name="RadioRxEffects" xml:space="preserve">
+    <value>Efectos de recepción</value>
+  </data>
+  <data name="RadioRxStart" xml:space="preserve">
+    <value>Inicio</value>
+  </data>
+  <data name="RadioRxEnd" xml:space="preserve">
+    <value>Fin</value>
+  </data>
+  <data name="RadioTxEffects" xml:space="preserve">
+    <value>Efectos de transmisión</value>
+  </data>
+  <data name="RadioTxStart" xml:space="preserve">
+    <value>Inicio</value>
+  </data>
+  <data name="RadioTxEnd" xml:space="preserve">
+    <value>Fin</value>
+  </data>
+  <data name="RadioStartTransmitEffect" xml:space="preserve">
+    <value>Efecto de inicio de transmisión</value>
+  </data>
+  <data name="RadioEndTransmitEffect" xml:space="preserve">
+    <value>Efecto de fin de transmisión</value>
+  </data>
+  <data name="IntercomStartTransmitEffect" xml:space="preserve">
+    <value>Efecto de inicio del intercom</value>
+  </data>
+  <data name="IntercomEndTransmitEffect" xml:space="preserve">
+    <value>Efecto de fin del intercom</value>
+  </data>
+  <data name="RadioEncryptionEffectsToggle" xml:space="preserve">
+    <value>Efectos de cifrado
+Requiere efectos de transmisión o recepción</value>
+  </data>
+  <data name="RadioMIDSToggle" xml:space="preserve">
+    <value>Efecto MIDS al transmitir y recibir
+Requiere efectos de transmisión o recepción</value>
+  </data>
+  <data name="RadioSoundEffects" xml:space="preserve">
+    <value>Efecto de radio en la voz (seco/húmedo)</value>
+  </data>
+  <data name="PerRadioModelEffects" xml:space="preserve">
+    <value>Efectos según el modelo de radio</value>
+  </data>
+  <data name="RadioSoundEffectsClipping" xml:space="preserve">
+    <value>Efecto de saturación
+(requiere efecto de radio &gt; 0%)</value>
+  </data>
+  <data name="NATORadioTone" xml:space="preserve">
+    <value>Tono de radio FM</value>
+  </data>
+  <data name="HQEffect" xml:space="preserve">
+    <value>Efecto HAVEQUICK</value>
+  </data>
+  <data name="BackgroundRadioNoise" xml:space="preserve">
+    <value>Ruido de fondo de radio
+(UHF/VHF/HF/FM)</value>
+  </data>
+  <data name="NoiseGainDB" xml:space="preserve">
+    <value>Ganancia del ruido (dB)</value>
+  </data>
+  <data name="HFNoiseGainDB" xml:space="preserve">
+    <value>Ganancia del ruido HF (dB)</value>
+  </data>
+  <data name="AmbientEffectToggle" xml:space="preserve">
+    <value>Efectos de ambiente de la cabina</value>
+  </data>
+  <data name="AmbientEffectIntercomToggle" xml:space="preserve">
+    <value>Efectos de ambiente del intercom</value>
+  </data>
+  <data name="AmbientEffectVolume" xml:space="preserve">
+    <value>Volumen del ambiente de la cabina</value>
+  </data>
+  <data name="AudioHeader" xml:space="preserve">
+    <value>Canal de audio por radio</value>
+  </data>
+  <data name="Radio1Config" xml:space="preserve">
+    <value>Radio 1</value>
+  </data>
+  <data name="Radio2Config" xml:space="preserve">
+    <value>Radio 2</value>
+  </data>
+  <data name="Radio3Config" xml:space="preserve">
+    <value>Radio 3</value>
+  </data>
+  <data name="Radio4Config" xml:space="preserve">
+    <value>Radio 4</value>
+  </data>
+  <data name="Radio5Config" xml:space="preserve">
+    <value>Radio 5</value>
+  </data>
+  <data name="Radio6Config" xml:space="preserve">
+    <value>Radio 6</value>
+  </data>
+  <data name="Radio7Config" xml:space="preserve">
+    <value>Radio 7</value>
+  </data>
+  <data name="Radio8Config" xml:space="preserve">
+    <value>Radio 8</value>
+  </data>
+  <data name="Radio9Config" xml:space="preserve">
+    <value>Radio 9</value>
+  </data>
+  <data name="Radio10Config" xml:space="preserve">
+    <value>Radio 10</value>
+  </data>
+  <data name="IntercomConfig" xml:space="preserve">
+    <value>Intercom</value>
+  </data>
+</root>

@@ -228,4 +228,55 @@
   <data name="InputStart" xml:space="preserve">
     <value>Start</value>
   </data>
+  <data name="SettingsTab" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="AboutTab" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="AboutVersion" xml:space="preserve">
+    <value>SC-Radio {0}</value>
+  </data>
+  <data name="AboutBasedOn" xml:space="preserve">
+    <value>Based on DCS-SimpleRadio Standalone, by Ciribob and contributors.</value>
+  </data>
+  <data name="AboutOriginalProject" xml:space="preserve">
+    <value>Original project</value>
+  </data>
+  <data name="AboutLicence" xml:space="preserve">
+    <value>GPLv3 licence</value>
+  </data>
+  <data name="AlreadyRunningCaption" xml:space="preserve">
+    <value>SC-Radio</value>
+  </data>
+  <data name="AlreadyRunningHeading" xml:space="preserve">
+    <value>SC-Radio is already open</value>
+  </data>
+  <data name="AlreadyRunningText" xml:space="preserve">
+    <value>This one will close. Look for its icon next to the clock.</value>
+  </data>
+  <data name="ElevateErrorCaption" xml:space="preserve">
+    <value>SC-Radio</value>
+  </data>
+  <data name="ElevateErrorHeading" xml:space="preserve">
+    <value>SC-Radio could not restart as administrator.</value>
+  </data>
+  <data name="ElevateErrorText" xml:space="preserve">
+    <value>Turn off the "Require admin" option in Settings, unless you really need it.</value>
+  </data>
+  <data name="AudioOutputCaption" xml:space="preserve">
+    <value>SC-Radio</value>
+  </data>
+  <data name="AudioOutputHeading" xml:space="preserve">
+    <value>Audio output problem</value>
+  </data>
+  <data name="AudioOutputText" xml:space="preserve">
+    <value>Try another output device and check the privacy settings. If it keeps failing, disable all other outputs and restart SC-Radio.</value>
+  </data>
+  <data name="WindowResetCaption" xml:space="preserve">
+    <value>Window position reset</value>
+  </data>
+  <data name="WindowResetText" xml:space="preserve">
+    <value>The window is no longer visible, probably because the monitors changed. Its position has been reset.</value>
+  </data>
 </root>

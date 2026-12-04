@@ -44,6 +44,8 @@ public partial class MainWindow : MetroWindow
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
 
         InitializeComponent();
+        // SC-Radio: tema claro/oscuro solo de esta ventana (ver ThemeHelper).
+        Utils.ThemeHelper.ApplyToWindow(this);
 
         // Initialize images/icons
         Images.Init();
@@ -55,7 +57,12 @@ public partial class MainWindow : MetroWindow
         Left = _globalSettings.GetPositionSetting(GlobalSettingsKeys.ClientX).DoubleValue;
         Top = _globalSettings.GetPositionSetting(GlobalSettingsKeys.ClientY).DoubleValue;
 
-        Title = Ciribob.DCS.SimpleRadio.Standalone.Client.Properties.ScRadio.WindowTitle(UpdaterChecker.VERSION); // SC-Radio: "SC-Radio - <version>" en vez de "DCS-SRS Client - <version>"
+        // SC-Radio: "SC-Radio" a secas (la version va en la pestana "Acerca de"), en vez de "DCS-SRS Client - <version>".
+        Title = Ciribob.DCS.SimpleRadio.Standalone.Client.Properties.ScRadio.WindowTitle;
+        if (ScRadioAboutVersion != null)
+            ScRadioAboutVersion.Text = Ciribob.DCS.SimpleRadio.Standalone.Client.Properties.ScRadio.AboutVersion(
+            Ciribob.DCS.SimpleRadio.Standalone.Client.Properties.ScRadio.Version(UpdaterChecker.VERSION));
+        ScRadioInitWindows();
 
         if (_globalSettings.GetClientSettingBool(GlobalSettingsKeys.StartMinimised))
         {
@@ -252,8 +259,8 @@ public partial class MainWindow : MetroWindow
         if (!mainWindowVisible)
         {
             MessageBox.Show(this,
-                Properties.Resources.MsgBoxNotVisibleText,
-                Properties.Resources.MsgBoxNotVisible,
+                Properties.ScRadio.WindowResetText,
+                Properties.ScRadio.WindowResetCaption,
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
 
@@ -270,8 +277,8 @@ public partial class MainWindow : MetroWindow
         if (!radioWindowVisible)
         {
             MessageBox.Show(this,
-                Properties.Resources.MsgBoxNotVisibleText,
-                Properties.Resources.MsgBoxNotVisible,
+                Properties.ScRadio.WindowResetText,
+                Properties.ScRadio.WindowResetCaption,
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
 
@@ -287,8 +294,8 @@ public partial class MainWindow : MetroWindow
         if (!awacsWindowVisible)
         {
             MessageBox.Show(this,
-                Properties.Resources.MsgBoxNotVisibleText,
-                Properties.Resources.MsgBoxNotVisible,
+                Properties.ScRadio.WindowResetText,
+                Properties.ScRadio.WindowResetCaption,
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
 
@@ -313,7 +320,7 @@ public partial class MainWindow : MetroWindow
         {
             Hide();
             WindowState = WindowState.Normal;
-            ShowInTaskbar = true;
+            // SC-Radio: Ajustes no lleva boton propio en la barra de tareas (es del panel, ver MainWindow.ScRadioWindows.cs).
 
             ((MainWindowViewModel)DataContext).AwacsRadioOverlayCommand.Execute(null);
         }));
@@ -328,6 +335,12 @@ public partial class MainWindow : MetroWindow
 
     public void ScRadioShowSettings()
     {
+        // Del panel (un solo icono en la barra, suben y bajan juntas) mientras el panel este a la vista; con el panel
+        // minimizado u oculto no puede ser suya (Windows esconde las ventanas de un panel minimizado) y se abre suelta.
+        ScRadioSetOwner(ScRadioPanelUsable(((MainWindowViewModel)DataContext).ScRadioPanel)
+            ? ((MainWindowViewModel)DataContext).ScRadioPanel
+            : null);
+
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
 
@@ -336,9 +349,13 @@ public partial class MainWindow : MetroWindow
         var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         if (IsIconic(hwnd)) ShowWindow(hwnd, 9 /* SW_RESTORE */);
 
-        // Traerla delante aunque este detras de otras ventanas.
-        Topmost = true;
-        Topmost = false;
+        // Traerla delante aunque este detras de otras ventanas. Con dueno ya va siempre sobre el panel.
+        if (Owner == null)
+        {
+            Topmost = true;
+            Topmost = false;
+        }
+
         Activate();
     }
 
@@ -396,8 +413,8 @@ public partial class MainWindow : MetroWindow
 
     protected override void OnStateChanged(EventArgs e)
     {
-        if (WindowState == WindowState.Minimized &&
-            _globalSettings.GetClientSettingBool(GlobalSettingsKeys.MinimiseToTray)) Hide();
+        // SC-Radio: minimizar Ajustes sola la oculta (no tiene boton en la barra; ver ScRadioHideWhenMinimized).
+        ScRadioHideWhenMinimized();
 
         base.OnStateChanged(e);
     }

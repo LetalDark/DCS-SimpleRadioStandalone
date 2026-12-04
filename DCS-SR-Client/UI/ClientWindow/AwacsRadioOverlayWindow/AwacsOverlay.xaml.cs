@@ -229,6 +229,9 @@ public partial class AwaRadioOverlayWindow : Window
         ScRadioRememberCurrentView();
         ScRadioSaveViews();
 
+        // SC-Radio: Ajustes es ventana propia del panel (Owner): se suelta antes de cerrarlo, o Windows la cerraria con el.
+        (Application.Current?.MainWindow as MainWindow)?.ScRadioDetachFromPanel(this);
+
         base.OnClosing(e);
 
         AwacsActive = false;
@@ -267,9 +270,8 @@ public partial class AwaRadioOverlayWindow : Window
 
     private void Button_Settings(object sender, RoutedEventArgs e)
     {
-        if (Application.Current.MainWindow is not MainWindow main) return;
-        if (main.IsVisible && main.WindowState != WindowState.Minimized) main.Hide();
-        else main.ScRadioShowSettings();
+        // Ajustes cerrada -> se abre; abierta pero sin ir delante -> al frente; delante -> se oculta (MainWindow.ScRadioToggleSettings).
+        (Application.Current.MainWindow as MainWindow)?.ScRadioToggleSettings();
     }
 
     #region SC-Radio: radios visibles y tamano del overlay

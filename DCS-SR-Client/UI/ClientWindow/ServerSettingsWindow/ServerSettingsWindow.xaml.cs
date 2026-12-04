@@ -23,6 +23,8 @@ public partial class ServerSettingsWindow : MetroWindow
     public ServerSettingsWindow()
     {
         InitializeComponent();
+        // SC-Radio: tema claro/oscuro solo de esta ventana (ver ThemeHelper).
+        Utils.ThemeHelper.ApplyToWindow(this);
 
         _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _updateTimer.Tick += UpdateUI;

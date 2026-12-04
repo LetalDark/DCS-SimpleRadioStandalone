@@ -23,8 +23,12 @@
         <UseWPF>true</UseWPF>
         <ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <Company>Ciribob - GitHub.com/Ciribob</Company>
-        <Product>DCS-SimpleRadio Standalone</Product>
+        <!-- SC-Radio: nombre y credito que ve Windows (propiedades del exe, administrador de tareas). El exe sigue siendo SR-ClientRadio.exe. -->
+        <Company>SC-Radio</Company>
+        <Product>SC-Radio</Product>
+        <AssemblyTitle>SC-Radio</AssemblyTitle>
+        <Description>SC-Radio</Description>
+        <Copyright>Basado en DCS-SimpleRadio Standalone de Ciribob (GPL-3.0)</Copyright>
         <ApplicationIcon>audio-headset.ico</ApplicationIcon>
         <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     </PropertyGroup>

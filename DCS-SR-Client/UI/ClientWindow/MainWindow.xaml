@@ -11,7 +11,7 @@
                       xmlns:inputSettingsControl="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.InputSettingsControl"
                       xmlns:clientSettingsControl="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.ClientSettingsControl"
 
-                      Title="{x:Static p:Resources.ClientWindowTitle}"
+                      Title="SC-Radio"
                       Width="650"
                       Height="710"
                       d:DataContext="{d:DesignInstance clientWindow:MainWindowViewModel}"
@@ -418,109 +418,30 @@
             </GroupBox>
         </TabItem>
 
-        <TabItem Header="{x:Static p:Resources.SettingsTab}">
+        <TabItem Header="{x:Static p:ScRadio.SettingsTab}">
             <clientSettingsControl:ClientSettings />
         </TabItem>
 
-        <TabItem Header="{x:Static p:Resources.HelpTab}">
-            <GroupBox Header="{x:Static p:Resources.HelpHeader}">
+        <!-- SC-Radio: "Acerca de" en lugar de la ayuda de SRS: nombre, version y credito al proyecto original (GPLv3). -->
+        <TabItem Header="{x:Static p:ScRadio.AboutTab}">
+            <GroupBox Header="SC-Radio">
                 <FlowDocumentScrollViewer>
                     <FlowDocument Name="AboutFlowDocument">
-
-                        <Paragraph>
-                            <Run FontSize="14" Text="{x:Static p:Resources.HelpLocalizationNotes}" />
-                            <Run FontSize="16" FontWeight="Bold" Text="{x:Static p:Resources.HelpP1}" />
+                        <Paragraph FontSize="16" FontWeight="Bold">
+                            <Run x:Name="ScRadioAboutVersion" Text="SC-Radio" />
                         </Paragraph>
                         <Paragraph FontSize="14">
-                            <Run Text="{x:Static p:Resources.HelpP1L1}" />
-                            <Run FontSize="16" FontWeight="Bold" Text="{x:Static p:Resources.HelpP1L2}" />
-                            <Run Text="{x:Static p:Resources.HelpP1L3}" />
-                        </Paragraph>
-
-                        <Paragraph>
-                            <Run FontSize="16" FontWeight="Bold" Text="{x:Static p:Resources.HelpP2}" />
-                        </Paragraph>
-
-                        <Paragraph FontSize="14">
-                            <Run FontSize="14" FontWeight="Bold" Text="{x:Static p:Resources.HelpP2L1}" />
-                            <Run Text="{x:Static p:Resources.HelpP2L2}" />
-                        </Paragraph>
-
-                        <Paragraph FontSize="14">
-                            <Run Text="{x:Static p:Resources.HelpP2L3}" />
-                        </Paragraph>
-
-                        <Paragraph>
-                            <Run FontSize="16" FontWeight="Bold" Text="{x:Static p:Resources.HelpP3}" />
-                        </Paragraph>
-
-                        <Paragraph FontSize="14">
-                            <Run Text="{x:Static p:Resources.HelpP3L1}" />
-                            <Hyperlink NavigateUri="https://discord.gg/baw7g3t">
-                                <Run Text="{x:Static p:Resources.HelpP3L2}" />
-                            </Hyperlink>
-                            <Run Text="{x:Static p:Resources.HelpP3L3}" />
-                        </Paragraph>
-
-                        <Paragraph>
-                            <Run FontSize="16" FontWeight="Bold" Text="{x:Static p:Resources.HelpP4}" />
+                            <Run Text="{x:Static p:ScRadio.AboutBasedOn}" />
                         </Paragraph>
                         <Paragraph FontSize="14">
-                            <Run Text="{x:Static p:Resources.HelpP4L1}" />
-                            <LineBreak />
-                            <LineBreak />
-                            <Run Text="{x:Static p:Resources.HelpP4L2}" />
-                            <Hyperlink NavigateUri="https://discord.gg/baw7g3t">
-                                <Run Text="{x:Static p:Resources.HelpP4L3}" />
-                            </Hyperlink>
-                            <Run Text="{x:Static p:Resources.HelpP4L4}" />
-                        </Paragraph>
-
-
-                        <Paragraph>
-                            <Run FontSize="16" FontWeight="Bold" Text="{x:Static p:Resources.HelpP5}" />
-                        </Paragraph>
-                        <Paragraph FontSize="14">
-                            <Run Text="{x:Static p:Resources.HelpP5L1}" />
-                            <Run Text="{x:Static p:Resources.HelpP5L2}" />
-                            <Run Text="{x:Static p:Resources.HelpP5L3}" />
-                            <LineBreak />
-                            <LineBreak />
-
-                            <Hyperlink
-                                NavigateUri="https://docs.google.com/spreadsheets/d/1tzd996zJ1t0heZ-t1PpL7vNUIZbXl7pI6De0GThN1Qw/edit#gid=1869108790">
-                                <Run Text="{x:Static p:Resources.HelpP5L4}" />
-                            </Hyperlink>
-                            <Run Text="{x:Static p:Resources.HelpP5L5}" />
-
-                            <LineBreak />
-                            <LineBreak />
-                            <Run Text="{x:Static p:Resources.HelpP5L6}" />
-                            <Run Text="{x:Static p:Resources.HelpP5L7}" />
-                            <Hyperlink NavigateUri="https://github.com/ciribob/DCS-SimpleRadioStandalone/releases">
-                                <Run Text="{x:Static p:Resources.HelpP5L8}" />
-                            </Hyperlink>
-
-                        </Paragraph>
-
-                        <Paragraph>
-                            <Run FontSize="16" FontWeight="Bold" Text="{x:Static p:Resources.HelpP6}" />
-                        </Paragraph>
-                        <Paragraph FontSize="14">
-                            <Run Text="{x:Static p:Resources.HelpP6L1}" />
-                            <Hyperlink
-                                NavigateUri="https://github.com/ciribob/DCS-SimpleRadioStandalone/releases/latest">
-                                <Run Text="{x:Static p:Resources.HelpP6L2}" />
+                            <Hyperlink NavigateUri="https://github.com/ciribob/DCS-SimpleRadioStandalone">
+                                <Run Text="{x:Static p:ScRadio.AboutOriginalProject}" />
                             </Hyperlink>
                             <LineBreak />
-                            <LineBreak />
-                            <Run Text="{x:Static p:Resources.HelpP6L3}" />
-                            <Hyperlink NavigateUri="https://github.com/ciribob/DCS-SimpleRadioStandalone/releases">
-                                <Run Text="{x:Static p:Resources.HelpP6L4}" />
+                            <Hyperlink NavigateUri="https://www.gnu.org/licenses/gpl-3.0.html">
+                                <Run Text="{x:Static p:ScRadio.AboutLicence}" />
                             </Hyperlink>
-
                         </Paragraph>
-
                     </FlowDocument>
                 </FlowDocumentScrollViewer>
             </GroupBox>

@@ -370,4 +370,125 @@
   <data name="KeyShiftRight" xml:space="preserve">
     <value>Mayús der.</value>
   </data>
+  <data name="SettingsTab" xml:space="preserve">
+    <value>Ajustes</value>
+  </data>
+  <data name="AboutTab" xml:space="preserve">
+    <value>Acerca de</value>
+  </data>
+  <data name="AboutVersion" xml:space="preserve">
+    <value>SC-Radio {0}</value>
+  </data>
+  <data name="AboutBasedOn" xml:space="preserve">
+    <value>Basado en DCS-SimpleRadio Standalone, de Ciribob y colaboradores.</value>
+  </data>
+  <data name="AboutOriginalProject" xml:space="preserve">
+    <value>Proyecto original</value>
+  </data>
+  <data name="AboutLicence" xml:space="preserve">
+    <value>Licencia GPLv3</value>
+  </data>
+  <data name="AlreadyRunningCaption" xml:space="preserve">
+    <value>SC-Radio</value>
+  </data>
+  <data name="AlreadyRunningHeading" xml:space="preserve">
+    <value>SC-Radio ya está abierta</value>
+  </data>
+  <data name="AlreadyRunningText" xml:space="preserve">
+    <value>Esta se cerrará. Busca su icono junto al reloj.</value>
+  </data>
+  <data name="ElevateErrorCaption" xml:space="preserve">
+    <value>SC-Radio</value>
+  </data>
+  <data name="ElevateErrorHeading" xml:space="preserve">
+    <value>SC-Radio no ha podido reiniciarse como administrador.</value>
+  </data>
+  <data name="ElevateErrorText" xml:space="preserve">
+    <value>Desactiva la opción de administrador en Ajustes, salvo que la necesites.</value>
+  </data>
+  <data name="AudioOutputCaption" xml:space="preserve">
+    <value>SC-Radio</value>
+  </data>
+  <data name="AudioOutputHeading" xml:space="preserve">
+    <value>Problema con la salida de audio</value>
+  </data>
+  <data name="AudioOutputText" xml:space="preserve">
+    <value>Prueba con otra salida y revisa los permisos de privacidad. Si sigue fallando, desactiva el resto de salidas y reinicia SC-Radio.</value>
+  </data>
+  <data name="WindowResetCaption" xml:space="preserve">
+    <value>Posición de la ventana restablecida</value>
+  </data>
+  <data name="WindowResetText" xml:space="preserve">
+    <value>La ventana ya no se ve, seguramente por un cambio de monitores. Se ha restablecido su posición.</value>
+  </data>
+  <data name="SetToggleOn" xml:space="preserve">
+    <value>Sí</value>
+  </data>
+  <data name="SetToggleOff" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="SetChannelLeft" xml:space="preserve">
+    <value>Izq.</value>
+  </data>
+  <data name="SetChannelCenter" xml:space="preserve">
+    <value>Centro</value>
+  </data>
+  <data name="SetChannelRight" xml:space="preserve">
+    <value>Dcha.</value>
+  </data>
+  <data name="SetProfileNamePrompt" xml:space="preserve">
+    <value>Escribe el nombre del perfil</value>
+  </data>
+  <data name="SetProfileCreate" xml:space="preserve">
+    <value>Crear</value>
+  </data>
+  <data name="SetProfileCancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="SetProfileRename" xml:space="preserve">
+    <value>Renombrar</value>
+  </data>
+  <data name="SetPresetServerOnly" xml:space="preserve">
+    <value>Solo del servidor, si lo hay</value>
+  </data>
+  <data name="SetPresetClientOnly" xml:space="preserve">
+    <value>Solo del cliente</value>
+  </data>
+  <data name="SetPresetBoth" xml:space="preserve">
+    <value>Del cliente y del servidor</value>
+  </data>
+  <data name="SetRestartCaption" xml:space="preserve">
+    <value>Reiniciar SC-Radio</value>
+  </data>
+  <data name="SetRestartText" xml:space="preserve">
+    <value>Reinicia SC-Radio para aplicar este cambio.</value>
+  </data>
+  <data name="SetRestartExpandText" xml:space="preserve">
+    <value>Reinicia SC-Radio para aplicar este cambio.
+
+Es posible que otros dispositivos dejen de detectarse.</value>
+  </data>
+  <data name="SetAdminCaption" xml:space="preserve">
+    <value>Permisos de administrador</value>
+  </data>
+  <data name="SetAdminText" xml:space="preserve">
+    <value>¿Ejecutar SC-Radio como administrador?
+
+Reinicia SC-Radio para aplicar este cambio.</value>
+  </data>
+  <data name="SetErrorCaption" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="SetErrorRenameDefault" xml:space="preserve">
+    <value>No se puede renombrar el perfil por defecto.</value>
+  </data>
+  <data name="SetErrorDeleteDefault" xml:space="preserve">
+    <value>No se puede borrar el perfil por defecto.</value>
+  </data>
+  <data name="SetConfirmCaption" xml:space="preserve">
+    <value>Confirmación</value>
+  </data>
+  <data name="SetConfirmDelete" xml:space="preserve">
+    <value>¿Borrar el perfil "{0}"?</value>
+  </data>
 </root>

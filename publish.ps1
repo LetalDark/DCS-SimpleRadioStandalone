@@ -102,6 +102,10 @@ Write-Host "Copy Readme.txt, Examples.txt..." -ForegroundColor Green
 Copy-Item "./docs/Readme.txt" -Destination "$outputPath"
 Copy-Item "./docs/Examples.txt" -Destination "$outputPath"
 
+# SC-Radio: la licencia (GPL-3.0) va dentro del ZIP junto al programa.
+Write-Host "Copy LICENSE..." -ForegroundColor Green
+Copy-Item "./LICENSE" -Destination "$outputPath"
+
 Write-Host "Cleaning..."
 dotnet clean
 
