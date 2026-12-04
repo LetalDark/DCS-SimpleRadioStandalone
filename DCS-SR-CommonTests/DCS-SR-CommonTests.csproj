@@ -60,6 +60,8 @@
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioCompactView.cs" Link="Utils\ScRadioCompactView.cs" />
         <!-- SC-Radio: "Fijar radio" (interruptor que congela la radio seleccionada; puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioPin.cs" Link="Utils\ScRadioPin.cs" />
+        <!-- SC-Radio: porcentaje e icono del volumen de cada radio del panel (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioVolumeDisplay.cs" Link="Utils\ScRadioVolumeDisplay.cs" />
         <Compile Include="..\DCS-SR-Client\UI\ClientWindow\AwacsRadioOverlayWindow\ScRadioOverlayLayout.cs" Link="Utils\ScRadioOverlayLayout.cs" />
     </ItemGroup>
 </Project>

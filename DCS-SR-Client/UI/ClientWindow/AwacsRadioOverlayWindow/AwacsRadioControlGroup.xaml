@@ -54,12 +54,13 @@
                            Padding="0"
                            Text="{x:Static p:Resources.OverlayRadioTab}" />
             </TabItem.Header>
-            <!--  SC-Radio: centrado, porque la radio puede ser mas ancha de 160 (overlay con menos de 10 radios)  -->
-            <StackPanel HorizontalAlignment="Center" Orientation="Vertical">
+            <!--  SC-Radio: las filas van centradas (la radio puede ser mas ancha de 160: overlay con menos de 10 radios); la de
+                  volumen ocupa todo el ancho, asi la barra crece con la tarjeta  -->
+            <StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
                 <!--    -->
                 <!--  <Label Style="{x:Null}" x:Name="radioLabel" Content="No Radio" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="10"  -->
                 <!--  Width="110" Padding="0" Margin="0" Foreground="#E7E7E7"/>  -->
-                <StackPanel Orientation="Horizontal">
+                <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
                     <Button x:Name="Up10"
                             Width="15"
                             Height="10"
@@ -111,7 +112,7 @@
                             Style="{StaticResource ScMfd.ArrowUpButton}"
                             ToolTip="+0.01MHz" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal">
+                <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
                     <TextBox x:Name="RadioFrequency"
                              Width="60"
                              Height="15"
@@ -166,7 +167,7 @@
                              Style="{StaticResource ScMfd.StatusLed}"
                              ToolTip="{x:Static p:Resources.ToolTipSelectedRadio}" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal">
+                <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
                     <Button x:Name="Down10"
                             Width="15"
                             Height="10"
@@ -218,9 +219,30 @@
                             Style="{StaticResource ScMfd.ArrowDownButton}"
                             ToolTip="-0.01MHz" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal">
+                <!--  SC-Radio: [icono de altavoz] [barra de volumen] [porcentaje] [RT] [ST]. La barra ocupa lo que sobra (antes 90 px
+                      fijos); el icono (cambia con el nivel) y el porcentaje van fuera de la barra, con ancho fijo para que no baile  -->
+                <Grid HorizontalAlignment="Stretch">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="RadioVolumeIcon"
+                               Grid.Column="0"
+                               Width="12"
+                               Margin="2,2,0,0"
+                               VerticalAlignment="Center"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="11"
+                               Foreground="#E7E7E7"
+                               Padding="0"
+                               Text="&#xE995;"
+                               TextAlignment="Center" />
                     <Slider x:Name="RadioVolume"
-                            Width="90"
+                            Grid.Column="1"
+                            MinWidth="30"
                             Height="20"
                             Margin="2,2,0,0"
                             IsEnabled="False"
@@ -228,7 +250,19 @@
                             Style="{StaticResource ScMfd.Slider}"
                             Thumb.DragCompleted="RadioVolume_DragCompleted"
                             Thumb.DragStarted="RadioVolume_DragStarted" />
+                    <TextBlock x:Name="RadioVolumePercent"
+                               Grid.Column="2"
+                               Width="27"
+                               Margin="1,2,0,0"
+                               VerticalAlignment="Center"
+                               FontFamily="{StaticResource ScMfd.Font}"
+                               FontSize="10"
+                               Foreground="#E7E7E7"
+                               Padding="0"
+                               Text="100%"
+                               TextAlignment="Right" />
                     <Button x:Name="Retransmit"
+                            Grid.Column="3"
                             Width="24"
                             FontSize="10"
                             Height="16"
@@ -242,6 +276,7 @@
                             ToolTip="{x:Static p:Resources.ToolTipRetransmit}" />
 
                     <Button x:Name="ToggleSimultaneousTransmissionButton"
+                            Grid.Column="4"
                             Width="24"
                             FontSize="10"
                             Height="16"
@@ -253,7 +288,7 @@
                             Style="{StaticResource ScMfd.Button}"
                             Click="ToggleSimultaneousTransmissionButton_Click"
                             ToolTip="{x:Static p:Resources.ToolTipSimulTrans}" />
-                </StackPanel>
+                </Grid>
             </StackPanel>
         </TabItem>
         <TabItem Name="EncryptionTab" Style="{StaticResource ScMfd.TabItem}">
