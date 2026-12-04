@@ -12,7 +12,8 @@
     <!-- SC-Radio: una sola fila por accion. "Dispositivo" y "Boton" muestran el atajo entero ("Alt + 1"); la combinacion
          se captura de una vez (el "Modifier X" de upstream sigue guardandose, pero ya no es otra fila).
          Las columnas deben coincidir con las de la cabecera de InputSettings.xaml. -->
-    <Grid Height="30">
+    <!-- MinHeight: un nombre largo (p. ej. "Activar/desactivar frecuencia de guardia") baja a dos lineas y solo esa fila crece -->
+    <Grid MinHeight="30">
 
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="1*" />
