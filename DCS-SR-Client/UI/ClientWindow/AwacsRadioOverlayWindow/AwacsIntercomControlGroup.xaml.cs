@@ -30,7 +30,8 @@ public partial class IntercomControlGroup : UserControl
     {
         var currentRadio = _clientStateSingleton.DcsPlayerRadioInfo.radios[RadioId];
 
-        if (currentRadio.modulation != Modulation.DISABLED)
+        // SC-Radio: con una radio fijada no se cambia la seleccionada
+        if (currentRadio.modulation != Modulation.DISABLED && ScRadioPinState.Instance.AllowsSelect(RadioId))
             if (_clientStateSingleton.DcsPlayerRadioInfo.control ==
                 DCSPlayerRadioInfo.RadioSwitchControls.HOTAS)
                 _clientStateSingleton.DcsPlayerRadioInfo.selected = (short)RadioId;
@@ -59,6 +60,8 @@ public partial class IntercomControlGroup : UserControl
 
     internal void RepaintRadioStatus()
     {
+        ScRadioPinColor.Apply(RadioLabel, ScRadioPinState.Instance.IsPinnedRadio(RadioId));
+
         var dcsPlayerRadioInfo = _clientStateSingleton.DcsPlayerRadioInfo;
 
         if (!_clientStateSingleton.IsConnected || dcsPlayerRadioInfo == null || !dcsPlayerRadioInfo.IsCurrent())

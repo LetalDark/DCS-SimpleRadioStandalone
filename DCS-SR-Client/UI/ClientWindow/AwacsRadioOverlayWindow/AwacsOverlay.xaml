@@ -94,7 +94,9 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="20" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="35" />
+            <RowDefinition x:Name="ScRadioBottomRow" Height="35" />
+            <!--  SC-Radio: solo en la vista compacta (20 px, "Hablan en ..."); en la completa mide 0  -->
+            <RowDefinition x:Name="ScRadioLineRow" Height="0" />
         </Grid.RowDefinitions>
 
         <!--  SC-Radio: barra de titulo = [hueco de la futura bandera] [titulo] ... [icono][estado] [nick][lapiz] [ajustes][_][X].
@@ -103,7 +105,7 @@
               el code-behind (ScRadioNickBox_MouseLeftButtonDown). Textos en Properties/ScRadio.resx.  -->
         <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="127" />
+                <ColumnDefinition x:Name="ScRadioTitleHole" Width="127" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -118,7 +120,8 @@
                        Padding="0"
                        Text="{x:Static p:Resources.OverlayAwacsPanel}" />
 
-            <StackPanel Grid.Column="3"
+            <StackPanel x:Name="ScRadioTitleStatusPanel"
+                        Grid.Column="3"
                         Margin="0,0,10,0"
                         Orientation="Horizontal">
 
@@ -176,7 +179,7 @@
                 </Popup>
 
                 <!--  Nick + lapiz (solo editable desconectado)  -->
-                <StackPanel Orientation="Horizontal">
+                <StackPanel x:Name="ScRadioNickPanel" Orientation="Horizontal">
                     <Grid VerticalAlignment="Center">
                         <TextBlock x:Name="ScRadioNickText"
                                    MaxWidth="150"
@@ -308,7 +311,7 @@
         </Grid>
 
         <!--  Fila de abajo: intercom, opacidad (su ancho lo ajusta ScRadioApplyLayout al ancho de la rejilla) y simultaneo  -->
-        <Grid Grid.Row="2">
+        <Grid x:Name="ScRadioBottomGrid" Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -343,5 +346,35 @@
                     Margin="0,5,25,5"
                     Style="{StaticResource ScMfd.Button}" />
         </Grid>
+
+        <!--  SC-Radio: vista compacta: quien habla ahora (radios que no son la mostrada). Antena + nombres en UNA fila;
+              el alto (fila 3) esta reservado en compacto, asi la ventana no salta. Sin nadie, oculto (no colapsado)  -->
+        <StackPanel x:Name="ScRadioTalkingLine"
+                    Grid.Row="3"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    IsHitTestVisible="False"
+                    Orientation="Horizontal"
+                    Visibility="Hidden">
+            <Viewbox Width="12"
+                     Height="12"
+                     Margin="0,1,4,0"
+                     VerticalAlignment="Center">
+                <Canvas Width="24" Height="24">
+                    <Path Data="M 18.364,19.364 A 9,9 0 1 0 5.636,19.364 M 15.536,16.536 A 5,5 0 1 0 8.464,16.536 M 11,13 A 1,1 0 1 0 13,13 A 1,1 0 1 0 11,13"
+                          Stroke="{StaticResource ScMfd.AccentBrush}"
+                          StrokeEndLineCap="Round"
+                          StrokeStartLineCap="Round"
+                          StrokeThickness="2" />
+                </Canvas>
+            </Viewbox>
+            <TextBlock x:Name="ScRadioTalkingText"
+                       Margin="0"
+                       VerticalAlignment="Center"
+                       FontSize="12"
+                       Foreground="{StaticResource ScMfd.AccentBrush}"
+                       Padding="0"
+                       TextTrimming="CharacterEllipsis" />
+        </StackPanel>
     </Grid>
 </Window>

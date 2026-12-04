@@ -334,7 +334,8 @@ public class DCSRadioSyncHandler : IHandle<EAMConnectedMessage>, IHandle<EAMDisc
             playerRadioInfo.iff = message.iff;
         }
 
-        if (overrideFreqAndVol) playerRadioInfo.selected = message.selected;
+        // SC-Radio: con una radio fijada (Controls > Fijar radio) la seleccionada no cambia
+        if (overrideFreqAndVol && !ScRadioPinState.Instance.IsPinned) playerRadioInfo.selected = message.selected;
 
         if (playerRadioInfo.control == DCSPlayerRadioInfo.RadioSwitchControls.IN_COCKPIT)
             playerRadioInfo.selected = message.selected;

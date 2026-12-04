@@ -44,6 +44,18 @@
                                                       ControlInputBinding="AwacsOverlayToggle"
                                                       InputName="{x:Static p:ScRadio.AwacsPanelToggle}" />
 
+            <!-- SC-Radio: justo bajo "Mostrar/ocultar panel". El orden de esta lista es el de este XAML, no el del enum
+                 InputBinding (ScRadioCompactToggle va al final del enum, asi las asignaciones guardadas no cambian). -->
+            <inputSettingsControl:InputBindingControl x:Name="ScRadioCompactToggle"
+                                                      ControlInputBinding="ScRadioCompactToggle"
+                                                      InputName="{x:Static p:ScRadio.CompactToggle}" />
+
+            <!-- SC-Radio: justo encima de las acciones de seleccionar radio (el orden es el de este XAML; ScRadioPinToggle va
+                 al final del enum InputBinding, asi las asignaciones guardadas no cambian). -->
+            <inputSettingsControl:InputBindingControl x:Name="ScRadioPinToggle"
+                                                      ControlInputBinding="ScRadioPinToggle"
+                                                      InputName="{x:Static p:ScRadio.PinToggle}" />
+
             <inputSettingsControl:InputBindingControl x:Name="Radio1"
                                                       ControlInputBinding="Switch1"
                                                       InputName="{x:Static p:Resources.InputRadio1}" />

@@ -111,7 +111,10 @@ public enum GlobalSettingsKeys
 
     LastPresetsFolder,
     DISEntityID,
-    DarkMode
+    DarkMode,
+
+    // SC-Radio: el panel AWACS se abre en vista compacta (solo la radio seleccionada); false = vista completa
+    ScRadioCompactView
 }
 
 public enum InputBinding
@@ -231,7 +234,16 @@ public enum InputBinding
     ModifierAwacsOverlayToggle = 237,
 
     TransponderPowerToggle = 138,
-    ModifierTransponderPowerToggle = 238
+    ModifierTransponderPowerToggle = 238,
+
+    // SC-Radio: alterna el panel AWACS entre vista completa y compacta. Al final del enum: las asignaciones guardadas se
+    // leen por nombre y no cambian.
+    ScRadioCompactToggle = 139,
+    ModifierScRadioCompactToggle = 239,
+
+    // SC-Radio: "Fijar radio": interruptor que fija la radio seleccionada (ver ScRadioPinState)
+    ScRadioPinToggle = 140,
+    ModifierScRadioPinToggle = 240
 }
 
 public class GlobalSettingsStore
@@ -359,7 +371,8 @@ public class GlobalSettingsStore
         { GlobalSettingsKeys.LastPresetsFolder.ToString(), string.Empty },
         
         { GlobalSettingsKeys.DISEntityID.ToString(), "-1" },
-        { GlobalSettingsKeys.DarkMode.ToString(), "false" }
+        { GlobalSettingsKeys.DarkMode.ToString(), "false" },
+        { GlobalSettingsKeys.ScRadioCompactView.ToString(), "false" }
     };
 
     private readonly Logger Logger = LogManager.GetCurrentClassLogger();

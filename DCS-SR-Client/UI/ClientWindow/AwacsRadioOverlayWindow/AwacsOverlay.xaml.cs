@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -66,7 +68,10 @@ public partial class AwaRadioOverlayWindow : Window
         radioControlGroup[9] = radio10;
 
         // SC-Radio: rejilla segun las radios que existen (la ultima conocida; al principio, las 10) y tamano inicial.
-        ScRadioApplyLayout(new ScRadioOverlayLayout(ScRadioLastVisible), true);
+        // Si se cerro en vista compacta, se abre compacta (ajuste ScRadioCompactView).
+        _scRadioCompact = _scRadioCompactMode.IsCompact;
+        if (_scRadioCompact) ScRadioUpdateShown();
+        ScRadioApplyLayout(ScRadioCurrentLayout(), true);
 
         // SC-Radio: se arrastra desde cualquier sitio de la ventana que no sea un control (antes solo desde lo que cuelga de
         // containerPanel con algo pintado: el fondo y el marco son de la plantilla de la ventana, fuera de containerPanel).
@@ -100,8 +105,12 @@ public partial class AwaRadioOverlayWindow : Window
 
     private void RadioRefresh(object sender, EventArgs eventArgs)
     {
+        // SC-Radio: sin conexion no hay radio que tener fijada
+        if (!_clientStateSingleton.IsConnected && ScRadioPinState.Instance.IsPinned) ScRadioPinState.Instance.Release();
+
         ScRadioRefreshTitleBar();
         ScRadioUpdateLayout();
+        ScRadioRefreshTalkingLine();
 
         foreach (var radio in radioControlGroup)
         {
@@ -257,27 +266,159 @@ public partial class AwaRadioOverlayWindow : Window
         return any ? visible : null;
     }
 
-    // Se llama con el temporizador de 80 ms, pero solo toca la ventana si el conjunto de radios visibles cambia.
+    // Vista compacta (ver ScRadioCompactView): solo la radio seleccionada y, debajo, quien habla en las demas. El modo se
+    // alterna con la accion "Compactar/descompactar panel" de Controls (ScRadioToggleCompact) y se recuerda en global.cfg.
+    private readonly ScRadioCompactMode _scRadioCompactMode = new(
+        () => GlobalSettingsStore.Instance.GetClientSettingBool(GlobalSettingsKeys.ScRadioCompactView),
+        value => GlobalSettingsStore.Instance.SetClientSetting(GlobalSettingsKeys.ScRadioCompactView, value));
+
+    private bool _scRadioCompact;
+    private int _scRadioShownId = ScRadioCompactView.DefaultShown;
+    private ScRadioOverlayLayout _scRadioApplied;
+
+    // Existencia de cada radio (id 0..10, el 0 es el intercom) y cual esta seleccionada; null = no se sabe (desconectado).
+    private bool[] ScRadioReadAvailable(out int selected)
+    {
+        selected = -1;
+        var info = _clientStateSingleton.DcsPlayerRadioInfo;
+        if (!_clientStateSingleton.IsConnected || info == null || !info.IsCurrent()) return null;
+
+        var available = new bool[info.radios.Length];
+        for (var id = 0; id < available.Length; id++)
+            available[id] = info.radios[id] != null && info.radios[id].modulation != Modulation.DISABLED;
+        selected = info.selected;
+        return available;
+    }
+
+    private void ScRadioUpdateShown()
+    {
+        var available = ScRadioReadAvailable(out var selected);
+        _scRadioShownId = ScRadioCompactView.ChooseShown(selected, _scRadioShownId, available);
+    }
+
+    // Rejilla que toca ahora: la compacta de la radio mostrada, o la completa de las radios que existen (si no se sabe,
+    // la ultima conocida).
+    private ScRadioOverlayLayout ScRadioCurrentLayout()
+    {
+        return _scRadioCompact
+            ? ScRadioOverlayLayout.ForCompact(_scRadioShownId)
+            : new ScRadioOverlayLayout(ScRadioReadVisible() ?? ScRadioLastVisible);
+    }
+
+    // Se llama con el temporizador de 80 ms, pero solo toca la ventana si el conjunto de radios visibles (o, en compacto,
+    // la radio mostrada) cambia.
     private void ScRadioUpdateLayout()
     {
-        var visible = ScRadioReadVisible();
-        if (visible == null) return;
+        ScRadioOverlayLayout layout;
+        if (_scRadioCompact)
+        {
+            ScRadioUpdateShown();
+            layout = ScRadioOverlayLayout.ForCompact(_scRadioShownId);
+        }
+        else
+        {
+            var visible = ScRadioReadVisible();
+            if (visible == null) return;
+            layout = new ScRadioOverlayLayout(visible);
+        }
 
-        var layout = new ScRadioOverlayLayout(visible);
-        if (layout.Equals(new ScRadioOverlayLayout(ScRadioLastVisible))) return;
+        if (layout.Equals(_scRadioApplied)) return;
 
         ScRadioApplyLayout(layout, false);
+    }
+
+    // Alterna vista completa y compacta (accion de Controls). Mantiene la escala y la esquina de arriba a la izquierda.
+    public void ScRadioToggleCompact()
+    {
+        ScRadioEndNickEdit(true);
+        ScRadioClientListPopup.IsOpen = false;
+
+        _scRadioCompact = _scRadioCompactMode.Toggle();
+        if (_scRadioCompact) ScRadioUpdateShown();
+        ScRadioApplyLayout(ScRadioCurrentLayout(), false);
+        ScRadioRefreshTalkingLine();
+
+        // Al pasar a completa la ventana crece: que no quede fuera de la pantalla.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(ScRadioKeepOnScreen));
+    }
+
+    private void ScRadioKeepOnScreen()
+    {
+        if (!IsLoaded || WindowState != WindowState.Normal) return;
+
+        var right = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth;
+        var bottom = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight;
+        var left = Math.Max(SystemParameters.VirtualScreenLeft, Math.Min(Left, right - ActualWidth));
+        var top = Math.Max(SystemParameters.VirtualScreenTop, Math.Min(Top, bottom - ActualHeight));
+        if (Math.Abs(left - Left) > 0.5) Left = left;
+        if (Math.Abs(top - Top) > 0.5) Top = top;
+    }
+
+    // Quien habla: antena y nombres de las radios por las que se recibe ahora y que no son la mostrada ni estan al 0 %.
+    // Solo en compacto y en UNA fila de alto fijo: caben todos ("FLOTAS . NAVES") o el primero que llego y "+N".
+    private readonly List<int> _scRadioTalkOrder = new();
+    private string _scRadioTalkKey = "";
+
+    // Ancho logico para el texto: el de la ventana menos 6 + 6 de margen, el icono (12) y su hueco (4).
+    private double ScRadioTalkingTextWidth => _logicalWidth - 12 - 12 - 4;
+
+    private void ScRadioRefreshTalkingLine()
+    {
+        var radios = (ScRadioCompactView.Radio[])null;
+        if (_scRadioCompact)
+        {
+            var info = _clientStateSingleton.DcsPlayerRadioInfo;
+            if (_clientStateSingleton.IsConnected && info != null && info.IsCurrent())
+            {
+                radios = new ScRadioCompactView.Radio[info.radios.Length];
+                for (var id = 0; id < radios.Length; id++)
+                {
+                    var radio = info.radios[id];
+                    var name = id == 0 && string.IsNullOrWhiteSpace(radio?.name)
+                        ? Properties.Resources.OverlayIntercom
+                        : radio?.name;
+                    radios[id] = new ScRadioCompactView.Radio(name,
+                        radio != null && radio.modulation != Modulation.DISABLED,
+                        _clientStateSingleton.RadioReceivingState[id]?.IsReceiving == true,
+                        radio?.volume ?? 1f);
+                }
+            }
+        }
+
+        var order = ScRadioCompactView.ArrivalOrder(_scRadioTalkOrder, ScRadioCompactView.TalkingIds(radios, _scRadioShownId));
+        _scRadioTalkOrder.Clear();
+        _scRadioTalkOrder.AddRange(order);
+
+        var names = order.ConvertAll(id => ScRadioCompactView.DisplayName(radios[id], id));
+        var key = ScRadioTalkingTextWidth.ToString(CultureInfo.InvariantCulture) + "|" + string.Join("|", names);
+        if (key == _scRadioTalkKey) return;
+
+        _scRadioTalkKey = key;
+        var text = ScRadioCompactView.FitTalking(names, ScRadioTalkingTextWidth, ScRadioMeasureTalking);
+        if (ScRadioTalkingText.Text != text) ScRadioTalkingText.Text = text;
+        ScRadioTalkingLine.Visibility = text.Length == 0 ? Visibility.Hidden : Visibility.Visible;
+    }
+
+    // Ancho de un texto con la fuente de la linea (unidades logicas: la escala de la ventana va aparte).
+    private double ScRadioMeasureTalking(string text)
+    {
+        var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(ScRadioTalkingText.FontFamily, ScRadioTalkingText.FontStyle, ScRadioTalkingText.FontWeight,
+                ScRadioTalkingText.FontStretch),
+            ScRadioTalkingText.FontSize, Brushes.Black, 1.0);
+        return formatted.WidthIncludingTrailingWhitespace;
     }
 
     private void ScRadioApplyLayout(ScRadioOverlayLayout layout, bool initial)
     {
         // Escala a conservar = tamano pedido (Width, siempre valido; ActualWidth/ScaleValue valen 0 / 0.1 antes del primer
         // layout) entre el ancho logico anterior; nunca por debajo de 1 (el minimo es la medida logica).
-        var scale = initial || Width <= 0 || double.IsNaN(Width) || _logicalWidth <= 0
-            ? ScRadioOverlayLayout.DefaultScale
-            : Math.Max(1.0, Width / _logicalWidth);
+        var scale = ScRadioWindowResize.KeepScale(initial, Width, _logicalWidth);
 
-        ScRadioLastVisible = (bool[])layout.Visible.Clone();
+        // La rejilla completa que se recuerda no cambia por pasar a compacto.
+        if (!layout.IsCompact) ScRadioLastVisible = (bool[])layout.Visible.Clone();
+        var touchesCompact = layout.IsCompact || (_scRadioApplied.Visible != null && _scRadioApplied.IsCompact);
+        _scRadioApplied = layout;
         _logicalWidth = layout.Width;
         _aspectRatio = layout.AspectRatio;
 
@@ -306,13 +447,71 @@ public partial class AwaRadioOverlayWindow : Window
         }
 
         windowOpacitySlider.Width = layout.OpacitySliderWidth;
+        ScRadioApplyCompactParts(layout);
 
         // Primero los minimos y despues el tamano: ambos se aplican en el mismo pase de layout, y OnRenderSizeChanged
         // ya ve la proporcion nueva (si no, deshacia el ancho nuevo con el alto viejo).
         MinWidth = layout.Width;
         MinHeight = layout.Height;
-        Width = layout.Width * scale;
-        Height = layout.Height * scale;
+
+        var targetWidth = layout.Width * scale;
+        var targetHeight = layout.Height * scale;
+        if (!ScRadioWindowResize.NeedsExactSize(Height, targetHeight, touchesCompact))
+        {
+            // Mismo alto que antes (p. ej. de 10 a 8 radios): el camino de siempre, igual que la 2.4.1.0-sc.8.
+            Width = targetWidth;
+            Height = targetHeight;
+            return;
+        }
+
+        // Con otro alto (de 2 filas a 1, o completa <-> compacta) Windows aplica el ancho y el alto en pasos separados, y el
+        // primero llega a OnRenderSizeChanged con el otro valor aun viejo: la correccion de aspecto deshacia el cambio y la
+        // ventana se quedaba con un tamano equivocado (compacta: 719x281 en vez de 400x156; 10 -> 3 radios: 1405x281 en vez
+        // de 875x175, y luego con 8 radios 1405x452, el doble de lo normal). Mientras se aplica no se corrige el aspecto;
+        // cuando acaba se vuelve a pedir el tamano (si no ha llegado otra rejilla entretanto).
+        var seq = ++_scRadioResizeSeq;
+        _scRadioApplyingLayout = true;
+        Width = targetWidth;
+        Height = targetHeight;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (seq != _scRadioResizeSeq) return;
+            _scRadioApplyingLayout = false;
+            Width = targetWidth;
+            Height = targetHeight;
+        }));
+    }
+
+    private int _scRadioResizeSeq;
+
+    private bool _scRadioApplyingLayout;
+
+    // Lo que cambia de la ventana entre completa y compacta: barra de titulo reducida (titulo, ajustes, minimizar y cerrar; sin
+    // hueco, icono de conexion, estado ni nick), sin la
+    // fila de abajo (opacidad y simultaneo), con la linea "Hablan en" (alto reservado) y, si la mostrada es el intercom,
+    // la tira del intercom en el sitio de la tarjeta.
+    private void ScRadioApplyCompactParts(ScRadioOverlayLayout layout)
+    {
+        var compact = layout.IsCompact;
+        var intercomShown = compact && layout.CompactShownId == 0;
+
+        // compacta: el titulo con 12 px de margen a la izquierda (el hueco de 127 es para la bandera de la vista completa)
+        ScRadioTitleHole.Width = new GridLength(compact ? 12 : 127);
+        ScRadioTitleStatusPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+
+        ScRadioBottomRow.Height = new GridLength(compact ? 0 : 35);
+        ScRadioLineRow.Height = new GridLength(compact ? ScRadioOverlayLayout.CompactLineHeight : 0);
+
+        windowOpacitySlider.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ToggleGlobalSimultaneousTransmissionButton.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+
+        // Intercom mostrado: la tira (con el control de volumen y el numero) pasa a la fila de la tarjeta, centrada.
+        ScRadioRadiosGrid.Visibility = intercomShown ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetRow(ScRadioBottomGrid, intercomShown ? 1 : 2);
+        ScRadioBottomGrid.Visibility = compact && !intercomShown ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumnSpan(intercom, compact ? 3 : 1);
+        intercom.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        intercom.Margin = compact ? new Thickness(0) : new Thickness(10, 0, 0, 0);
     }
 
     #endregion
@@ -662,6 +861,9 @@ public partial class AwaRadioOverlayWindow : Window
 
     protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
     {
+        // SC-Radio: ver ScRadioApplyLayout
+        if (_scRadioApplyingLayout) return;
+
         if (sizeInfo.WidthChanged)
             Width = sizeInfo.NewSize.Height * _aspectRatio;
         else

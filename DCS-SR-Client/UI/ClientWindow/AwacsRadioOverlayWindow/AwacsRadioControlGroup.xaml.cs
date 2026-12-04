@@ -45,6 +45,25 @@ public partial class RadioControlGroup : UserControl
         RadioFrequency.KeyDown += RadioFrequencyOnKeyDown;
 
         RadioFrequency.GotFocus += RadioFrequencyOnGotFocus;
+
+        // SC-Radio: altavoz y porcentaje en el hueco de RT; siguen a la barra (la mueva el usuario o el programa)
+        RadioVolume.ValueChanged += (_, e) => ScRadioShowVolume(e.NewValue);
+        ScRadioShowVolume(RadioVolume.Value);
+    }
+
+    private void ScRadioShowVolume(double sliderValue)
+    {
+        var percent = ScRadioVolumeDisplay.ToPercent(sliderValue);
+        var glyph = ScRadioVolumeDisplay.GlyphFor(ScRadioVolumeDisplay.IconFor(percent));
+        if (RadioVolumeIcon.Text != glyph) RadioVolumeIcon.Text = glyph;
+
+        var text = ScRadioVolumeDisplay.PercentText(percent);
+        if (RadioVolumePercent.Text != text) RadioVolumePercent.Text = text;
+
+        // El hueco es el de RT: mientras RT se ve (repetidor: solo con el limite de nodos del servidor > 0 y la radio con
+        // modo repetidor), RT lo ocupa y el porcentaje se oculta.
+        var visibility = Retransmit.Visibility == Visibility.Visible ? Visibility.Hidden : Visibility.Visible;
+        if (RadioVolumeReadout.Visibility != visibility) RadioVolumeReadout.Visibility = visibility;
     }
 
     public PresetChannelsViewModel ChannelViewModel { get; set; }
@@ -316,8 +335,12 @@ public partial class RadioControlGroup : UserControl
 
     internal void RepaintRadioStatus()
     {
+        // SC-Radio: la etiqueta de la radio fijada (Controls > Fijar radio) cambia de color
+        ScRadioPinColor.Apply(RadioLabel, ScRadioPinState.Instance.IsPinnedRadio(RadioId));
+
         SetupEncryption();
         HandleRetransmitStatus();
+        ScRadioShowVolume(RadioVolume.Value);
         HandleInstructorMode();
         HandleSimultaneousStatus();
 

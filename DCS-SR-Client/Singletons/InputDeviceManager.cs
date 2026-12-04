@@ -71,6 +71,10 @@ public class InputDeviceManager : IDisposable
     private InputBinding
         _lastActiveBinding = InputBinding.ModifierIntercom; //intercom used to represent null as we cant
 
+    // SC-Radio: la accion "Compactar/descompactar panel" estaba pulsada en el sondeo anterior (para actuar una vez por pulsacion)
+    private bool _scRadioCompactWasActive;
+    private bool _scRadioPinWasActive;
+
     private InputDeviceManager()
     {
         _directInput = new DirectInput();
@@ -551,6 +555,25 @@ public class InputDeviceManager : IDisposable
 
                 //handle overlay
 
+                // SC-Radio: "Compactar/descompactar panel": una vez por pulsacion (flanco de subida), no cada 40 ms mientras
+                // se mantiene la tecla.
+                // Lo mismo con "Fijar radio" (interruptor: pulsar fija la radio seleccionada, volver a pulsar la suelta).
+                var compactActive = false;
+                var pinActive = false;
+                foreach (var bindState in bindStates)
+                {
+                    if (!bindState.IsActive) continue;
+                    if (bindState.MainDevice.InputBind == InputBinding.ScRadioCompactToggle) compactActive = true;
+                    else if (bindState.MainDevice.InputBind == InputBinding.ScRadioPinToggle) pinActive = true;
+                }
+
+                if (compactActive && !_scRadioCompactWasActive)
+                    EventBus.Instance.PublishOnUIThreadAsync(new ScRadioToggleCompactMessage());
+                _scRadioCompactWasActive = compactActive;
+
+                if (pinActive && !_scRadioPinWasActive) RadioHelper.ScRadioTogglePin();
+                _scRadioPinWasActive = pinActive;
+
                 foreach (var bindState in bindStates)
                 {
                     if (bindState.IsActive && bindState.MainDevice.InputBind == InputBinding.OverlayToggle)
@@ -778,8 +801,10 @@ public class InputDeviceManager : IDisposable
 
         //REMEMBER TO UPDATE THIS WHEN NEW BINDINGS ARE ADDED
         //MIN + MAX bind numbers
-        for (var i = (int)InputBinding.Intercom; i <= (int)InputBinding.AwacsOverlayToggle; i++)
+        for (var i = (int)InputBinding.Intercom; i <= (int)InputBinding.ScRadioPinToggle; i++)
         {
+            // SC-Radio: upstream nunca incluyo la 138 (el bucle acababa en 137), asi que esa tecla no hace nada; se mantiene.
+            if (i == (int)InputBinding.TransponderPowerToggle) continue;
             if (!currentInputProfile.ContainsKey((InputBinding)i)) continue;
 
             var input = currentInputProfile[(InputBinding)i];
