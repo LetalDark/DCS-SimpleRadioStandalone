@@ -70,7 +70,7 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
 
     public void LoadInputSettings()
     {
-        DeviceLabel.Content = InputName;
+        DeviceLabel.Content = new TextBlock { Text = InputName, TextWrapping = TextWrapping.Wrap };
         ModifierBinding = Utils.ScRadioChord.ModifierOf(ControlInputBinding); //add 100 gets the enum of the modifier
 
         var currentInputProfile = GlobalSettingsStore.Instance.ProfileSettingsStore.GetCurrentInputProfile();
