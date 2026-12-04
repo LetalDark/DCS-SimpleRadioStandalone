@@ -47,13 +47,65 @@ public partial class RadioControlGroup : UserControl
         RadioFrequency.GotFocus += RadioFrequencyOnGotFocus;
 
         // SC-Radio: altavoz y porcentaje en el hueco de RT; siguen a la barra (la mueva el usuario o el programa)
-        RadioVolume.ValueChanged += (_, e) => ScRadioShowVolume(e.NewValue);
+        RadioVolume.ValueChanged += RadioVolume_ValueChanged;
+        ScRadioShowVolume(RadioVolume.Value);
+    }
+
+    // SC-Radio: radio silenciada con el altavoz (la barra no se mueve, queda atenuada, el porcentaje es 0 y el altavoz va tachado)
+    // y marca de que es el programa, no el usuario, quien mueve la barra.
+    private bool _scRadioMuted;
+    private bool _scRadioSettingBar;
+
+    private void RadioVolume_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_scRadioSettingBar) ScRadioBarMovedByUser(e.NewValue);
+        ScRadioShowVolume(e.NewValue);
+    }
+
+    // SC-Radio: el usuario mueve la barra (arrastrar, pulsar en un punto, teclado): el volumen de la radio es el de la barra y
+    // se quita el silencio. Antes solo se aplicaba al soltar el raton tras arrastrar, y pulsar en un punto no llegaba a aplicarse.
+    private void ScRadioBarMovedByUser(double sliderValue)
+    {
+        var radio = RadioHelper.GetRadio(RadioId);
+        if (radio == null || radio.modulation == Modulation.DISABLED || radio.volMode != DCSRadio.VolumeMode.OVERLAY) return;
+
+        RadioHelper.ScRadioSetVolume(radio, (float)sliderValue / 100.0f);
+        _scRadioMuted = false;
+    }
+
+    private void ScRadioSetBar(double sliderValue)
+    {
+        _scRadioSettingBar = true;
+        try
+        {
+            RadioVolume.Value = sliderValue;
+        }
+        finally
+        {
+            _scRadioSettingBar = false;
+        }
+    }
+
+    private void RadioVolumeMute_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+
+        // Sin radio, desconectado o con el volumen en manos de DCS la barra esta apagada y el altavoz tambien.
+        if (!RadioVolume.IsEnabled) return;
+
+        RadioHelper.ScRadioToggleMute(RadioId);
+
+        var radio = RadioHelper.GetRadio(RadioId);
+        if (radio == null) return;
+
+        _scRadioMuted = radio.scRadioMuted;
+        ScRadioSetBar(radio.volume * 100.0); // solo se mueve si estaba al 0 % y sube al 100 %
         ScRadioShowVolume(RadioVolume.Value);
     }
 
     private void ScRadioShowVolume(double sliderValue)
     {
-        var percent = ScRadioVolumeDisplay.ToPercent(sliderValue);
+        var percent = ScRadioMute.Percent(sliderValue, _scRadioMuted);
         var glyph = ScRadioVolumeDisplay.GlyphFor(ScRadioVolumeDisplay.IconFor(percent));
         if (RadioVolumeIcon.Text != glyph) RadioVolumeIcon.Text = glyph;
 
@@ -64,6 +116,20 @@ public partial class RadioControlGroup : UserControl
         // modo repetidor), RT lo ocupa y el porcentaje se oculta.
         var visibility = Retransmit.Visibility == Visibility.Visible ? Visibility.Hidden : Visibility.Visible;
         if (RadioVolumeReadout.Visibility != visibility) RadioVolumeReadout.Visibility = visibility;
+
+        // Silenciada, la barra se atenua como una desactivada. Sin silencio no se fija nada: la opacidad de la plantilla (que ya
+        // atenua la barra desactivada) manda, y un valor local la taparia.
+        if (_scRadioMuted)
+        {
+            if (RadioVolume.Opacity != ScRadioMute.MutedBarOpacity) RadioVolume.Opacity = ScRadioMute.MutedBarOpacity;
+        }
+        else if (RadioVolume.ReadLocalValue(OpacityProperty) != DependencyProperty.UnsetValue)
+        {
+            RadioVolume.ClearValue(OpacityProperty);
+        }
+
+        var tip = _scRadioMuted ? Properties.ScRadio.VolumeUnmuteTooltip : Properties.ScRadio.VolumeMuteTooltip;
+        if (!Equals(RadioVolumeMute.ToolTip, tip)) RadioVolumeMute.ToolTip = tip;
     }
 
     public PresetChannelsViewModel ChannelViewModel { get; set; }
@@ -340,6 +406,7 @@ public partial class RadioControlGroup : UserControl
 
         SetupEncryption();
         HandleRetransmitStatus();
+        _scRadioMuted = RadioHelper.GetRadio(RadioId)?.scRadioMuted == true && _clientStateSingleton.IsConnected;
         ScRadioShowVolume(RadioVolume.Value);
         HandleInstructorMode();
         HandleSimultaneousStatus();
@@ -487,7 +554,7 @@ public partial class RadioControlGroup : UserControl
             ToggleButtons(currentRadio.freqMode == DCSRadio.FreqMode.OVERLAY,
                 currentRadio.modulation == Modulation.MIDS);
 
-            if (_dragging == false) RadioVolume.Value = currentRadio.volume * 100.0;
+            if (_dragging == false) ScRadioSetBar(currentRadio.volume * 100.0);
         }
 
         var item = TabControl.SelectedItem as TabItem;

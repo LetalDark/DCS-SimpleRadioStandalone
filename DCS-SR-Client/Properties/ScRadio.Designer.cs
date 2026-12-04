@@ -84,6 +84,9 @@ public static class ScRadio
     public static string SimulOn => GetEs(nameof(SimulOn));
     public static string SimulOff => GetEs(nameof(SimulOff));
     public static string SimulTooltip => GetEs(nameof(SimulTooltip));
+    // SC-Radio: altavoz de las barras de volumen del panel AWACS (solo castellano; ver GetEs)
+    public static string VolumeMuteTooltip => GetEs(nameof(VolumeMuteTooltip));
+    public static string VolumeUnmuteTooltip => GetEs(nameof(VolumeUnmuteTooltip));
     // SC-Radio: textos de la pestana Controles (solo castellano; ver GetEs)
     public static string CtlTab => GetEs(nameof(CtlTab));
     public static string CtlRescan => GetEs(nameof(CtlRescan));

@@ -93,6 +93,13 @@ public class DCSRadio
 
     [JsonNetworkIgnoreSerialization] public float volume = 1.0f;
 
+    // SC-Radio: radio silenciada desde el panel (el altavoz de su barra de volumen). `volume` conserva lo que dejo el usuario;
+    // lo que suena es GetEffectiveVolume(). Solo existe en el cliente: no se serializa (ni red, ni DCS, ni los json de radios).
+    [System.Text.Json.Serialization.JsonIgnore] public bool scRadioMuted;
+
+    // SC-Radio: volumen con el que suena la radio (0 si esta silenciada).
+    public float GetEffectiveVolume() => ScRadioMute.Effective(volume, scRadioMuted);
+
     /**
      * Used to determine if we should send an update to the server or not
      * We only need to do that if something that would stop us Receiving happens which
@@ -155,6 +162,7 @@ public class DCSRadio
             simul = simul,
             volMode = volMode,
             volume = volume,
+            scRadioMuted = scRadioMuted,
             retransmit = retransmit,
             rtMode = rtMode,
             rxOnly = rxOnly,
