@@ -75,6 +75,7 @@ public partial class InputDeviceManager : IDisposable
     // SC-Radio: la accion "Compactar/descompactar panel" estaba pulsada en el sondeo anterior (para actuar una vez por pulsacion)
     private bool _scRadioCompactWasActive;
     private bool _scRadioPinWasActive;
+    private readonly ScRadioRisingEdge _scRadioOverlayEdge = new();
 
     private InputDeviceManager()
     {
@@ -575,18 +576,16 @@ public partial class InputDeviceManager : IDisposable
                 if (pinActive && !_scRadioPinWasActive) RadioHelper.ScRadioTogglePin();
                 _scRadioPinWasActive = pinActive;
 
+                // SC-Radio: "Mostrar/ocultar panel" tambien una vez por pulsacion (flanco de subida), sin el filtro de 500 ms
+                // de antes: cada pulsacion responde al instante y mantener la tecla no alterna dos veces.
+                var overlayActive = false;
                 foreach (var bindState in bindStates)
                 {
-                    if (bindState.IsActive && bindState.MainDevice.InputBind == InputBinding.OverlayToggle)
+                    if (bindState.IsActive && (bindState.MainDevice.InputBind == InputBinding.OverlayToggle ||
+                                               bindState.MainDevice.InputBind == InputBinding.AwacsOverlayToggle))
                     {
                         // SC-Radio: "Overlay Toggle" muestra/esconde el overlay AWACS (el radio overlay normal ya no se abre).
-                        EventBus.Instance.PublishOnUIThreadAsync(new ToogleAwacsRadioOverlayMessage());
-                        break;
-                    }
-
-                    if (bindState.IsActive && bindState.MainDevice.InputBind == InputBinding.AwacsOverlayToggle)
-                    {
-                        EventBus.Instance.PublishOnUIThreadAsync(new ToogleAwacsRadioOverlayMessage());
+                        overlayActive = true;
                         break;
                     }
 
@@ -685,6 +684,9 @@ public partial class InputDeviceManager : IDisposable
                         }
                     }
                 }
+
+                if (_scRadioOverlayEdge.Update(overlayActive))
+                    EventBus.Instance.PublishOnUIThreadAsync(new ToogleAwacsRadioOverlayMessage());
 
                 Thread.Sleep(40);
             }

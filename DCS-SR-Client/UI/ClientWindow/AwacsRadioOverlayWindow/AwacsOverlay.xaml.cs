@@ -188,15 +188,39 @@ public partial class AwaRadioOverlayWindow : Window
         else Hide();
     }
 
-    public void ScRadioShowPanel()
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    private const int SW_SHOWNOACTIVATE = 4;
+
+    // Por defecto (atajo) el panel sale delante de todo pero sin quitarle el foco a la ventana activa (el juego); con
+    // activate (bandeja) se trae al frente y se activa. Un clic en el panel lo activa como siempre.
+    public void ScRadioShowPanel(bool activate = false)
     {
-        if (!IsVisible) Show();
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        if (!IsVisible)
+        {
+            var showActivated = ShowActivated;
+            ShowActivated = activate;
+            try
+            {
+                Show();
+            }
+            finally
+            {
+                ShowActivated = showActivated;
+            }
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            if (activate) WindowState = WindowState.Normal;
+            else ShowWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle, SW_SHOWNOACTIVATE);
+        }
 
         // Delante aunque este detras de otras ventanas.
         Topmost = false;
         Topmost = true;
-        Activate();
+        if (activate) Activate();
     }
 
     protected override void OnClosing(CancelEventArgs e)
