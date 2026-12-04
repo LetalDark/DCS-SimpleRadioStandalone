@@ -45,20 +45,6 @@ public partial class RadioControlGroup : UserControl
         RadioFrequency.KeyDown += RadioFrequencyOnKeyDown;
 
         RadioFrequency.GotFocus += RadioFrequencyOnGotFocus;
-
-        // SC-Radio: icono de altavoz y porcentaje junto a la barra de volumen; siguen a la barra (la mueva el usuario o el programa)
-        RadioVolume.ValueChanged += (_, e) => ScRadioShowVolume(e.NewValue);
-        ScRadioShowVolume(RadioVolume.Value);
-    }
-
-    private void ScRadioShowVolume(double sliderValue)
-    {
-        var percent = ScRadioVolumeDisplay.ToPercent(sliderValue);
-        var glyph = ScRadioVolumeDisplay.GlyphFor(ScRadioVolumeDisplay.IconFor(percent));
-        if (RadioVolumeIcon.Text != glyph) RadioVolumeIcon.Text = glyph;
-
-        var text = ScRadioVolumeDisplay.PercentText(percent);
-        if (RadioVolumePercent.Text != text) RadioVolumePercent.Text = text;
     }
 
     public PresetChannelsViewModel ChannelViewModel { get; set; }
