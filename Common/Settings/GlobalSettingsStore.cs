@@ -239,7 +239,11 @@ public enum InputBinding
     // SC-Radio: alterna el panel AWACS entre vista completa y compacta. Al final del enum: las asignaciones guardadas se
     // leen por nombre y no cambian.
     ScRadioCompactToggle = 139,
-    ModifierScRadioCompactToggle = 239
+    ModifierScRadioCompactToggle = 239,
+
+    // SC-Radio: "Fijar radio": interruptor que fija la radio seleccionada (ver ScRadioPinState)
+    ScRadioPinToggle = 140,
+    ModifierScRadioPinToggle = 240
 }
 
 public class GlobalSettingsStore

@@ -103,6 +103,9 @@ public partial class AwaRadioOverlayWindow : Window
 
     private void RadioRefresh(object sender, EventArgs eventArgs)
     {
+        // SC-Radio: sin conexion no hay radio que tener fijada
+        if (!_clientStateSingleton.IsConnected && ScRadioPinState.Instance.IsPinned) ScRadioPinState.Instance.Release();
+
         ScRadioRefreshTitleBar();
         ScRadioUpdateLayout();
         ScRadioRefreshTalkingLine();

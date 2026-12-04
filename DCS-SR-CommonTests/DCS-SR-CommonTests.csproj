@@ -58,6 +58,8 @@
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioPanelToggle.cs" Link="Utils\ScRadioPanelToggle.cs" />
         <!-- SC-Radio: vista compacta del panel AWACS: que radio se muestra, linea "Hablan en" y modo recordado (puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioCompactView.cs" Link="Utils\ScRadioCompactView.cs" />
+        <!-- SC-Radio: "Fijar radio" (interruptor que congela la radio seleccionada; puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioPin.cs" Link="Utils\ScRadioPin.cs" />
         <Compile Include="..\DCS-SR-Client\UI\ClientWindow\AwacsRadioOverlayWindow\ScRadioOverlayLayout.cs" Link="Utils\ScRadioOverlayLayout.cs" />
     </ItemGroup>
 </Project>

@@ -150,6 +150,9 @@
   <data name="TalkingOn" xml:space="preserve">
     <value>Talking on {0}</value>
   </data>
+  <data name="PinToggle" xml:space="preserve">
+    <value>Lock radio</value>
+  </data>
   <data name="InputButton" xml:space="preserve">
     <value>Button {0}</value>
   </data>

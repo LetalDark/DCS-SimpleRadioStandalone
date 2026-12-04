@@ -316,6 +316,9 @@ public partial class RadioControlGroup : UserControl
 
     internal void RepaintRadioStatus()
     {
+        // SC-Radio: la etiqueta de la radio fijada (Controls > Fijar radio) cambia de color
+        ScRadioPinColor.Apply(RadioLabel, ScRadioPinState.Instance.IsPinnedRadio(RadioId));
+
         SetupEncryption();
         HandleRetransmitStatus();
         HandleInstructorMode();

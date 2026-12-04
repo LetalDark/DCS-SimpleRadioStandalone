@@ -26,6 +26,8 @@
     <Color x:Key="ScMfd.AmberFillColor">#4DFFB020</Color>
     <Color x:Key="ScMfd.RedColor">#FF3B3B</Color>
     <Color x:Key="ScMfd.RedFillColor">#4DFF3B3B</Color>
+    <!--  SC-Radio: etiqueta de la radio fijada (Controls > Fijar radio): amarillo dorado, un tono que no se usa en el panel (cian = seleccion, naranja/verde = pilotos, ambar = avisos)  -->
+    <Color x:Key="ScMfd.PinnedColor">#FFE14D</Color>
 
     <!--  Pinceles  -->
     <SolidColorBrush x:Key="ScMfd.BackgroundBrush" po:Freeze="True" Color="{StaticResource ScMfd.BackgroundColor}" />
@@ -42,6 +44,7 @@
     <SolidColorBrush x:Key="ScMfd.AmberFillBrush" po:Freeze="True" Color="{StaticResource ScMfd.AmberFillColor}" />
     <SolidColorBrush x:Key="ScMfd.RedBrush" po:Freeze="True" Color="{StaticResource ScMfd.RedColor}" />
     <SolidColorBrush x:Key="ScMfd.RedFillBrush" po:Freeze="True" Color="{StaticResource ScMfd.RedFillColor}" />
+    <SolidColorBrush x:Key="ScMfd.PinnedBrush" po:Freeze="True" Color="{StaticResource ScMfd.PinnedColor}" />
 
     <!--  Resplandores: pinceles para ScRadioChamfer.Glow (trazos semitransparentes, alfa = alfa de cada pasada). NO usar DropShadowEffect/BlurEffect: con la ventana transparente WPF los dibuja por software y el panel va a tirones al moverlo.  -->
     <SolidColorBrush x:Key="ScMfd.GlowBrush" po:Freeze="True" Color="#173FE0F0" />

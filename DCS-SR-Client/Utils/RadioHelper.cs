@@ -135,8 +135,18 @@ public static class RadioHelper
     }
 
 
+    // SC-Radio: "Fijar radio" (accion de Controls): fija la radio seleccionada ahora, o la suelta si ya estaba fijada.
+    public static void ScRadioTogglePin()
+    {
+        var info = ClientStateSingleton.Instance.DcsPlayerRadioInfo;
+        ScRadioPinState.Instance.Toggle(info != null && info.IsCurrent() ? info.selected : -1);
+    }
+
     public static bool SelectRadio(int radioId)
     {
+        // SC-Radio: con una radio fijada la seleccionada no cambia (no se selecciona otra: false, como radio no valida).
+        if (!ScRadioPinState.Instance.AllowsSelect(radioId)) return false;
+
         var radio = GetRadio(radioId);
 
         if (radio != null)
@@ -246,7 +256,8 @@ public static class RadioHelper
             if (dcsPlayerRadioInfo.selected < 0
                 || dcsPlayerRadioInfo.selected > dcsPlayerRadioInfo.radios.Length)
             {
-                dcsPlayerRadioInfo.selected = 1;
+                // SC-Radio: con una radio fijada no se cambia
+                if (ScRadioPinState.Instance.AllowsSelect(1)) dcsPlayerRadioInfo.selected = 1;
             }
             else
             {

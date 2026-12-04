@@ -67,6 +67,7 @@ public static class ScRadio
     public static string AudioDeviceFailed(string wanted, string kept) => string.Format(Get(nameof(AudioDeviceFailed)), wanted, kept);
     public static string AwacsPanelToggle => Get(nameof(AwacsPanelToggle));
     public static string CompactToggle => Get(nameof(CompactToggle));
+    public static string PinToggle => Get(nameof(PinToggle));
     public static string TalkingOn => Get(nameof(TalkingOn));
     public static string MouseDevice => Get(nameof(MouseDevice));
     public static string MouseButton(int number) => string.Format(Get(nameof(MouseButton)), number);
