@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -352,17 +354,23 @@ public partial class AwaRadioOverlayWindow : Window
         if (Math.Abs(top - Top) > 0.5) Top = top;
     }
 
-    // "Hablan en NOMBRE, NOMBRE": solo en compacto, solo con radios que no son la mostrada, estan recibiendo y no tienen el
-    // volumen al 0 %.
+    // Quien habla: antena y nombres de las radios por las que se recibe ahora y que no son la mostrada ni estan al 0 %.
+    // Solo en compacto y en UNA fila de alto fijo: caben todos ("FLOTAS . NAVES") o el primero que llego y "+N".
+    private readonly List<int> _scRadioTalkOrder = new();
+    private string _scRadioTalkKey = "";
+
+    // Ancho logico para el texto: el de la ventana menos 6 + 6 de margen, el icono (12) y su hueco (4).
+    private double ScRadioTalkingTextWidth => _logicalWidth - 12 - 12 - 4;
+
     private void ScRadioRefreshTalkingLine()
     {
-        var text = "";
+        var radios = (ScRadioCompactView.Radio[])null;
         if (_scRadioCompact)
         {
             var info = _clientStateSingleton.DcsPlayerRadioInfo;
             if (_clientStateSingleton.IsConnected && info != null && info.IsCurrent())
             {
-                var radios = new ScRadioCompactView.Radio[info.radios.Length];
+                radios = new ScRadioCompactView.Radio[info.radios.Length];
                 for (var id = 0; id < radios.Length; id++)
                 {
                     var radio = info.radios[id];
@@ -374,12 +382,31 @@ public partial class AwaRadioOverlayWindow : Window
                         _clientStateSingleton.RadioReceivingState[id]?.IsReceiving == true,
                         radio?.volume ?? 1f);
                 }
-
-                text = ScRadioCompactView.TalkingLine(radios, _scRadioShownId, Properties.ScRadio.TalkingOn);
             }
         }
 
+        var order = ScRadioCompactView.ArrivalOrder(_scRadioTalkOrder, ScRadioCompactView.TalkingIds(radios, _scRadioShownId));
+        _scRadioTalkOrder.Clear();
+        _scRadioTalkOrder.AddRange(order);
+
+        var names = order.ConvertAll(id => ScRadioCompactView.DisplayName(radios[id], id));
+        var key = ScRadioTalkingTextWidth.ToString(CultureInfo.InvariantCulture) + "|" + string.Join("|", names);
+        if (key == _scRadioTalkKey) return;
+
+        _scRadioTalkKey = key;
+        var text = ScRadioCompactView.FitTalking(names, ScRadioTalkingTextWidth, ScRadioMeasureTalking);
         if (ScRadioTalkingText.Text != text) ScRadioTalkingText.Text = text;
+        ScRadioTalkingLine.Visibility = text.Length == 0 ? Visibility.Hidden : Visibility.Visible;
+    }
+
+    // Ancho de un texto con la fuente de la linea (unidades logicas: la escala de la ventana va aparte).
+    private double ScRadioMeasureTalking(string text)
+    {
+        var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(ScRadioTalkingText.FontFamily, ScRadioTalkingText.FontStyle, ScRadioTalkingText.FontWeight,
+                ScRadioTalkingText.FontStretch),
+            ScRadioTalkingText.FontSize, Brushes.Black, 1.0);
+        return formatted.WidthIncludingTrailingWhitespace;
     }
 
     private void ScRadioApplyLayout(ScRadioOverlayLayout layout, bool initial)

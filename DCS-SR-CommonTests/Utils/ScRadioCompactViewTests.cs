@@ -25,8 +25,6 @@ public class ScRadioCompactViewTests
         return radios;
     }
 
-    private const string Format = "Hablan en {0}";
-
     #region radio mostrada
 
     [TestMethod]
@@ -87,27 +85,87 @@ public class ScRadioCompactViewTests
 
     #endregion
 
-    #region linea "Hablan en"
+    #region linea de quien habla
+
+    // Medida de prueba: un caracter = 1 de ancho.
+    private static double Chars(string text) => text.Length;
+
+    private static List<string> Names(ScRadioCompactView.Radio[] radios, int shown)
+    {
+        var ids = ScRadioCompactView.TalkingIds(radios, shown);
+        return ids.ConvertAll(id => ScRadioCompactView.DisplayName(radios[id], id));
+    }
+
+    private static string Line(ScRadioCompactView.Radio[] radios, int shown, double width = 100)
+    {
+        return ScRadioCompactView.FitTalking(Names(radios, shown), width, Chars);
+    }
 
     [TestMethod]
     public void Nobody_talking_gives_empty_line()
     {
-        Assert.AreEqual("", ScRadioCompactView.TalkingLine(Radios(), 1, Format));
-        Assert.AreEqual("", ScRadioCompactView.TalkingLine(null, 1, Format));
+        Assert.AreEqual("", Line(Radios(), 1));
+        Assert.AreEqual("", ScRadioCompactView.FitTalking(null, 100, Chars));
+        Assert.AreEqual(0, ScRadioCompactView.TalkingIds(null, 1).Count);
     }
 
     [TestMethod]
-    public void One_other_radio_receiving_gives_its_name()
+    public void One_other_radio_receiving_gives_just_its_name_without_any_prefix()
     {
-        var radios = Radios((3, "Flotas", true));
-        Assert.AreEqual("Hablan en FLOTAS", ScRadioCompactView.TalkingLine(radios, 1, Format));
+        Assert.AreEqual("FLOTAS", Line(Radios((3, "Flotas", true)), 1));
     }
 
     [TestMethod]
-    public void Several_radios_are_listed_in_radio_order()
+    public void Two_that_fit_are_joined_with_a_middle_dot()
+    {
+        var names = new List<string> { "FLOTAS", "NAVES" };
+        Assert.AreEqual("FLOTAS \u00B7 NAVES", ScRadioCompactView.FitTalking(names, 100, Chars));
+        // justo al limite (6 + 3 + 5 = 14)
+        Assert.AreEqual("FLOTAS \u00B7 NAVES", ScRadioCompactView.FitTalking(names, 14, Chars));
+    }
+
+    [TestMethod]
+    public void Several_that_do_not_fit_show_the_first_ones_and_plus_n()
+    {
+        var names = new List<string> { "FLOTAS", "NAVES", "MANDO", "TIERRA" };
+        // todo: 6+3+5+3+5+3+6 = 31 -> con 20 caben 2 y "+2": "FLOTAS . NAVES +2" = 17
+        Assert.AreEqual("FLOTAS \u00B7 NAVES +2", ScRadioCompactView.FitTalking(names, 20, Chars));
+        // con 16 solo cabe el primero y "+3": "FLOTAS +3"
+        Assert.AreEqual("FLOTAS +3", ScRadioCompactView.FitTalking(names, 16, Chars));
+        // con 30 caben tres y "+1": 6+3+5+3+5+3 = 25
+        Assert.AreEqual("FLOTAS \u00B7 NAVES \u00B7 MANDO +1", ScRadioCompactView.FitTalking(names, 30, Chars));
+    }
+
+    [TestMethod]
+    public void Long_name_plus_one_keeps_the_first_that_arrived_whole()
+    {
+        var names = new List<string> { "EQUIPO-TERRESTRE", "NAVES" };
+        Assert.AreEqual("EQUIPO-TERRESTRE +1", ScRadioCompactView.FitTalking(names, 20, Chars));
+    }
+
+    [TestMethod]
+    public void A_name_too_long_for_the_width_is_never_cut_in_half_by_the_function()
+    {
+        var names = new List<string> { "UN-NOMBRE-ABSURDAMENTE-LARGO", "NAVES" };
+        Assert.AreEqual("UN-NOMBRE-ABSURDAMENTE-LARGO +1", ScRadioCompactView.FitTalking(names, 10, Chars));
+        Assert.AreEqual("UN-NOMBRE-ABSURDAMENTE-LARGO",
+            ScRadioCompactView.FitTalking(new List<string> { "UN-NOMBRE-ABSURDAMENTE-LARGO" }, 10, Chars));
+    }
+
+    [TestMethod]
+    public void Always_one_line_never_a_line_break()
+    {
+        var names = new List<string>();
+        for (var i = 0; i < 9; i++) names.Add("RADIO-" + i);
+        for (var width = 5; width < 120; width += 5)
+            Assert.IsFalse(ScRadioCompactView.FitTalking(names, width, Chars).Contains('\n'));
+    }
+
+    [TestMethod]
+    public void Radios_are_listed_in_radio_order_when_there_is_no_arrival_order()
     {
         var radios = Radios((5, "Naves", true), (2, "Flotas", true), (4, "Otra", false));
-        Assert.AreEqual("Hablan en FLOTAS, NAVES", ScRadioCompactView.TalkingLine(radios, 1, Format));
+        Assert.AreEqual("FLOTAS \u00B7 NAVES", Line(radios, 1));
     }
 
     [TestMethod]
@@ -115,9 +173,9 @@ public class ScRadioCompactViewTests
     {
         // se recibe por la mostrada (la tarjeta ya lo enseña) y por otra
         var radios = Radios((1, "Mando", true), (2, "Flotas", true));
-        Assert.AreEqual("Hablan en FLOTAS", ScRadioCompactView.TalkingLine(radios, 1, Format));
+        Assert.AreEqual("FLOTAS", Line(radios, 1));
         // solo por la mostrada: sin linea
-        Assert.AreEqual("", ScRadioCompactView.TalkingLine(Radios((1, "Mando", true)), 1, Format));
+        Assert.AreEqual("", Line(Radios((1, "Mando", true)), 1));
     }
 
     [TestMethod]
@@ -125,7 +183,7 @@ public class ScRadioCompactViewTests
     {
         var radios = Radios((2, "  ", true), (3, "Fantasma", true));
         radios[3] = new ScRadioCompactView.Radio("Fantasma", false, true); // apagada
-        Assert.AreEqual("Hablan en RADIO 2", ScRadioCompactView.TalkingLine(radios, 1, Format));
+        Assert.AreEqual("RADIO 2", Line(radios, 1));
     }
 
     [TestMethod]
@@ -133,19 +191,19 @@ public class ScRadioCompactViewTests
     {
         var radios = Radios((2, "Flotas", true), (3, "Naves", true));
         radios[2] = radios[2] with { Volume = 0f };
-        Assert.AreEqual("Hablan en NAVES", ScRadioCompactView.TalkingLine(radios, 1, Format));
+        Assert.AreEqual("NAVES", Line(radios, 1));
 
         // solo hay una y esta al 0 %: sin linea
         radios[3] = radios[3] with { Volume = 0f };
-        Assert.AreEqual("", ScRadioCompactView.TalkingLine(radios, 1, Format));
+        Assert.AreEqual("", Line(radios, 1));
 
         // el control enseña un entero: 0,3 % se ve como 0 %
         radios[3] = radios[3] with { Volume = 0.003f };
-        Assert.AreEqual("", ScRadioCompactView.TalkingLine(radios, 1, Format));
+        Assert.AreEqual("", Line(radios, 1));
 
         // al subir un poco el volumen, vuelve a salir (1 %)
         radios[3] = radios[3] with { Volume = 0.01f };
-        Assert.AreEqual("Hablan en NAVES", ScRadioCompactView.TalkingLine(radios, 1, Format));
+        Assert.AreEqual("NAVES", Line(radios, 1));
     }
 
     [TestMethod]
@@ -153,27 +211,57 @@ public class ScRadioCompactViewTests
     {
         var radios = Radios((0, "Intercom", true));
         radios[0] = radios[0] with { Volume = 0f };
-        Assert.AreEqual("", ScRadioCompactView.TalkingLine(radios, 2, Format));
+        Assert.AreEqual("", Line(radios, 2));
     }
 
     [TestMethod]
     public void Intercom_receiving_counts_when_it_is_not_the_shown_one()
     {
         var radios = Radios((0, "Intercom", true));
-        Assert.AreEqual("Hablan en INTERCOM", ScRadioCompactView.TalkingLine(radios, 2, Format));
-        Assert.AreEqual("", ScRadioCompactView.TalkingLine(radios, 0, Format));
+        Assert.AreEqual("INTERCOM", Line(radios, 2));
+        Assert.AreEqual("", Line(radios, 0));
     }
 
     [TestMethod]
     public void Line_appears_and_disappears_as_reception_changes()
     {
         var radios = Radios((2, "Flotas", true));
-        Assert.AreEqual("Hablan en FLOTAS", ScRadioCompactView.TalkingLine(radios, 1, Format));
+        Assert.AreEqual("FLOTAS", Line(radios, 1));
         radios[2] = radios[2] with { Receiving = false };
-        Assert.AreEqual("", ScRadioCompactView.TalkingLine(radios, 1, Format));
+        Assert.AreEqual("", Line(radios, 1));
         // al cambiar la radio mostrada a la 2, ya no es "otra"
         radios[2] = radios[2] with { Receiving = true };
-        Assert.AreEqual("", ScRadioCompactView.TalkingLine(radios, 2, Format));
+        Assert.AreEqual("", Line(radios, 2));
+    }
+
+    [TestMethod]
+    public void Arrival_order_keeps_who_came_first_and_appends_newcomers()
+    {
+        // llega la 5, despues la 2 (aunque el id menor sea la 2)
+        var order = ScRadioCompactView.ArrivalOrder(null, new List<int> { 5 });
+        CollectionAssert.AreEqual(new[] { 5 }, order);
+        order = ScRadioCompactView.ArrivalOrder(order, new List<int> { 2, 5 });
+        CollectionAssert.AreEqual(new[] { 5, 2 }, order);
+        // llegan dos a la vez: por id, detras de las que estaban
+        order = ScRadioCompactView.ArrivalOrder(order, new List<int> { 2, 3, 4, 5 });
+        CollectionAssert.AreEqual(new[] { 5, 2, 3, 4 }, order);
+        // la primera deja de recibir: la siguiente pasa a ser la primera
+        order = ScRadioCompactView.ArrivalOrder(order, new List<int> { 2, 3, 4 });
+        CollectionAssert.AreEqual(new[] { 2, 3, 4 }, order);
+        // vuelve la 5: va la ultima
+        order = ScRadioCompactView.ArrivalOrder(order, new List<int> { 2, 3, 4, 5 });
+        CollectionAssert.AreEqual(new[] { 2, 3, 4, 5 }, order);
+        // nadie
+        Assert.AreEqual(0, ScRadioCompactView.ArrivalOrder(order, new List<int>()).Count);
+    }
+
+    [TestMethod]
+    public void The_first_that_arrived_is_the_one_kept_when_there_is_no_room()
+    {
+        var radios = Radios((2, "Flotas", true), (7, "Equipo-terrestre", true));
+        var order = ScRadioCompactView.ArrivalOrder(new List<int> { 7 }, ScRadioCompactView.TalkingIds(radios, 1));
+        var names = order.ConvertAll(id => ScRadioCompactView.DisplayName(radios[id], id));
+        Assert.AreEqual("EQUIPO-TERRESTRE +1", ScRadioCompactView.FitTalking(names, 20, Chars));
     }
 
     #endregion

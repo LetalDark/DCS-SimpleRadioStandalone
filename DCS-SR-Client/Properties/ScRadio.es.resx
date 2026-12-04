@@ -145,9 +145,6 @@
   <data name="CompactToggle" xml:space="preserve">
     <value>Compactar/descompactar panel</value>
   </data>
-  <data name="TalkingOn" xml:space="preserve">
-    <value>Hablan en {0}</value>
-  </data>
   <data name="PinToggle" xml:space="preserve">
     <value>Fijar radio</value>
   </data>

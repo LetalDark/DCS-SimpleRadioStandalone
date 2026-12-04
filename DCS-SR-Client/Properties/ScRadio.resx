@@ -147,9 +147,6 @@
   <data name="CompactToggle" xml:space="preserve">
     <value>Compact/expand panel</value>
   </data>
-  <data name="TalkingOn" xml:space="preserve">
-    <value>Talking on {0}</value>
-  </data>
   <data name="PinToggle" xml:space="preserve">
     <value>Lock radio</value>
   </data>
