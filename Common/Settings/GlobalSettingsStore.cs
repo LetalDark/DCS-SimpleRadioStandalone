@@ -114,7 +114,13 @@ public enum GlobalSettingsKeys
     DarkMode,
 
     // SC-Radio: el panel AWACS se abre en vista compacta (solo la radio seleccionada); false = vista completa
-    ScRadioCompactView
+    ScRadioCompactView,
+
+    // SC-Radio: posicion y escala de cada vista del panel AWACS. La completa usa AwacsX/AwacsY; vacio = no se guardo nunca
+    ScRadioNormalScale,
+    ScRadioCompactX,
+    ScRadioCompactY,
+    ScRadioCompactScale
 }
 
 public enum InputBinding

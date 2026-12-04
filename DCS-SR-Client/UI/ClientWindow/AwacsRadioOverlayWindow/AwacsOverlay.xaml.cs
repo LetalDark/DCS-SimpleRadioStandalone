@@ -69,9 +69,14 @@ public partial class AwaRadioOverlayWindow : Window
 
         // SC-Radio: rejilla segun las radios que existen (la ultima conocida; al principio, las 10) y tamano inicial.
         // Si se cerro en vista compacta, se abre compacta (ajuste ScRadioCompactView).
+        // Cada vista (completa / compacta) recuerda su posicion y su escala (ScRadioViewMemory).
         _scRadioCompact = _scRadioCompactMode.IsCompact;
+        _scRadioViews = ScRadioLoadViews();
+        var start = _scRadioViews.Start(_scRadioCompact, Left, Top, ScRadioViewMemory.DefaultScale);
         if (_scRadioCompact) ScRadioUpdateShown();
-        ScRadioApplyLayout(ScRadioCurrentLayout(), true);
+        ScRadioApplyLayout(ScRadioCurrentLayout(), true, start.Scale);
+        ScRadioPlace(start.Left, start.Top);
+        _scRadioViews.Remember(_scRadioCompact, Left, Top, ScRadioCurrentScale());
 
         // SC-Radio: se arrastra desde cualquier sitio de la ventana que no sea un control (antes solo desde lo que cuelga de
         // containerPanel con algo pintado: el fondo y el marco son de la plantilla de la ventana, fuera de containerPanel).
@@ -196,8 +201,9 @@ public partial class AwaRadioOverlayWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        _globalSettings.SetPositionSetting(GlobalSettingsKeys.AwacsX, Left);
-        _globalSettings.SetPositionSetting(GlobalSettingsKeys.AwacsY, Top);
+        // SC-Radio: se guarda la vista en la que se cierra (con su posicion y escala de ahora) y la otra, tal como estaba.
+        ScRadioRememberCurrentView();
+        ScRadioSaveViews();
 
         base.OnClosing(e);
 
@@ -327,19 +333,103 @@ public partial class AwaRadioOverlayWindow : Window
         ScRadioApplyLayout(layout, false);
     }
 
-    // Alterna vista completa y compacta (accion de Controls). Mantiene la escala y la esquina de arriba a la izquierda.
+    // Alterna vista completa y compacta (accion de Controls). Cada vista vuelve a su posicion y a su escala (la primera vez
+    // que se entra en una, la esquina y la escala de la que se deja).
     public void ScRadioToggleCompact()
     {
         ScRadioEndNickEdit(true);
         ScRadioClientListPopup.IsOpen = false;
 
+        var (left, top) = ScRadioCurrentPosition();
+        var scale = ScRadioCurrentScale();
+
         _scRadioCompact = _scRadioCompactMode.Toggle();
         if (_scRadioCompact) ScRadioUpdateShown();
-        ScRadioApplyLayout(ScRadioCurrentLayout(), false);
+        var target = _scRadioViews.SwitchTo(_scRadioCompact, left, top, scale);
+        ScRadioApplyLayout(ScRadioCurrentLayout(), false, target.Scale);
+        ScRadioPlace(target.Left, target.Top);
+        ScRadioSaveViews();
         ScRadioRefreshTalkingLine();
 
-        // Al pasar a completa la ventana crece: que no quede fuera de la pantalla.
+        // Por si la ventana acaba de otro tamano al aplicarse el layout: que no quede fuera de la pantalla.
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(ScRadioKeepOnScreen));
+    }
+
+    // ---- posicion y escala de cada vista ----
+    private readonly ScRadioViewMemory _scRadioViews;
+
+    // Con la ventana minimizada, Width/Height valen lo de la ventana minimizada (160 x 28), no su tamano: lo que cuenta es
+    // RestoreBounds. Leer Width ahi hacia que la escala bajase a 1 (la vista completa de 1018 x 281 pasaba a 815 x 225).
+    private Rect ScRadioNormalBounds()
+    {
+        if (WindowState == WindowState.Normal) return new Rect(Left, Top, Width, Height);
+        var restore = RestoreBounds;
+        return restore.IsEmpty ? new Rect(Left, Top, Width, Height) : restore;
+    }
+
+    private (double Left, double Top) ScRadioCurrentPosition()
+    {
+        var bounds = ScRadioNormalBounds();
+        return (bounds.Left, bounds.Top);
+    }
+
+    // Escala de la ventana ahora: tamano normal entre la medida logica de la rejilla aplicada (igual que la conservaba
+    // ScRadioApplyLayout al cambiar de rejilla).
+    private double ScRadioCurrentScale()
+    {
+        return ScRadioWindowResize.KeepScale(false, ScRadioNormalBounds().Width, _logicalWidth);
+    }
+
+    private void ScRadioRememberCurrentView()
+    {
+        var (left, top) = ScRadioCurrentPosition();
+        _scRadioViews.Remember(_scRadioCompact, left, top, ScRadioCurrentScale());
+    }
+
+    // Pone la esquina de la ventana (la completa o la compacta que toque), recolocada dentro de la pantalla.
+    private void ScRadioPlace(double left, double top)
+    {
+        var bounds = ScRadioNormalBounds();
+        var (x, y) = ScRadioViewMemory.Clamp(left, top, bounds.Width, bounds.Height, SystemParameters.VirtualScreenLeft,
+            SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+        if (Math.Abs(x - Left) > 0.01) Left = x;
+        if (Math.Abs(y - Top) > 0.01) Top = y;
+    }
+
+    // La completa vive en AwacsX/AwacsY (como siempre); la compacta tiene sus propias claves. Vacio = nunca se guardo.
+    private ScRadioViewMemory ScRadioLoadViews()
+    {
+        double? Read(GlobalSettingsKeys key) =>
+            ScRadioViewMemory.ParseSaved(_globalSettings.GetPositionSetting(key).RawValue);
+
+        return new ScRadioViewMemory(
+            new ScRadioViewMemory.ViewSlot(Read(GlobalSettingsKeys.AwacsX), Read(GlobalSettingsKeys.AwacsY),
+                Read(GlobalSettingsKeys.ScRadioNormalScale)),
+            new ScRadioViewMemory.ViewSlot(Read(GlobalSettingsKeys.ScRadioCompactX),
+                Read(GlobalSettingsKeys.ScRadioCompactY), Read(GlobalSettingsKeys.ScRadioCompactScale)));
+    }
+
+    private void ScRadioSaveViews()
+    {
+        var normal = _scRadioViews.Normal;
+        if (normal.Left.HasValue && normal.Top.HasValue)
+        {
+            _globalSettings.SetPositionSetting(GlobalSettingsKeys.AwacsX, normal.Left.Value);
+            _globalSettings.SetPositionSetting(GlobalSettingsKeys.AwacsY, normal.Top.Value);
+        }
+
+        if (normal.Scale.HasValue)
+            _globalSettings.SetPositionSetting(GlobalSettingsKeys.ScRadioNormalScale, normal.Scale.Value);
+
+        var compact = _scRadioViews.Compact;
+        if (compact.Left.HasValue && compact.Top.HasValue)
+        {
+            _globalSettings.SetPositionSetting(GlobalSettingsKeys.ScRadioCompactX, compact.Left.Value);
+            _globalSettings.SetPositionSetting(GlobalSettingsKeys.ScRadioCompactY, compact.Top.Value);
+        }
+
+        if (compact.Scale.HasValue)
+            _globalSettings.SetPositionSetting(GlobalSettingsKeys.ScRadioCompactScale, compact.Scale.Value);
     }
 
     private void ScRadioKeepOnScreen()
@@ -409,11 +499,16 @@ public partial class AwaRadioOverlayWindow : Window
         return formatted.WidthIncludingTrailingWhitespace;
     }
 
-    private void ScRadioApplyLayout(ScRadioOverlayLayout layout, bool initial)
+    private void ScRadioApplyLayout(ScRadioOverlayLayout layout, bool initial, double? forcedScale = null)
     {
         // Escala a conservar = tamano pedido (Width, siempre valido; ActualWidth/ScaleValue valen 0 / 0.1 antes del primer
-        // layout) entre el ancho logico anterior; nunca por debajo de 1 (el minimo es la medida logica).
-        var scale = ScRadioWindowResize.KeepScale(initial, Width, _logicalWidth);
+        // layout) entre el ancho logico anterior; nunca por debajo de 1 (el minimo es la medida logica). Minimizada, el
+        // tamano pedido es el de RestoreBounds (ver ScRadioNormalBounds). Si la llama el cambio de vista o el arranque, la
+        // escala es la que recuerda esa vista (ScRadioViewMemory), acotada a lo que cabe en la pantalla.
+        var scale = forcedScale.HasValue
+            ? ScRadioViewMemory.FitScale(forcedScale.Value, layout.Width, layout.Height,
+                SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight)
+            : ScRadioWindowResize.KeepScale(initial, ScRadioNormalBounds().Width, _logicalWidth);
 
         // La rejilla completa que se recuerda no cambia por pasar a compacto.
         if (!layout.IsCompact) ScRadioLastVisible = (bool[])layout.Visible.Clone();
@@ -847,7 +942,9 @@ public partial class AwaRadioOverlayWindow : Window
         //force aspect ratio
         CalculateScale();
 
-        WindowState = WindowState.Normal;
+        // SC-Radio: solo se quita lo de maximizada; minimizada (escondida con el atajo o el boton) se queda como esta aunque
+        // cambie el tamano (cambio de vista, radios que aparecen o desaparecen): antes volvia a salir sola.
+        if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal;
     }
 
     private void CalculateScale()
