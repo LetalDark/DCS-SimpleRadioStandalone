@@ -19,7 +19,19 @@ public static class ScRadio
         return ResourceManager.GetString(name, CultureInfo.CurrentUICulture) ?? name;
     }
 
+    // SC-Radio: la pestana Controles va solo en castellano (decision del usuario: sin multilenguaje por ahora), sea cual
+    // sea el idioma de Windows. Sus textos viven solo en ScRadio.es.resx (claves Ctl*, KeyboardDevice) o, si ya existian
+    // en los dos idiomas, se leen siempre de ahi (GetEs). Si algun dia se traduce, volver a Get y anadir el ingles a ScRadio.resx.
+    private static readonly CultureInfo Spanish = new("es");
+
+    private static string GetEs(string name)
+    {
+        return ResourceManager.GetString(name, Spanish) ?? name;
+    }
+
     public static string SettingsTooltip => Get(nameof(SettingsTooltip));
+    public static string CompactTooltip => Get(nameof(CompactTooltip));
+    public static string NormalViewTooltip => Get(nameof(NormalViewTooltip));
     public static string RadioNotConnected => Get(nameof(RadioNotConnected));
     public static string RadioNoRadio => Get(nameof(RadioNoRadio));
     public static string ConnectTooltip => Get(nameof(ConnectTooltip));
@@ -65,25 +77,76 @@ public static class ScRadio
     public static string ErrorBanned => Get(nameof(ErrorBanned));
     public static string ErrorKicked => Get(nameof(ErrorKicked));
     public static string AudioDeviceFailed(string wanted, string kept) => string.Format(Get(nameof(AudioDeviceFailed)), wanted, kept);
-    public static string AwacsPanelToggle => Get(nameof(AwacsPanelToggle));
-    public static string CompactToggle => Get(nameof(CompactToggle));
-    public static string PinToggle => Get(nameof(PinToggle));
-    public static string MouseDevice => Get(nameof(MouseDevice));
-    public static string MouseButton(int number) => string.Format(Get(nameof(MouseButton)), number);
+    public static string AwacsPanelToggle => GetEs(nameof(AwacsPanelToggle));
+    public static string CompactToggle => GetEs(nameof(CompactToggle));
+    public static string PinToggle => GetEs(nameof(PinToggle));
+    // SC-Radio: textos de la pestana Controles (solo castellano; ver GetEs)
+    public static string CtlTab => GetEs(nameof(CtlTab));
+    public static string CtlRescan => GetEs(nameof(CtlRescan));
+    public static string CtlHeaderDevice => GetEs(nameof(CtlHeaderDevice));
+    public static string CtlHeaderButton => GetEs(nameof(CtlHeaderButton));
+    public static string CtlSet => GetEs(nameof(CtlSet));
+    public static string CtlClear => GetEs(nameof(CtlClear));
+    public static string CtlNone => GetEs(nameof(CtlNone));
+    public static string CtlPress => GetEs(nameof(CtlPress));
+    public static string KeyboardDevice => GetEs(nameof(KeyboardDevice));
+    public static string XboxDevice => GetEs(nameof(XboxDevice));
+    public static string KeyCtrl => GetEs(nameof(KeyCtrl));
+    public static string KeyAlt => GetEs(nameof(KeyAlt));
+    public static string KeyShift => GetEs(nameof(KeyShift));
+    public static string KeyAltGr => GetEs(nameof(KeyAltGr));
+    public static string KeyCtrlRight => GetEs(nameof(KeyCtrlRight));
+    public static string KeyShiftRight => GetEs(nameof(KeyShiftRight));
+    public static string CtlRescanTitle => GetEs(nameof(CtlRescanTitle));
+    public static string CtlRescanText => GetEs(nameof(CtlRescanText));
+    public static string CtlDeviceErrorTitle => GetEs(nameof(CtlDeviceErrorTitle));
+    public static string CtlPtt => GetEs(nameof(CtlPtt));
+    public static string CtlIntercom => GetEs(nameof(CtlIntercom));
+    public static string CtlIntercomPtt => GetEs(nameof(CtlIntercomPtt));
+    public static string CtlUp100 => GetEs(nameof(CtlUp100));
+    public static string CtlUp10 => GetEs(nameof(CtlUp10));
+    public static string CtlUp1 => GetEs(nameof(CtlUp1));
+    public static string CtlUp01 => GetEs(nameof(CtlUp01));
+    public static string CtlUp001 => GetEs(nameof(CtlUp001));
+    public static string CtlUp0001 => GetEs(nameof(CtlUp0001));
+    public static string CtlDown100 => GetEs(nameof(CtlDown100));
+    public static string CtlDown10 => GetEs(nameof(CtlDown10));
+    public static string CtlDown1 => GetEs(nameof(CtlDown1));
+    public static string CtlDown01 => GetEs(nameof(CtlDown01));
+    public static string CtlDown001 => GetEs(nameof(CtlDown001));
+    public static string CtlDown0001 => GetEs(nameof(CtlDown0001));
+    public static string CtlToggleGuard => GetEs(nameof(CtlToggleGuard));
+    public static string CtlNextRadio => GetEs(nameof(CtlNextRadio));
+    public static string CtlPreviousRadio => GetEs(nameof(CtlPreviousRadio));
+    public static string CtlToggleEncryption => GetEs(nameof(CtlToggleEncryption));
+    public static string CtlEncryptionUp => GetEs(nameof(CtlEncryptionUp));
+    public static string CtlEncryptionDown => GetEs(nameof(CtlEncryptionDown));
+    public static string CtlChannelUp => GetEs(nameof(CtlChannelUp));
+    public static string CtlChannelDown => GetEs(nameof(CtlChannelDown));
+    public static string CtlTransponderIdent => GetEs(nameof(CtlTransponderIdent));
+    public static string CtlTransponderPower => GetEs(nameof(CtlTransponderPower));
+    public static string CtlVolumeUp => GetEs(nameof(CtlVolumeUp));
+    public static string CtlVolumeDown => GetEs(nameof(CtlVolumeDown));
+    public static string CtlOverlay => GetEs(nameof(CtlOverlay));
+    public static string CtlDeviceErrorText(string device) => string.Format(GetEs(nameof(CtlDeviceErrorText)), device);
+    public static string MouseDevice => GetEs(nameof(MouseDevice));
+    public static string MouseButton(int number) => string.Format(GetEs(nameof(MouseButton)), number);
 
     // SC-Radio: textos de joystick, seta y mando Xbox en la pestana Controls (formato en Utils/ScRadioInputNames.cs)
     public static Utils.ScRadioInputLabels InputLabels => new()
     {
-        Button = Get("InputButton"),
-        Pov = Get("InputPov"),
-        Dpad = Get("InputDpad"),
-        Up = Get("InputDirUp"),
-        Down = Get("InputDirDown"),
-        Left = Get("InputDirLeft"),
-        Right = Get("InputDirRight"),
-        Centre = Get("InputDirCentre"),
-        StickLeft = Get("InputStickLeft"),
-        StickRight = Get("InputStickRight")
+        Button = GetEs("InputButton"),
+        Pov = GetEs("InputPov"),
+        Dpad = GetEs("InputDpad"),
+        Up = GetEs("InputDirUp"),
+        Down = GetEs("InputDirDown"),
+        Left = GetEs("InputDirLeft"),
+        Right = GetEs("InputDirRight"),
+        Centre = GetEs("InputDirCentre"),
+        StickLeft = GetEs("InputStickLeft"),
+        StickRight = GetEs("InputStickRight"),
+        Back = GetEs("InputBack"),
+        Start = GetEs("InputStart")
     };
 
     /// <summary>

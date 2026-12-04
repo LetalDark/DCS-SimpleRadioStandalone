@@ -32,6 +32,8 @@
     <ItemGroup>
         <!-- SC-Radio: formateo de joystick, seta y mando Xbox de la pestana Controls (puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioInputNames.cs" Link="Input\ScRadioInputNames.cs" />
+        <!-- SC-Radio: atajos con combinacion de la pestana Controles (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioChord.cs" Link="Input\ScRadioChord.cs" />
     </ItemGroup>
     <Choose>
         <When Condition="'$(VisualStudioVersion)' == '10.0' And '$(IsCodedUITest)' == 'True'">
@@ -60,8 +62,15 @@
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioCompactView.cs" Link="Utils\ScRadioCompactView.cs" />
         <!-- SC-Radio: "Fijar radio" (interruptor que congela la radio seleccionada; puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioPin.cs" Link="Utils\ScRadioPin.cs" />
+        <!-- SC-Radio: flanco de subida del atajo Mostrar/ocultar panel (una accion por pulsacion; puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioRisingEdge.cs" Link="Utils\ScRadioRisingEdge.cs" />
         <!-- SC-Radio: porcentaje e icono del volumen de cada radio del panel (puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioVolumeDisplay.cs" Link="Utils\ScRadioVolumeDisplay.cs" />
         <Compile Include="..\DCS-SR-Client\UI\ClientWindow\AwacsRadioOverlayWindow\ScRadioOverlayLayout.cs" Link="Utils\ScRadioOverlayLayout.cs" />
+        <!-- SC-Radio: posicion y escala que recuerda cada vista (completa / compacta) del panel AWACS (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioViewMemory.cs" Link="Utils\ScRadioViewMemory.cs" />
+        <!-- SC-Radio: que radios del panel AWACS existen segun la lista de radios EAM, y donde queda la ventana al cambiar de tamano (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioEamRadios.cs" Link="Utils\ScRadioEamRadios.cs" />
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioWindowAnchor.cs" Link="Utils\ScRadioWindowAnchor.cs" />
     </ItemGroup>
 </Project>

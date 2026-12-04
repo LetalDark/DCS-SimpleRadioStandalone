@@ -9,80 +9,45 @@
     d:DesignWidth="500"
     mc:Ignorable="d">
 
-    <Grid>
+    <!-- SC-Radio: una sola fila por accion. "Dispositivo" y "Boton" muestran el atajo entero ("Alt + 1"); la combinacion
+         se captura de una vez (el "Modifier X" de upstream sigue guardandose, pero ya no es otra fila).
+         Las columnas deben coincidir con las de la cabecera de InputSettings.xaml. -->
+    <!-- MinHeight: un nombre largo (p. ej. "Activar/desactivar frecuencia de guardia") baja a dos lineas y solo esa fila crece -->
+    <Grid MinHeight="30">
 
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="1*" />
-            <ColumnDefinition Width="160" />
-            <!-- SC-Radio: 130 y no 80, para que quepa "POV 2 arriba dcha." -->
-            <ColumnDefinition Width="130" />
-            <ColumnDefinition Width="50" />
-            <ColumnDefinition Width="50" />
+            <!-- 185 fijo (no 1*): el ScrollViewer mide sin limite de ancho y una columna 1* creceria con el nombre mas largo -->
+            <ColumnDefinition Width="185" />
+            <ColumnDefinition Width="120" />
+            <ColumnDefinition Width="175" />
+            <ColumnDefinition Width="64" />
+            <ColumnDefinition Width="64" />
         </Grid.ColumnDefinitions>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="30" />
-            <RowDefinition Height="30" />
-
-        </Grid.RowDefinitions>
 
         <Label x:Name="DeviceLabel"
-               Grid.Row="0"
                Grid.Column="0"
                VerticalContentAlignment="Center"
                Content="Control" />
         <TextBox x:Name="Device"
-                 Grid.Row="0"
                  Grid.Column="1"
                  TextAlignment="Center"
                  IsEnabled="False"
-                 Text="{x:Static p:Resources.InputTextNone}" />
+                 ToolTipService.ShowOnDisabled="True"
+                 Text="{x:Static p:ScRadio.CtlNone}" />
         <TextBox x:Name="DeviceText"
-                 Grid.Row="0"
                  Grid.Column="2"
-
                  IsEnabled="False"
-                 Text="{x:Static p:Resources.InputTextNone}"
+                 ToolTipService.ShowOnDisabled="True"
+                 Text="{x:Static p:ScRadio.CtlNone}"
                  TextAlignment="Center" />
         <Button x:Name="DeviceButton"
-                Grid.Row="0"
                 Grid.Column="3"
                 Click="Device_Click"
-                Content="{x:Static p:Resources.DeviceSet}" />
+                Content="{x:Static p:ScRadio.CtlSet}" />
         <Button x:Name="DeviceClear"
-                Grid.Row="0"
                 Grid.Column="4"
                 Click="DeviceClear_Click"
-                Content="{x:Static p:Resources.DeviceClear}" />
-
-        <Label x:Name="ModifierLabel"
-               Grid.Row="1"
-               Grid.Column="0"
-               VerticalContentAlignment="Center"
-               Content="Control" />
-        <TextBox x:Name="ModifierDevice"
-                 Grid.Row="1"
-                 Grid.Column="1"
-                 VerticalContentAlignment="Center"
-                 IsEnabled="False"
-                 Text="{x:Static p:Resources.InputTextNone}"
-                 TextAlignment="Center" />
-        <TextBox x:Name="ModifierText"
-                 Grid.Row="1"
-                 Grid.Column="2"
-                 VerticalContentAlignment="Center"
-                 IsEnabled="False"
-                 Text="{x:Static p:Resources.InputTextNone}"
-                 TextAlignment="Center" />
-        <Button x:Name="ModifierButton"
-                Grid.Row="1"
-                Grid.Column="3"
-                Click="Modifier_Click"
-                Content="{x:Static p:Resources.DeviceSet}" />
-        <Button x:Name="ModifierButtonClear"
-                Grid.Row="1"
-                Grid.Column="4"
-                Click="ModifierClear_Click"
-                Content="{x:Static p:Resources.DeviceClear}" />
+                Content="{x:Static p:ScRadio.CtlClear}" />
 
     </Grid>
 

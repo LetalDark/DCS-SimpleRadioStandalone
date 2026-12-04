@@ -16,6 +16,12 @@
   <data name="SettingsTooltip" xml:space="preserve">
     <value>Ajustes</value>
   </data>
+  <data name="CompactTooltip" xml:space="preserve">
+    <value>Compactar</value>
+  </data>
+  <data name="NormalViewTooltip" xml:space="preserve">
+    <value>Vista normal</value>
+  </data>
   <data name="RadioNotConnected" xml:space="preserve">
     <value>No conectado</value>
   </data>
@@ -198,5 +204,155 @@
   </data>
   <data name="ErrorKicked" xml:space="preserve">
     <value>Expulsado del servidor</value>
+  </data>
+  <data name="CtlTab" xml:space="preserve">
+    <value>Controles</value>
+  </data>
+  <data name="CtlRescan" xml:space="preserve">
+    <value>Buscar dispositivos</value>
+  </data>
+  <data name="CtlHeaderDevice" xml:space="preserve">
+    <value>Dispositivo</value>
+  </data>
+  <data name="CtlHeaderButton" xml:space="preserve">
+    <value>Botón</value>
+  </data>
+  <data name="CtlSet" xml:space="preserve">
+    <value>Asignar</value>
+  </data>
+  <data name="CtlClear" xml:space="preserve">
+    <value>Borrar</value>
+  </data>
+  <data name="CtlNone" xml:space="preserve">
+    <value>Ninguno</value>
+  </data>
+  <data name="CtlPress" xml:space="preserve">
+    <value>Pulsa y suelta</value>
+  </data>
+  <data name="KeyboardDevice" xml:space="preserve">
+    <value>Teclado</value>
+  </data>
+  <data name="CtlRescanTitle" xml:space="preserve">
+    <value>Dispositivos</value>
+  </data>
+  <data name="CtlRescanText" xml:space="preserve">
+    <value>Dispositivos de entrada actualizados.</value>
+  </data>
+  <data name="CtlDeviceErrorTitle" xml:space="preserve">
+    <value>Error de dispositivo</value>
+  </data>
+  <data name="CtlDeviceErrorText" xml:space="preserve">
+    <value>No se puede leer {0}. Sus controles no funcionan hasta que pulses &quot;Buscar dispositivos&quot; en Controles.</value>
+  </data>
+  <data name="CtlPtt" xml:space="preserve">
+    <value>Pulsar para hablar (PTT)</value>
+  </data>
+  <data name="CtlIntercom" xml:space="preserve">
+    <value>Seleccionar intercom</value>
+  </data>
+  <data name="CtlIntercomPtt" xml:space="preserve">
+    <value>Seleccionar intercom y PTT</value>
+  </data>
+  <data name="CtlUp100" xml:space="preserve">
+    <value>Subir 100 MHz</value>
+  </data>
+  <data name="CtlUp10" xml:space="preserve">
+    <value>Subir 10 MHz</value>
+  </data>
+  <data name="CtlUp1" xml:space="preserve">
+    <value>Subir 1 MHz</value>
+  </data>
+  <data name="CtlUp01" xml:space="preserve">
+    <value>Subir 0.1 MHz</value>
+  </data>
+  <data name="CtlUp001" xml:space="preserve">
+    <value>Subir 0.01 MHz</value>
+  </data>
+  <data name="CtlUp0001" xml:space="preserve">
+    <value>Subir 0.001 MHz</value>
+  </data>
+  <data name="CtlDown100" xml:space="preserve">
+    <value>Bajar 100 MHz</value>
+  </data>
+  <data name="CtlDown10" xml:space="preserve">
+    <value>Bajar 10 MHz</value>
+  </data>
+  <data name="CtlDown1" xml:space="preserve">
+    <value>Bajar 1 MHz</value>
+  </data>
+  <data name="CtlDown01" xml:space="preserve">
+    <value>Bajar 0.1 MHz</value>
+  </data>
+  <data name="CtlDown001" xml:space="preserve">
+    <value>Bajar 0.01 MHz</value>
+  </data>
+  <data name="CtlDown0001" xml:space="preserve">
+    <value>Bajar 0.001 MHz</value>
+  </data>
+  <data name="CtlToggleGuard" xml:space="preserve">
+    <value>Activar/desactivar frecuencia de guardia</value>
+  </data>
+  <data name="CtlNextRadio" xml:space="preserve">
+    <value>Radio siguiente</value>
+  </data>
+  <data name="CtlPreviousRadio" xml:space="preserve">
+    <value>Radio anterior</value>
+  </data>
+  <data name="CtlToggleEncryption" xml:space="preserve">
+    <value>Activar/desactivar cifrado</value>
+  </data>
+  <data name="CtlEncryptionUp" xml:space="preserve">
+    <value>Subir clave de cifrado</value>
+  </data>
+  <data name="CtlEncryptionDown" xml:space="preserve">
+    <value>Bajar clave de cifrado</value>
+  </data>
+  <data name="CtlChannelUp" xml:space="preserve">
+    <value>Canal siguiente</value>
+  </data>
+  <data name="CtlChannelDown" xml:space="preserve">
+    <value>Canal anterior</value>
+  </data>
+  <data name="CtlTransponderIdent" xml:space="preserve">
+    <value>Transpondedor IDENT</value>
+  </data>
+  <data name="CtlTransponderPower" xml:space="preserve">
+    <value>Encender/apagar transpondedor</value>
+  </data>
+  <data name="CtlVolumeUp" xml:space="preserve">
+    <value>Subir volumen de la radio</value>
+  </data>
+  <data name="CtlVolumeDown" xml:space="preserve">
+    <value>Bajar volumen de la radio</value>
+  </data>
+  <data name="CtlOverlay" xml:space="preserve">
+    <value>Mostrar/ocultar overlay</value>
+  </data>
+  <data name="InputBack" xml:space="preserve">
+    <value>Atrás</value>
+  </data>
+  <data name="InputStart" xml:space="preserve">
+    <value>Inicio</value>
+  </data>
+  <data name="XboxDevice" xml:space="preserve">
+    <value>Mando Xbox</value>
+  </data>
+  <data name="KeyCtrl" xml:space="preserve">
+    <value>Ctrl</value>
+  </data>
+  <data name="KeyAlt" xml:space="preserve">
+    <value>Alt</value>
+  </data>
+  <data name="KeyShift" xml:space="preserve">
+    <value>Mayús</value>
+  </data>
+  <data name="KeyAltGr" xml:space="preserve">
+    <value>Alt Gr</value>
+  </data>
+  <data name="KeyCtrlRight" xml:space="preserve">
+    <value>Ctrl der.</value>
+  </data>
+  <data name="KeyShiftRight" xml:space="preserve">
+    <value>Mayús der.</value>
   </data>
 </root>

@@ -62,7 +62,6 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     private RadioOverlayWindow.RadioOverlayWindow _singleRadioOverlay;
 
-    private long lastAwacsToggleTime;
     private long lastRadioToggleTime;
 
     public MainWindowViewModel()
@@ -482,13 +481,10 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     public Task HandleAsync(ToogleAwacsRadioOverlayMessage message, CancellationToken cancellationToken)
     {
-        if (TimeSpan.FromTicks(DateTime.Now.Ticks - lastAwacsToggleTime).TotalMilliseconds > OVERLAY_DEBOUNCE)
-        {
-            lastAwacsToggleTime = DateTime.Now.Ticks;
-            //Debounce
-            // Even though it should be the UI thread - it wasnt working so this forces the UI / STA thread
-            App.Current.Dispatcher.Invoke(DispatcherPriority.Normal, new Action(MultiRadioOverlay));
-        }
+        // SC-Radio: sin filtro de 500 ms (OVERLAY_DEBOUNCE): el atajo ya llega una vez por pulsacion (InputDeviceManager,
+        // flanco de subida) y cada pulsacion tiene que responder.
+        // Even though it should be the UI thread - it wasnt working so this forces the UI / STA thread
+        App.Current.Dispatcher.Invoke(DispatcherPriority.Normal, new Action(MultiRadioOverlay));
 
         return Task.CompletedTask;
     }
@@ -812,7 +808,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
     public void ScRadioShowRadioPanel()
     {
         if (_awacsRadioOverlay == null) CreateAwacsRadioOverlay();
-        else _awacsRadioOverlay.ScRadioShowPanel();
+        else _awacsRadioOverlay.ScRadioShowPanel(true);
     }
 
     private void CreateAwacsRadioOverlay()
