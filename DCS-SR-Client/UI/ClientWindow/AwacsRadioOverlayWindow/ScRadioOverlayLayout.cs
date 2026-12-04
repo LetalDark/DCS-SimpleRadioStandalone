@@ -26,10 +26,14 @@ internal readonly struct ScRadioOverlayLayout : IEquatable<ScRadioOverlayLayout>
     public const double RadioGap = 3;
     public const double MaxRadioWidth = 190;
 
-    // Vista compacta: ancho fijo (lo que mide el intercom, 310, con aire) y una linea de 20 bajo la tarjeta ("Hablan en ...").
-    // Se reserva siempre, para que la ventana no salte cuando aparece o desaparece el texto.
-    public const double CompactWidth = 320;
-    public const double CompactLineHeight = 20;
+    // Vista compacta: la ventana se ajusta a la celda de la radio, sin margen de mas: barra de titulo (20) + celda (85, la
+    // misma de la vista completa) + una linea ("Hablan en ...") pegada debajo. El ancho (185) es lo que necesita la barra de
+    // titulo con el titulo, ajustes, minimizar y cerrar; la radio se ensancha a la columna menos 3 px como en la completa
+    // (182). La linea se reserva siempre, para que la ventana no salte cuando aparece o desaparece el texto.
+    // El intercom (tira de 310 x 35, sus medidas de siempre) tiene su propio tamano: no cabe en 185.
+    public const double CompactWidth = 185;
+    public const double CompactLineHeight = 17;
+    public const double CompactIntercomWidth = 310;
 
     /// <summary>Tamano por defecto (sin tamano propio del usuario) = este factor sobre la medida logica. Pedido: +25 %.</summary>
     public const double DefaultScale = 1.25;
@@ -40,7 +44,8 @@ internal readonly struct ScRadioOverlayLayout : IEquatable<ScRadioOverlayLayout>
 
     /// <summary>
     ///     Vista compacta: solo la radio <paramref name="shownId" /> (1..10) o el intercom (0). Una sola celda,
-    ///     <see cref="CompactWidth" /> de ancho y una linea debajo en vez de la fila del intercom.
+    ///     <see cref="CompactWidth" /> de ancho (el intercom, <see cref="CompactIntercomWidth" />) y una linea debajo en vez
+    ///     de la fila del intercom.
     /// </summary>
     public static ScRadioOverlayLayout ForCompact(int shownId)
     {
@@ -66,8 +71,8 @@ internal readonly struct ScRadioOverlayLayout : IEquatable<ScRadioOverlayLayout>
             Count = 1;
             Rows = 1;
             Columns = 1;
-            Width = CompactWidth;
-            Height = TitleHeight + CellHeight + CompactLineHeight;
+            Width = compactShownId == 0 ? CompactIntercomWidth : CompactWidth;
+            Height = TitleHeight + (compactShownId == 0 ? BottomHeight : CellHeight) + CompactLineHeight;
         }
         else
         {

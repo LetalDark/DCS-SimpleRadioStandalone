@@ -392,6 +392,7 @@ public partial class AwaRadioOverlayWindow : Window
 
         // La rejilla completa que se recuerda no cambia por pasar a compacto.
         if (!layout.IsCompact) ScRadioLastVisible = (bool[])layout.Visible.Clone();
+        var touchesCompact = layout.IsCompact || (_scRadioApplied.Visible != null && _scRadioApplied.IsCompact);
         _scRadioApplied = layout;
         _logicalWidth = layout.Width;
         _aspectRatio = layout.AspectRatio;
@@ -428,12 +429,20 @@ public partial class AwaRadioOverlayWindow : Window
         MinWidth = layout.Width;
         MinHeight = layout.Height;
 
+        var targetWidth = layout.Width * scale;
+        var targetHeight = layout.Height * scale;
+        if (!touchesCompact)
+        {
+            // Vista completa: igual que antes de la compacta (ni un pixel de diferencia).
+            Width = targetWidth;
+            Height = targetHeight;
+            return;
+        }
+
         // Con una proporcion nueva (completa <-> compacta) Windows aplica el ancho y el alto en pasos separados, y el primero
         // llega a OnRenderSizeChanged con el otro valor aun viejo: la correccion de aspecto deshacia el cambio y la ventana
         // se quedaba con un alto equivocado (visto al pasar a compacta: 719x281 en vez de 400x156). Mientras se aplica no se
         // corrige el aspecto; cuando acaba se vuelve a pedir el tamano.
-        var targetWidth = layout.Width * scale;
-        var targetHeight = layout.Height * scale;
         _scRadioApplyingLayout = true;
         Width = targetWidth;
         Height = targetHeight;
@@ -447,7 +456,8 @@ public partial class AwaRadioOverlayWindow : Window
 
     private bool _scRadioApplyingLayout;
 
-    // Lo que cambia de la ventana entre completa y compacta: barra de titulo reducida (sin titulo, hueco ni nick), sin la
+    // Lo que cambia de la ventana entre completa y compacta: barra de titulo reducida (titulo, ajustes, minimizar y cerrar; sin
+    // hueco, icono de conexion, estado ni nick), sin la
     // fila de abajo (opacidad y simultaneo), con la linea "Hablan en" (alto reservado) y, si la mostrada es el intercom,
     // la tira del intercom en el sitio de la tarjeta.
     private void ScRadioApplyCompactParts(ScRadioOverlayLayout layout)
@@ -456,9 +466,7 @@ public partial class AwaRadioOverlayWindow : Window
         var intercomShown = compact && layout.CompactShownId == 0;
 
         ScRadioTitleHole.Width = new GridLength(compact ? 0 : 127);
-        ControlText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        ScRadioNickPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        ScRadioStatusButton.MaxWidth = compact ? 150 : 260;
+        ScRadioTitleStatusPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
 
         ScRadioBottomRow.Height = new GridLength(compact ? 0 : 35);
         ScRadioLineRow.Height = new GridLength(compact ? ScRadioOverlayLayout.CompactLineHeight : 0);

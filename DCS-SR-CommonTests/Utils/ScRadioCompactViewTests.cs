@@ -225,8 +225,9 @@ public class ScRadioCompactViewTests
             var layout = ScRadioOverlayLayout.ForCompact(id);
             Assert.IsTrue(layout.IsCompact);
             Assert.AreEqual(id, layout.CompactShownId);
-            Assert.AreEqual(ScRadioOverlayLayout.CompactWidth, layout.Width);
-            Assert.AreEqual(20 + 85 + ScRadioOverlayLayout.CompactLineHeight, layout.Height);
+            // la radio: ancho fijo y la celda de 85 de la vista completa; el intercom: su tira de 310 x 35
+            Assert.AreEqual(id == 0 ? ScRadioOverlayLayout.CompactIntercomWidth : ScRadioOverlayLayout.CompactWidth, layout.Width);
+            Assert.AreEqual(20 + (id == 0 ? 35 : 85) + ScRadioOverlayLayout.CompactLineHeight, layout.Height);
             Assert.AreEqual(1, layout.Columns);
             Assert.AreEqual(1, layout.Rows);
         }
@@ -235,11 +236,17 @@ public class ScRadioCompactViewTests
     [TestMethod]
     public void Window_does_not_jump_between_radios_or_with_the_line()
     {
-        // mismo tamano para cualquier radio mostrada, incluido el intercom (el alto de la linea va siempre reservado)
+        // mismo tamano para cualquier radio mostrada (el alto de la linea va siempre reservado); el intercom tiene el suyo
         var one = ScRadioOverlayLayout.ForCompact(1);
         var intercom = ScRadioOverlayLayout.ForCompact(0);
-        Assert.AreEqual(one.Width, intercom.Width);
-        Assert.AreEqual(one.Height, intercom.Height);
+        Assert.AreEqual(one.Width, ScRadioOverlayLayout.ForCompact(10).Width);
+        Assert.AreEqual(one.Height, ScRadioOverlayLayout.ForCompact(10).Height);
+        Assert.AreEqual(185, one.Width);
+        Assert.AreEqual(122, one.Height);
+        // la radio se ensancha a la columna menos 3 px, como en la vista completa
+        Assert.AreEqual(182, one.RadioWidth);
+        Assert.AreEqual(310, intercom.Width);
+        Assert.AreEqual(72, intercom.Height);
         // una sola celda visible, la mostrada
         Assert.AreEqual(1, one.Count);
         Assert.IsTrue(one.Visible[0]);
