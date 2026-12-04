@@ -26,6 +26,21 @@ public partial class IntercomControlGroup : UserControl
         InitializeComponent();
         IntercomValue = ScRadioStepper.IntercomMin;
         IntercomNumberSpinner.IsEnabledChanged += (_, _) => IntercomNumberText.Opacity = IntercomNumberSpinner.IsEnabled ? 1 : 0.55;
+
+        // SC-Radio: altavoz y porcentaje a la derecha de la barra, como en las tarjetas de radio; siguen a la barra (la mueva el
+        // usuario o el estado)
+        RadioVolume.ValueChanged += (_, e) => ScRadioShowVolume(e.NewValue);
+        ScRadioShowVolume(RadioVolume.Value);
+    }
+
+    private void ScRadioShowVolume(double sliderValue)
+    {
+        var percent = ScRadioVolumeDisplay.ToPercent(sliderValue);
+        var glyph = ScRadioVolumeDisplay.GlyphFor(ScRadioVolumeDisplay.IconFor(percent));
+        if (RadioVolumeIcon.Text != glyph) RadioVolumeIcon.Text = glyph;
+
+        var text = ScRadioVolumeDisplay.PercentText(percent);
+        if (RadioVolumePercent.Text != text) RadioVolumePercent.Text = text;
     }
 
     // SC-Radio: al fijarlo (desde el estado, no por un clic) solo se repinta el display y se apagan las flechas del limite;
