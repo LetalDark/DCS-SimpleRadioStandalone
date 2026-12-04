@@ -16,6 +16,12 @@
   <data name="SettingsTooltip" xml:space="preserve">
     <value>Ajustes</value>
   </data>
+  <data name="CompactTooltip" xml:space="preserve">
+    <value>Compactar</value>
+  </data>
+  <data name="NormalViewTooltip" xml:space="preserve">
+    <value>Vista normal</value>
+  </data>
   <data name="RadioNotConnected" xml:space="preserve">
     <value>No conectado</value>
   </data>

@@ -219,6 +219,29 @@
             <StackPanel Grid.Column="4"
                         HorizontalAlignment="Right"
                         Orientation="Horizontal">
+                <!--  SC-Radio: alterna vista normal / compacta (lo mismo que el atajo de Controles). Dos iconos de 4 flechas
+                      dibujados con el mismo trazo que el resto: hacia dentro = compactar, hacia fuera = volver a la normal  -->
+                <Button x:Name="ScRadioCompactButton"
+                        Height="15"
+                        Margin="0,0,2,0"
+                        VerticalAlignment="Center"
+                        Click="ScRadioCompactButton_Click"
+                        Focusable="False"
+                        Style="{StaticResource ScMfd.Button}">
+                    <Button.Content>
+                        <Grid Width="10" Height="10">
+                            <Path x:Name="ScRadioCompactIconIn"
+                                  Data="M0.5,4 H4 V0.5 M0.5,0.5 L4,4 M6,0.5 V4 H9.5 M9.5,0.5 L6,4 M0.5,6 H4 V9.5 M0.5,9.5 L4,6 M6,9.5 V6 H9.5 M9.5,9.5 L6,6"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                  StrokeThickness="0.8" />
+                            <Path x:Name="ScRadioCompactIconOut"
+                                  Data="M0.5,3.5 V0.5 H3.5 M0.5,0.5 L4,4 M6.5,0.5 H9.5 V3.5 M9.5,0.5 L6,4 M0.5,6.5 V9.5 H3.5 M0.5,9.5 L4,6 M6.5,9.5 H9.5 V6.5 M9.5,9.5 L6,6"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                  StrokeThickness="0.8"
+                                  Visibility="Collapsed" />
+                        </Grid>
+                    </Button.Content>
+                </Button>
                 <!--  SC-Radio: boton de ajustes (abre la ventana principal de SRS)  -->
                 <Button x:Name="ScRadioSettingsButton"
                         Height="15"

@@ -30,6 +30,8 @@ public static class ScRadio
     }
 
     public static string SettingsTooltip => Get(nameof(SettingsTooltip));
+    public static string CompactTooltip => Get(nameof(CompactTooltip));
+    public static string NormalViewTooltip => Get(nameof(NormalViewTooltip));
     public static string RadioNotConnected => Get(nameof(RadioNotConnected));
     public static string RadioNoRadio => Get(nameof(RadioNoRadio));
     public static string ConnectTooltip => Get(nameof(ConnectTooltip));

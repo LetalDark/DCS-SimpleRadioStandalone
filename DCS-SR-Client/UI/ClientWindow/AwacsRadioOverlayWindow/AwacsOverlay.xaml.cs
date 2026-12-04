@@ -259,6 +259,12 @@ public partial class AwaRadioOverlayWindow : Window
     }
 
     // SC-Radio: boton de ajustes, alterna la ventana principal de SRS (visible -> oculta, si no -> abre).
+    // SC-Radio: boton de la barra de titulo, lo mismo que el atajo (ScRadioToggleCompact guarda la posicion de cada vista).
+    private void ScRadioCompactButton_Click(object sender, RoutedEventArgs e)
+    {
+        ScRadioToggleCompact();
+    }
+
     private void Button_Settings(object sender, RoutedEventArgs e)
     {
         if (Application.Current.MainWindow is not MainWindow main) return;
@@ -670,6 +676,11 @@ public partial class AwaRadioOverlayWindow : Window
         // compacta: el titulo con 12 px de margen a la izquierda (el hueco de 127 es para la bandera de la vista completa)
         ScRadioTitleHole.Width = new GridLength(compact ? 12 : 127);
         ScRadioTitleStatusPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+
+        // el boton de la barra: flechas hacia fuera (y "Vista normal") en la compacta, hacia dentro (y "Compactar") en la normal
+        ScRadioCompactIconIn.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ScRadioCompactIconOut.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        ScRadioCompactButton.ToolTip = compact ? Properties.ScRadio.NormalViewTooltip : Properties.ScRadio.CompactTooltip;
 
         ScRadioBottomRow.Height = new GridLength(compact ? 0 : 35);
         ScRadioLineRow.Height = new GridLength(compact ? ScRadioOverlayLayout.CompactLineHeight : 0);
