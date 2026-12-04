@@ -201,4 +201,10 @@
   <data name="ErrorKicked" xml:space="preserve">
     <value>Removed from the server</value>
   </data>
+  <data name="InputBack" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="InputStart" xml:space="preserve">
+    <value>Start</value>
+  </data>
 </root>

@@ -1,4 +1,6 @@
-﻿using System.Threading;
+﻿using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -6,6 +8,7 @@ using Caliburn.Micro;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Singletons;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Singletons;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Settings;
+using Ciribob.DCS.SimpleRadio.Standalone.Common.Settings.Input;
 using SharpDX.DirectInput;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.InputSettingsControl;
@@ -68,46 +71,41 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
     public void LoadInputSettings()
     {
         DeviceLabel.Content = InputName;
-        ModifierLabel.Content = InputName + " " + Properties.Resources.InputModifier;
-        ModifierBinding = (InputBinding)(int)ControlInputBinding + 100; //add 100 gets the enum of the modifier
+        ModifierBinding = Utils.ScRadioChord.ModifierOf(ControlInputBinding); //add 100 gets the enum of the modifier
 
         var currentInputProfile = GlobalSettingsStore.Instance.ProfileSettingsStore.GetCurrentInputProfile();
 
-        if (currentInputProfile != null)
-        {
-            var devices = currentInputProfile;
-            if (currentInputProfile.ContainsKey(ControlInputBinding))
-            {
-                var button = devices[ControlInputBinding].Button;
-                DeviceText.Text =
-                    GetDeviceText(button, devices[ControlInputBinding].ButtonValue, devices[ControlInputBinding].DeviceName, devices[ControlInputBinding].InstanceGuid);
-                Device.Text = GetDeviceName(devices[ControlInputBinding].DeviceName, devices[ControlInputBinding].InstanceGuid);
-            }
-            else
-            {
-                DeviceText.Text = Properties.Resources.InputTextNone;
-                Device.Text = Properties.Resources.InputTextNone;
-            }
+        // SC-Radio: la accion y su "Modifier" se muestran juntos en una sola fila
+        if (currentInputProfile != null) ShowChord(Utils.ScRadioChord.FromProfile(currentInputProfile, ControlInputBinding));
+    }
 
-            if (currentInputProfile.ContainsKey(ModifierBinding))
-            {
-                var button = devices[ModifierBinding].Button;
-                ModifierText.Text =
-                    GetDeviceText(button, devices[ModifierBinding].ButtonValue, devices[ModifierBinding].DeviceName, devices[ModifierBinding].InstanceGuid);
-                ModifierDevice.Text = GetDeviceName(devices[ModifierBinding].DeviceName, devices[ModifierBinding].InstanceGuid);
-            }
-            else
-            {
-                ModifierText.Text = Properties.Resources.InputTextNone;
-                ModifierDevice.Text = Properties.Resources.InputTextNone;
-            }
+    // SC-Radio: "Alt + 1" en la columna Boton y el dispositivo en la columna Dispositivo ("Teclado", o "Joystick + Teclado")
+    private void ShowChord(IReadOnlyList<InputDevice> chord)
+    {
+        if (chord.Count == 0)
+        {
+            Device.Text = Properties.ScRadio.CtlNone;
+            DeviceText.Text = Properties.ScRadio.CtlNone;
         }
+        else
+        {
+            Device.Text = Utils.ScRadioChord.JoinDevices(chord.Select(d =>
+                (d.InstanceGuid, GetDeviceName(d.DeviceName, d.InstanceGuid))));
+            DeviceText.Text = Utils.ScRadioChord.JoinButtons(chord.Select(d =>
+                GetDeviceText(d.Button, d.ButtonValue, d.DeviceName, d.InstanceGuid)));
+        }
+
+        // las cajas estan desactivadas y pueden cortar el texto: el texto entero, en el cuadro emergente
+        Device.ToolTip = Device.Text;
+        DeviceText.ToolTip = DeviceText.Text;
     }
 
     // SC-Radio: solo cambia lo que se muestra; el nombre guardado en el perfil no se toca
     private static string GetDeviceName(string name, System.Guid instanceGuid)
     {
-        return Utils.ScRadioKeyNames.IsMouse(name, instanceGuid) ? Properties.ScRadio.MouseDevice : name;
+        if (Utils.ScRadioKeyNames.IsMouse(name, instanceGuid)) return Properties.ScRadio.MouseDevice;
+        if (Utils.ScRadioKeyNames.IsXbox(name, instanceGuid)) return Properties.ScRadio.XboxDevice;
+        return Utils.ScRadioKeyNames.IsKeyboard(name, instanceGuid) ? Properties.ScRadio.KeyboardDevice : name;
     }
 
     private string GetDeviceText(int button, int buttonValue, string name, System.Guid instanceGuid)
@@ -135,57 +133,47 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
         return Utils.ScRadioInputNames.Describe(button, buttonValue, isXInput, Properties.ScRadio.InputLabels);
     }
 
+    // SC-Radio: "Asignar" captura lo que se mantiene pulsado y lo guarda al soltarlo todo: "1", o "Alt + 1" si son dos
+    // (aunque sean de dispositivos distintos). Por dentro son dos bindings, la accion y su "Modifier".
     private void Device_Click(object sender, RoutedEventArgs e)
     {
         DeviceClear.IsEnabled = false;
         DeviceButton.IsEnabled = false;
 
-        InputDeviceManager.Instance.AssignButton(device =>
+        Device.Text = "";
+        Device.ToolTip = null;
+        DeviceText.Text = Properties.ScRadio.CtlPress;
+        DeviceText.ToolTip = null;
+
+        InputDeviceManager.Instance.AssignChord(ShowChord, chord =>
         {
             DeviceClear.IsEnabled = true;
             DeviceButton.IsEnabled = true;
 
-            Device.Text = GetDeviceName(device.DeviceName, device.InstanceGuid);
-            DeviceText.Text = GetDeviceText(device.Button, device.ButtonValue, device.DeviceName, device.InstanceGuid);
-
-            device.InputBind = ControlInputBinding;
-
-            GlobalSettingsStore.Instance.ProfileSettingsStore.SetControlSetting(device);
+            SaveChord(chord);
         });
+    }
+
+    // La accion es la ultima entrada y lo que se mantiene, la anterior (su "Modifier"). Con una sola entrada se borra
+    // el modificador que hubiera.
+    private void SaveChord(IReadOnlyList<InputDevice> chord)
+    {
+        var plan = Utils.ScRadioChord.Plan(ControlInputBinding, chord);
+        var store = GlobalSettingsStore.Instance.ProfileSettingsStore;
+
+        store.SetControlSetting(plan.Main);
+        if (plan.Modifier != null) store.SetControlSetting(plan.Modifier);
+        else store.RemoveControlSetting(ModifierBinding);
+
+        ShowChord(chord);
     }
 
 
     private void DeviceClear_Click(object sender, RoutedEventArgs e)
     {
         GlobalSettingsStore.Instance.ProfileSettingsStore.RemoveControlSetting(ControlInputBinding);
-
-        Device.Text = Properties.Resources.InputTextNone;
-        DeviceText.Text = Properties.Resources.InputTextNone;
-    }
-
-    private void Modifier_Click(object sender, RoutedEventArgs e)
-    {
-        ModifierButtonClear.IsEnabled = false;
-        ModifierButton.IsEnabled = false;
-
-        InputDeviceManager.Instance.AssignButton(device =>
-        {
-            ModifierButtonClear.IsEnabled = true;
-            ModifierButton.IsEnabled = true;
-
-            ModifierDevice.Text = GetDeviceName(device.DeviceName, device.InstanceGuid);
-            ModifierText.Text = GetDeviceText(device.Button, device.ButtonValue, device.DeviceName, device.InstanceGuid);
-            device.InputBind = ModifierBinding;
-
-            GlobalSettingsStore.Instance.ProfileSettingsStore.SetControlSetting(device);
-        });
-    }
-
-
-    private void ModifierClear_Click(object sender, RoutedEventArgs e)
-    {
         GlobalSettingsStore.Instance.ProfileSettingsStore.RemoveControlSetting(ModifierBinding);
-        ModifierDevice.Text = Properties.Resources.InputTextNone;
-        ModifierText.Text = Properties.Resources.InputTextNone;
+
+        ShowChord(new List<InputDevice>());
     }
 }

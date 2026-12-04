@@ -24,6 +24,8 @@ public sealed class ScRadioInputLabels
     public string Centre { get; init; } = "centre";
     public string StickLeft { get; init; } = "Left stick";
     public string StickRight { get; init; } = "Right stick";
+    public string Back { get; init; } = "Back";
+    public string Start { get; init; } = "Start";
 }
 
 public static class ScRadioInputNames
@@ -100,8 +102,8 @@ public static class ScRadioInputNames
             Y => "Y",
             LeftShoulder => "LB",
             RightShoulder => "RB",
-            Back => "Back",
-            Start => "Start",
+            Back => labels.Back,
+            Start => labels.Start,
             LeftThumb => labels.StickLeft,
             RightThumb => labels.StickRight,
             DPadUp => string.Format(CultureInfo.CurrentCulture, labels.Dpad, labels.Up),

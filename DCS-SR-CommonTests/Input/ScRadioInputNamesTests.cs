@@ -15,7 +15,7 @@ public class ScRadioInputNamesTests
     private static readonly string[] ResxKeys =
     {
         "InputButton", "InputPov", "InputDpad", "InputDirUp", "InputDirDown", "InputDirLeft", "InputDirRight",
-        "InputDirCentre", "InputStickLeft", "InputStickRight"
+        "InputDirCentre", "InputStickLeft", "InputStickRight", "InputBack", "InputStart"
     };
 
     // Mascaras XInput (GamepadButtonFlags)
@@ -40,7 +40,8 @@ public class ScRadioInputNamesTests
         {
             Button = r["InputButton"], Pov = r["InputPov"], Dpad = r["InputDpad"], Up = r["InputDirUp"],
             Down = r["InputDirDown"], Left = r["InputDirLeft"], Right = r["InputDirRight"],
-            Centre = r["InputDirCentre"], StickLeft = r["InputStickLeft"], StickRight = r["InputStickRight"]
+            Centre = r["InputDirCentre"], StickLeft = r["InputStickLeft"], StickRight = r["InputStickRight"],
+            Back = r["InputBack"], Start = r["InputStart"]
         };
     }
 
@@ -126,7 +127,9 @@ public class ScRadioInputNamesTests
         Assert.AreEqual("Y", Xbox(Y, Es));
         Assert.AreEqual("LB", Xbox(LeftShoulder, Es));
         Assert.AreEqual("RB", Xbox(RightShoulder, Es));
-        Assert.AreEqual("Back", Xbox(Back, Es));
+        Assert.AreEqual("Atrás", Xbox(Back, Es));
+        Assert.AreEqual("Back", Xbox(Back, En));
+        Assert.AreEqual("Inicio", Xbox(Start, Es));
         Assert.AreEqual("Start", Xbox(Start, En));
     }
 

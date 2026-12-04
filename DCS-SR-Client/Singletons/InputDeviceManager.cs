@@ -18,7 +18,8 @@ using DeviceType = SharpDX.DirectInput.DeviceType;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Client.Singletons;
 
-public class InputDeviceManager : IDisposable
+// SC-Radio: partial, la captura de atajos con combinacion esta en InputDeviceManager.ScRadio.cs
+public partial class InputDeviceManager : IDisposable
 {
     public delegate void DetectButton(InputDevice inputDevice);
 
@@ -785,10 +786,10 @@ public class InputDeviceManager : IDisposable
 
         Application.Current.Dispatcher.Invoke(() =>
         {
+            // SC-Radio: aviso corto y en castellano (la pestana Controles va solo en castellano)
             MessageBox.Show(
-                $"An error occurred while querying your {deviceName} input device.\nThis could for example be caused by unplugging " +
-                $"your joystick or disabling it in the Windows settings.\n\nAll controls bound to this input device will not work anymore until your press 'Rescan Controller Input' in the SRS controls section or restart SRS",
-                "Input device error",
+                Properties.ScRadio.CtlDeviceErrorText(deviceName),
+                Properties.ScRadio.CtlDeviceErrorTitle,
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         });

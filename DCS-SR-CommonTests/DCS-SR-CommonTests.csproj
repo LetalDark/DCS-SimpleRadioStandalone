@@ -32,6 +32,8 @@
     <ItemGroup>
         <!-- SC-Radio: formateo de joystick, seta y mando Xbox de la pestana Controls (puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioInputNames.cs" Link="Input\ScRadioInputNames.cs" />
+        <!-- SC-Radio: atajos con combinacion de la pestana Controles (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioChord.cs" Link="Input\ScRadioChord.cs" />
     </ItemGroup>
     <Choose>
         <When Condition="'$(VisualStudioVersion)' == '10.0' And '$(IsCodedUITest)' == 'True'">
