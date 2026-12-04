@@ -128,3 +128,39 @@ internal readonly struct ScRadioOverlayLayout : IEquatable<ScRadioOverlayLayout>
 
     public override int GetHashCode() => Count;
 }
+
+// SC-Radio: decisiones (puras, sin WPF) de como se aplica un tamano nuevo a la ventana del panel.
+//
+// Trampa de WPF (ya en la 2.4.1.0-sc.8): al cambiar la proporcion de la rejilla Windows aplica el ancho y el alto de la
+// ventana en pasos separados, y el primero llega a OnRenderSizeChanged (que corrige la proporcion) con el otro valor aun
+// viejo. Si el alto cambia mucho (de 2 filas a 1 fila de radios, o a la vista compacta) la correccion deshace el cambio
+// y la ventana se queda con un tamano equivocado (visto: 10 -> 3 radios daba 1405 x 281 en vez de 875 x 175) y, como la
+// escala se conserva entre rejillas, el error se arrastra (despues, con 8 radios, 1405 x 452 = el doble de lo normal).
+internal static class ScRadioWindowResize
+{
+    /// <summary>Diferencia de alto (px logicos de ventana) a partir de la cual el alto viejo estorba a la correccion de proporcion.</summary>
+    public const double HeightTolerance = 2;
+
+    /// <summary>
+    ///     Si hay que aplicar el tamano "exacto" (sin corregir la proporcion mientras se aplica y repitiendolo al acabar).
+    ///     Con el mismo alto (de 10 a 8 radios, 2 filas en los dos casos) se deja el camino de siempre: mismo resultado, pixel a
+    ///     pixel, que la 2.4.1.0-sc.8.
+    /// </summary>
+    public static bool NeedsExactSize(double currentHeight, double targetHeight, bool touchesCompact)
+    {
+        if (touchesCompact) return true;
+        if (double.IsNaN(currentHeight) || double.IsInfinity(currentHeight) || currentHeight <= 0) return true;
+        return Math.Abs(currentHeight - targetHeight) > HeightTolerance;
+    }
+
+    /// <summary>
+    ///     Escala a conservar al cambiar de rejilla: tamano pedido (Width) entre el ancho logico anterior; nunca por debajo de 1
+    ///     (el minimo es la medida logica). Sin datos validos, la de por defecto.
+    /// </summary>
+    public static double KeepScale(bool initial, double width, double previousLogicalWidth)
+    {
+        if (initial || width <= 0 || double.IsNaN(width) || double.IsInfinity(width) || previousLogicalWidth <= 0)
+            return ScRadioOverlayLayout.DefaultScale;
+        return Math.Max(1.0, width / previousLogicalWidth);
+    }
+}

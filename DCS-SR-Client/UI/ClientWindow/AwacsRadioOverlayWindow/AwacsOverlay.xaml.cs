@@ -386,9 +386,7 @@ public partial class AwaRadioOverlayWindow : Window
     {
         // Escala a conservar = tamano pedido (Width, siempre valido; ActualWidth/ScaleValue valen 0 / 0.1 antes del primer
         // layout) entre el ancho logico anterior; nunca por debajo de 1 (el minimo es la medida logica).
-        var scale = initial || Width <= 0 || double.IsNaN(Width) || _logicalWidth <= 0
-            ? ScRadioOverlayLayout.DefaultScale
-            : Math.Max(1.0, Width / _logicalWidth);
+        var scale = ScRadioWindowResize.KeepScale(initial, Width, _logicalWidth);
 
         // La rejilla completa que se recuerda no cambia por pasar a compacto.
         if (!layout.IsCompact) ScRadioLastVisible = (bool[])layout.Visible.Clone();
@@ -431,28 +429,33 @@ public partial class AwaRadioOverlayWindow : Window
 
         var targetWidth = layout.Width * scale;
         var targetHeight = layout.Height * scale;
-        if (!touchesCompact)
+        if (!ScRadioWindowResize.NeedsExactSize(Height, targetHeight, touchesCompact))
         {
-            // Vista completa: igual que antes de la compacta (ni un pixel de diferencia).
+            // Mismo alto que antes (p. ej. de 10 a 8 radios): el camino de siempre, igual que la 2.4.1.0-sc.8.
             Width = targetWidth;
             Height = targetHeight;
             return;
         }
 
-        // Con una proporcion nueva (completa <-> compacta) Windows aplica el ancho y el alto en pasos separados, y el primero
-        // llega a OnRenderSizeChanged con el otro valor aun viejo: la correccion de aspecto deshacia el cambio y la ventana
-        // se quedaba con un alto equivocado (visto al pasar a compacta: 719x281 en vez de 400x156). Mientras se aplica no se
-        // corrige el aspecto; cuando acaba se vuelve a pedir el tamano.
+        // Con otro alto (de 2 filas a 1, o completa <-> compacta) Windows aplica el ancho y el alto en pasos separados, y el
+        // primero llega a OnRenderSizeChanged con el otro valor aun viejo: la correccion de aspecto deshacia el cambio y la
+        // ventana se quedaba con un tamano equivocado (compacta: 719x281 en vez de 400x156; 10 -> 3 radios: 1405x281 en vez
+        // de 875x175, y luego con 8 radios 1405x452, el doble de lo normal). Mientras se aplica no se corrige el aspecto;
+        // cuando acaba se vuelve a pedir el tamano (si no ha llegado otra rejilla entretanto).
+        var seq = ++_scRadioResizeSeq;
         _scRadioApplyingLayout = true;
         Width = targetWidth;
         Height = targetHeight;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
         {
+            if (seq != _scRadioResizeSeq) return;
             _scRadioApplyingLayout = false;
             Width = targetWidth;
             Height = targetHeight;
         }));
     }
+
+    private int _scRadioResizeSeq;
 
     private bool _scRadioApplyingLayout;
 
