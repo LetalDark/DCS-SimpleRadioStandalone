@@ -496,7 +496,10 @@ public class DCSRadioSyncHandler : IHandle<EAMConnectedMessage>, IHandle<EAMDisc
 
                 //handle volume
                 if (updateRadio.volMode == DCSRadio.VolumeMode.COCKPIT || overrideFreqAndVol)
+                {
                     clientRadio.volume = updateRadio.volume;
+                    clientRadio.scRadioMuted = false; // SC-Radio: el volumen vuelve al que manda DCS / la lista, y sin silencio
+                }
 
                 //handle Retransmit mode
                 if (updateRadio.rtMode == DCSRadio.RetransmitMode.COCKPIT)

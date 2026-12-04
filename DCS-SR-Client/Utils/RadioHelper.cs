@@ -394,7 +394,25 @@ public static class RadioHelper
         if (currentRadio != null
             && currentRadio.modulation != Modulation.DISABLED
             && currentRadio.volMode == DCSRadio.VolumeMode.OVERLAY)
-            currentRadio.volume = volume;
+            ScRadioSetVolume(currentRadio, volume);
+    }
+
+    // SC-Radio: el altavoz de la barra de volumen del panel silencia la radio (la barra no se mueve) o quita el silencio.
+    // Solo actua si la radio existe y su volumen lo lleva el panel (el mismo caso en que se puede mover la barra).
+    public static void ScRadioToggleMute(int radioId)
+    {
+        var radio = GetRadio(radioId);
+
+        if (radio != null
+            && radio.modulation != Modulation.DISABLED
+            && radio.volMode == DCSRadio.VolumeMode.OVERLAY)
+            (radio.volume, radio.scRadioMuted) = ScRadioMute.Toggle(radio.volume, radio.scRadioMuted);
+    }
+
+    // SC-Radio: cualquier cambio del volumen desde el panel o un atajo mueve la barra, y mover la barra quita el silencio.
+    public static void ScRadioSetVolume(DCSRadio radio, float volume)
+    {
+        (radio.volume, radio.scRadioMuted) = ScRadioMute.MoveBar(volume);
     }
 
     public static void ToggleRetransmit(int radioId)
@@ -506,7 +524,7 @@ public static class RadioHelper
 
             if (volume > 1.0) volume = 1.0f;
 
-            currentRadio.volume = volume;
+            ScRadioSetVolume(currentRadio, volume);
         }
     }
 
@@ -524,7 +542,7 @@ public static class RadioHelper
 
             if (volume < 0) volume = 0f;
 
-            currentRadio.volume = volume;
+            ScRadioSetVolume(currentRadio, volume);
         }
     }
 

@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.DCS.Models.DCSState;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Singletons;
@@ -29,18 +30,83 @@ public partial class IntercomControlGroup : UserControl
 
         // SC-Radio: altavoz y porcentaje a la derecha de la barra, como en las tarjetas de radio; siguen a la barra (la mueva el
         // usuario o el estado)
-        RadioVolume.ValueChanged += (_, e) => ScRadioShowVolume(e.NewValue);
+        RadioVolume.ValueChanged += RadioVolume_ValueChanged;
+        ScRadioShowVolume(RadioVolume.Value);
+    }
+
+    // SC-Radio: intercom silenciado con el altavoz (la barra no se mueve, queda atenuada, el porcentaje es 0 y el altavoz va
+    // tachado) y marca de que es el programa, no el usuario, quien mueve la barra. Igual que en las tarjetas de radio.
+    private bool _scRadioMuted;
+    private bool _scRadioSettingBar;
+
+    private void RadioVolume_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_scRadioSettingBar) ScRadioBarMovedByUser(e.NewValue);
+        ScRadioShowVolume(e.NewValue);
+    }
+
+    // SC-Radio: el usuario mueve la barra (arrastrar, pulsar en un punto, teclado): el volumen es el de la barra y se quita el
+    // silencio. Pulsar en un punto no dispara DragCompleted, asi que ya no se espera a soltar el raton.
+    private void ScRadioBarMovedByUser(double sliderValue)
+    {
+        var radio = RadioHelper.GetRadio(RadioId);
+        if (radio == null || radio.modulation == Modulation.DISABLED || radio.volMode != DCSRadio.VolumeMode.OVERLAY) return;
+
+        RadioHelper.ScRadioSetVolume(radio, (float)sliderValue / 100.0f);
+        _scRadioMuted = false;
+    }
+
+    private void ScRadioSetBar(double sliderValue)
+    {
+        _scRadioSettingBar = true;
+        try
+        {
+            RadioVolume.Value = sliderValue;
+        }
+        finally
+        {
+            _scRadioSettingBar = false;
+        }
+    }
+
+    private void RadioVolumeMute_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+
+        if (!RadioVolume.IsEnabled) return;
+
+        RadioHelper.ScRadioToggleMute(RadioId);
+
+        var radio = RadioHelper.GetRadio(RadioId);
+        if (radio == null) return;
+
+        _scRadioMuted = radio.scRadioMuted;
+        ScRadioSetBar(radio.volume * 100.0); // solo se mueve si estaba al 0 % y sube al 100 %
         ScRadioShowVolume(RadioVolume.Value);
     }
 
     private void ScRadioShowVolume(double sliderValue)
     {
-        var percent = ScRadioVolumeDisplay.ToPercent(sliderValue);
+        var percent = ScRadioMute.Percent(sliderValue, _scRadioMuted);
         var glyph = ScRadioVolumeDisplay.GlyphFor(ScRadioVolumeDisplay.IconFor(percent));
         if (RadioVolumeIcon.Text != glyph) RadioVolumeIcon.Text = glyph;
 
         var text = ScRadioVolumeDisplay.PercentText(percent);
         if (RadioVolumePercent.Text != text) RadioVolumePercent.Text = text;
+
+        // Silenciada, la barra se atenua como una desactivada. Sin silencio no se fija nada: la opacidad de la plantilla (que ya
+        // atenua la barra desactivada) manda, y un valor local la taparia.
+        if (_scRadioMuted)
+        {
+            if (RadioVolume.Opacity != ScRadioMute.MutedBarOpacity) RadioVolume.Opacity = ScRadioMute.MutedBarOpacity;
+        }
+        else if (RadioVolume.ReadLocalValue(OpacityProperty) != DependencyProperty.UnsetValue)
+        {
+            RadioVolume.ClearValue(OpacityProperty);
+        }
+
+        var tip = _scRadioMuted ? Properties.ScRadio.VolumeUnmuteTooltip : Properties.ScRadio.VolumeMuteTooltip;
+        if (!Equals(RadioVolumeMute.ToolTip, tip)) RadioVolumeMute.ToolTip = tip;
     }
 
     // SC-Radio: al fijarlo (desde el estado, no por un clic) solo se repinta el display y se apagan las flechas del limite;
@@ -96,6 +162,9 @@ public partial class IntercomControlGroup : UserControl
         ScRadioPinColor.Apply(RadioLabel, ScRadioPinState.Instance.IsPinnedRadio(RadioId));
 
         var dcsPlayerRadioInfo = _clientStateSingleton.DcsPlayerRadioInfo;
+
+        _scRadioMuted = RadioHelper.GetRadio(RadioId)?.scRadioMuted == true && _clientStateSingleton.IsConnected;
+        ScRadioShowVolume(RadioVolume.Value);
 
         if (!_clientStateSingleton.IsConnected || dcsPlayerRadioInfo == null || !dcsPlayerRadioInfo.IsCurrent())
         {
@@ -170,7 +239,7 @@ public partial class IntercomControlGroup : UserControl
                 _clientStateSingleton.IntercomOffset = 1;
             }
 
-            if (_dragging == false) RadioVolume.Value = currentRadio.volume * 100.0;
+            if (_dragging == false) ScRadioSetBar(currentRadio.volume * 100.0);
         }
     }
 

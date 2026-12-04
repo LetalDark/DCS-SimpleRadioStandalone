@@ -513,7 +513,7 @@ public partial class AwaRadioOverlayWindow : Window
                     radios[id] = new ScRadioCompactView.Radio(name,
                         radio != null && radio.modulation != Modulation.DISABLED,
                         _clientStateSingleton.RadioReceivingState[id]?.IsReceiving == true,
-                        radio?.volume ?? 1f);
+                        radio?.GetEffectiveVolume() ?? 1f); // una radio silenciada cuenta como volumen 0
                 }
             }
         }

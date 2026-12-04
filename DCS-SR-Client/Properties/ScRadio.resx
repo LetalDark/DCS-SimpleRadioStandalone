@@ -165,6 +165,12 @@
   <data name="SimulTooltip" xml:space="preserve">
     <value>Simultaneous transmission</value>
   </data>
+  <data name="VolumeMuteTooltip" xml:space="preserve">
+    <value>Mute</value>
+  </data>
+  <data name="VolumeUnmuteTooltip" xml:space="preserve">
+    <value>Unmute</value>
+  </data>
   <data name="InputButton" xml:space="preserve">
     <value>Button {0}</value>
   </data>

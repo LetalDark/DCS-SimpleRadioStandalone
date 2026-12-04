@@ -240,9 +240,9 @@ public class UDPClientAudioProcessor : IDisposable
 
         if (_clientStateSingleton.DcsPlayerRadioInfo.selected == y.ReceivingState.ReceivedOn) yScore += 8;
 
-        if (x.ReceivingRadio.volume > 0) xScore += 4;
+        if (x.ReceivingRadio.GetEffectiveVolume() > 0) xScore += 4; // SC-Radio: silenciada = volumen 0
 
-        if (y.ReceivingRadio.volume > 0) yScore += 4;
+        if (y.ReceivingRadio.GetEffectiveVolume() > 0) yScore += 4; // SC-Radio: silenciada = volumen 0
 
         return yScore - xScore;
     }
@@ -442,7 +442,7 @@ public class UDPClientAudioProcessor : IDisposable
                          _clientStateSingleton.RadioSendingState.SendingOn != sendingOn))
                         _audioManager.PlaySoundEffectStartTransmit(sendingOn,
                             currentlySelectedRadio.enc && currentlySelectedRadio.encKey > 0,
-                            currentlySelectedRadio.volume, currentlySelectedRadio.modulation);
+                            currentlySelectedRadio.GetEffectiveVolume(), currentlySelectedRadio.modulation); // SC-Radio: silenciada = volumen 0
 
                     //set radio overlay state
                     _clientStateSingleton.RadioSendingState = new RadioSendingState
@@ -488,7 +488,7 @@ public class UDPClientAudioProcessor : IDisposable
                         _clientStateSingleton.RadioSendingState.SendingOn];
 
                     _audioManager.PlaySoundEffectEndTransmit(_clientStateSingleton.RadioSendingState.SendingOn,
-                        VolumeConversionHelper.ConvertRadioVolumeSlider(radio.volume), radio.modulation);
+                        VolumeConversionHelper.ConvertRadioVolumeSlider(radio.GetEffectiveVolume()), radio.modulation); // SC-Radio: silenciada = volumen 0
                 }
             }
         }
@@ -613,8 +613,9 @@ public class UDPClientAudioProcessor : IDisposable
                                             ReceiveTime = DateTime.Now.Ticks,
                                             Frequency = destinationRadio.Frequency,
                                             Modulation = destinationRadio.Modulation,
+                                            // SC-Radio: una radio silenciada (altavoz del panel) suena con volumen 0
                                             Volume = VolumeConversionHelper.ConvertRadioVolumeSlider(destinationRadio
-                                                .ReceivingRadio.volume),
+                                                .ReceivingRadio.GetEffectiveVolume()),
                                             ReceivedRadio = destinationRadio.ReceivingState.ReceivedOn,
                                             UnitId = udpVoicePacket.UnitId,
                                             Encryption = destinationRadio.Encryption,
