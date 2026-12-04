@@ -129,6 +129,34 @@ public class ScRadioCompactViewTests
     }
 
     [TestMethod]
+    public void Radio_with_volume_at_zero_never_appears_even_if_it_is_receiving()
+    {
+        var radios = Radios((2, "Flotas", true), (3, "Naves", true));
+        radios[2] = radios[2] with { Volume = 0f };
+        Assert.AreEqual("Hablan en NAVES", ScRadioCompactView.TalkingLine(radios, 1, Format));
+
+        // solo hay una y esta al 0 %: sin linea
+        radios[3] = radios[3] with { Volume = 0f };
+        Assert.AreEqual("", ScRadioCompactView.TalkingLine(radios, 1, Format));
+
+        // el control enseña un entero: 0,3 % se ve como 0 %
+        radios[3] = radios[3] with { Volume = 0.003f };
+        Assert.AreEqual("", ScRadioCompactView.TalkingLine(radios, 1, Format));
+
+        // al subir un poco el volumen, vuelve a salir (1 %)
+        radios[3] = radios[3] with { Volume = 0.01f };
+        Assert.AreEqual("Hablan en NAVES", ScRadioCompactView.TalkingLine(radios, 1, Format));
+    }
+
+    [TestMethod]
+    public void Volume_zero_on_the_intercom_is_ignored_too()
+    {
+        var radios = Radios((0, "Intercom", true));
+        radios[0] = radios[0] with { Volume = 0f };
+        Assert.AreEqual("", ScRadioCompactView.TalkingLine(radios, 2, Format));
+    }
+
+    [TestMethod]
     public void Intercom_receiving_counts_when_it_is_not_the_shown_one()
     {
         var radios = Radios((0, "Intercom", true));

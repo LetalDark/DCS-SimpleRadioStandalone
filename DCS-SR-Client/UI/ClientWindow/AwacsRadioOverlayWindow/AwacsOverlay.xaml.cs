@@ -349,7 +349,8 @@ public partial class AwaRadioOverlayWindow : Window
         if (Math.Abs(top - Top) > 0.5) Top = top;
     }
 
-    // "Hablan en NOMBRE, NOMBRE": solo en compacto, solo con radios que no son la mostrada y que estan recibiendo.
+    // "Hablan en NOMBRE, NOMBRE": solo en compacto, solo con radios que no son la mostrada, estan recibiendo y no tienen el
+    // volumen al 0 %.
     private void ScRadioRefreshTalkingLine()
     {
         var text = "";
@@ -367,7 +368,8 @@ public partial class AwaRadioOverlayWindow : Window
                         : radio?.name;
                     radios[id] = new ScRadioCompactView.Radio(name,
                         radio != null && radio.modulation != Modulation.DISABLED,
-                        _clientStateSingleton.RadioReceivingState[id]?.IsReceiving == true);
+                        _clientStateSingleton.RadioReceivingState[id]?.IsReceiving == true,
+                        radio?.volume ?? 1f);
                 }
 
                 text = ScRadioCompactView.TalkingLine(radios, _scRadioShownId, Properties.ScRadio.TalkingOn);

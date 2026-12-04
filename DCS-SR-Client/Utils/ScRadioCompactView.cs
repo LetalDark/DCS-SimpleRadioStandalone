@@ -12,8 +12,11 @@ public static class ScRadioCompactView
     /// <summary>Radio que se muestra al abrir el panel si aun no se sabe cual esta seleccionada.</summary>
     public const int DefaultShown = 1;
 
-    /// <summary>Una radio (indice = id; 0 = intercom) tal como la ve el panel.</summary>
-    public readonly record struct Radio(string Name, bool Available, bool Receiving);
+    /// <summary>Volumen (0..1) por debajo del cual se considera "0 %" (el control lo enseña redondeado a un entero).</summary>
+    public const float MutedBelow = 0.005f;
+
+    /// <summary>Una radio (indice = id; 0 = intercom) tal como la ve el panel. <c>Volume</c>: 0..1, el del control de la radio.</summary>
+    public readonly record struct Radio(string Name, bool Available, bool Receiving, float Volume = 1f);
 
     /// <summary>
     ///     Radio que muestra la tarjeta compacta. Con datos de radios vigentes: la seleccionada si existe y no esta
@@ -42,8 +45,8 @@ public static class ScRadioCompactView
     }
 
     /// <summary>
-    ///     Linea "Hablan en NOMBRE[, NOMBRE]": las radios que existen, reciben ahora mismo y no son la mostrada, por orden
-    ///     de id. Cadena vacia si no hay ninguna.
+    ///     Linea "Hablan en NOMBRE[, NOMBRE]": las radios que existen, reciben ahora mismo, no son la mostrada y no tienen
+    ///     el volumen al 0 %, por orden de id. Cadena vacia si no hay ninguna.
     /// </summary>
     /// <param name="radios">Por id (0..10).</param>
     /// <param name="shown">Radio mostrada en la tarjeta.</param>
@@ -56,7 +59,7 @@ public static class ScRadioCompactView
         for (var id = 0; id < radios.Count; id++)
         {
             var radio = radios[id];
-            if (id == shown || !radio.Available || !radio.Receiving) continue;
+            if (id == shown || !radio.Available || !radio.Receiving || radio.Volume < MutedBelow) continue;
 
             names.Add(string.IsNullOrWhiteSpace(radio.Name)
                 ? "RADIO " + id.ToString(CultureInfo.InvariantCulture)
