@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -17,11 +18,28 @@ public partial class IntercomControlGroup : UserControl
     private readonly ClientStateSingleton _clientStateSingleton = ClientStateSingleton.Instance;
     private bool _dragging;
 
-    private bool _init = true;
+    // SC-Radio: numero de intercom que ensena el selector (flechas izquierda / derecha y display); limites en ScRadioStepper.
+    private int _intercomValue = ScRadioStepper.IntercomMin;
 
     public IntercomControlGroup()
     {
         InitializeComponent();
+        IntercomValue = ScRadioStepper.IntercomMin;
+        IntercomNumberSpinner.IsEnabledChanged += (_, _) => IntercomNumberText.Opacity = IntercomNumberSpinner.IsEnabled ? 1 : 0.55;
+    }
+
+    // SC-Radio: al fijarlo (desde el estado, no por un clic) solo se repinta el display y se apagan las flechas del limite;
+    // solo los clics de las flechas llaman a RadioHelper.SetIntercom.
+    private int IntercomValue
+    {
+        get => _intercomValue;
+        set
+        {
+            _intercomValue = ScRadioStepper.Clamp(value, ScRadioStepper.IntercomMin, ScRadioStepper.IntercomMax);
+            IntercomNumberText.Text = _intercomValue.ToString(CultureInfo.InvariantCulture);
+            IntercomDown.IsEnabled = ScRadioStepper.CanDecrease(_intercomValue, ScRadioStepper.IntercomMin);
+            IntercomUp.IsEnabled = ScRadioStepper.CanIncrease(_intercomValue, ScRadioStepper.IntercomMax);
+        }
     }
 
     public int RadioId { private get; set; }
@@ -118,12 +136,12 @@ public partial class IntercomControlGroup : UserControl
                 if (dcsPlayerRadioInfo.unitId >= DCSPlayerRadioInfo.UnitIdOffset)
                 {
                     IntercomNumberSpinner.IsEnabled = true;
-                    IntercomNumberSpinner.Value = _clientStateSingleton.IntercomOffset;
+                    IntercomValue = _clientStateSingleton.IntercomOffset;
                 }
                 else
                 {
                     IntercomNumberSpinner.IsEnabled = false;
-                    IntercomNumberSpinner.Value = 1;
+                    IntercomValue = 1;
                     _clientStateSingleton.IntercomOffset = 1;
                 }
             }
@@ -132,7 +150,7 @@ public partial class IntercomControlGroup : UserControl
                 RadioLabel.Text = Properties.Resources.OverlayNoIntercom;
                 RadioActive.Fill = new SolidColorBrush(Colors.Red);
                 RadioVolume.IsEnabled = false;
-                IntercomNumberSpinner.Value = 1;
+                IntercomValue = 1;
                 IntercomNumberSpinner.IsEnabled = false;
                 _clientStateSingleton.IntercomOffset = 1;
             }
@@ -141,15 +159,22 @@ public partial class IntercomControlGroup : UserControl
         }
     }
 
-    private void IntercomNumber_SpinnerChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    private void IntercomDown_Click(object sender, RoutedEventArgs e)
     {
-        if (_init)
-        {
-            //ignore
-            _init = false;
-            return;
-        }
+        StepIntercom(-1);
+    }
 
-        RadioHelper.SetIntercom((int)IntercomNumberSpinner.Value);
+    private void IntercomUp_Click(object sender, RoutedEventArgs e)
+    {
+        StepIntercom(1);
+    }
+
+    private void StepIntercom(int delta)
+    {
+        var next = ScRadioStepper.Step(IntercomValue, delta, ScRadioStepper.IntercomMin, ScRadioStepper.IntercomMax);
+        if (next == IntercomValue) return;
+
+        IntercomValue = next;
+        RadioHelper.SetIntercom(next);
     }
 }

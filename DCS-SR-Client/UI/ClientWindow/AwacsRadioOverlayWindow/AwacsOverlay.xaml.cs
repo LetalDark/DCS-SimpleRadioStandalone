@@ -147,7 +147,7 @@ public partial class AwaRadioOverlayWindow : Window
             {
                 ToggleGlobalSimultaneousTransmissionButton.IsEnabled = false;
                 ToggleGlobalSimultaneousTransmissionButton.Foreground = new SolidColorBrush(Colors.White);
-                ToggleGlobalSimultaneousTransmissionButton.Content = Properties.Resources.OverlaySimulTransOFF;
+                ToggleGlobalSimultaneousTransmissionButton.Content = Properties.ScRadio.SimulOff;
             }
         }
     }
@@ -1114,8 +1114,8 @@ public partial class AwaRadioOverlayWindow : Window
         {
             ToggleGlobalSimultaneousTransmissionButton.Content =
                 dcsPlayerRadioInfo.simultaneousTransmission
-                    ? Properties.Resources.OverlaySimulTransON
-                    : Properties.Resources.OverlaySimulTransOFF;
+                    ? Properties.ScRadio.SimulOn
+                    : Properties.ScRadio.SimulOff;
             ToggleGlobalSimultaneousTransmissionButton.Foreground =
                 dcsPlayerRadioInfo.simultaneousTransmission
                     ? new SolidColorBrush(Colors.Orange)

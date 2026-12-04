@@ -45,15 +45,38 @@
                 Thumb.DragCompleted="RadioVolume_DragCompleted"
                 Thumb.DragStarted="RadioVolume_DragStarted" />
 
-        <xctk:IntegerUpDown Name="IntercomNumberSpinner" Style="{StaticResource ScMfd.UpDown}"
-                            Width="50"
-                            Height="20"
-                            Margin="5"
-                            VerticalAlignment="Center"
-                            Maximum="30"
-                            Minimum="1"
-                            ValueChanged="IntercomNumber_SpinnerChanged"
-                            Value="1" />
+        <!--  SC-Radio: selector del numero de intercom: flecha izquierda, numero en display y flecha derecha (50x20, como el
+              selector de antes). Las flechas se apagan en el 1 y en el 30; todo se apaga sin intercom  -->
+        <Grid x:Name="IntercomNumberSpinner"
+              Width="50"
+              Height="20"
+              Margin="5"
+              VerticalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="13" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="13" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="IntercomDown"
+                    Grid.Column="0"
+                    Click="IntercomDown_Click"
+                    Style="{StaticResource ScMfd.ArrowLeftButton}" />
+            <TextBlock x:Name="IntercomNumberText"
+                       Grid.Column="1"
+                       Margin="1,0"
+                       VerticalAlignment="Stretch"
+                       Background="Black"
+                       Foreground="#00FF00"
+                       Padding="0,2,0,0"
+                       scr:ScRadioDragZone.NoDrag="True"
+                       Style="{StaticResource ScMfd.DisplayText}"
+                       Text="1"
+                       TextAlignment="Center" />
+            <Button x:Name="IntercomUp"
+                    Grid.Column="2"
+                    Click="IntercomUp_Click"
+                    Style="{StaticResource ScMfd.ArrowRightButton}" />
+        </Grid>
 
     </StackPanel>
 </UserControl>

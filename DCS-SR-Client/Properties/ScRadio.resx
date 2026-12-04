@@ -156,6 +156,15 @@
   <data name="PinToggle" xml:space="preserve">
     <value>Lock radio</value>
   </data>
+  <data name="SimulOn" xml:space="preserve">
+    <value>Simultaneous: YES</value>
+  </data>
+  <data name="SimulOff" xml:space="preserve">
+    <value>Simultaneous: NO</value>
+  </data>
+  <data name="SimulTooltip" xml:space="preserve">
+    <value>Simultaneous transmission</value>
+  </data>
   <data name="InputButton" xml:space="preserve">
     <value>Button {0}</value>
   </data>
