@@ -387,8 +387,10 @@ public partial class AwaRadioOverlayWindow : Window
         _scRadioCompact = _scRadioCompactMode.Toggle();
         if (_scRadioCompact) ScRadioUpdateShown();
         var target = _scRadioViews.SwitchTo(_scRadioCompact, left, top, scale);
-        ScRadioApplyLayout(ScRadioCurrentLayout(), false, target.Scale);
-        ScRadioPlace(target.Left, target.Top);
+        // La posicion final va dentro del cambio de tamano (un solo SetWindowPos): Width/Height y Left/Top por separado
+        // dejaban un fotograma con la ventana nueva (grande) en la esquina de la vieja (compacta).
+        var placed = ScRadioApplyLayout(ScRadioCurrentLayout(), false, target.Scale, false, (target.Left, target.Top));
+        if (!placed) ScRadioPlace(target.Left, target.Top);
         ScRadioSaveViews();
         ScRadioRefreshTalkingLine();
 
@@ -542,8 +544,11 @@ public partial class AwaRadioOverlayWindow : Window
 
     // anchor: el cambio de rejilla viene de los datos (otro numero de radios, otra radio en la compacta) y no de un cambio de
     // vista ni del arranque: la ventana conserva el borde de pantalla al que este pegada y no se sale de ella (ScRadioAnchor).
-    private void ScRadioApplyLayout(ScRadioOverlayLayout layout, bool initial, double? forcedScale = null,
-        bool anchor = false)
+    // place: posicion final (esquina, en unidades logicas) de la ventana; si se da y la ventana esta visible y normal, posicion y
+    // tamano finales se aplican a la vez con un solo SetWindowPos (ScRadioSetBounds) y se devuelve true. Si no se pudo
+    // (oculta, minimizada, sin manejador), se devuelve false y la posicion la pone quien llama (ScRadioPlace).
+    private bool ScRadioApplyLayout(ScRadioOverlayLayout layout, bool initial, double? forcedScale = null,
+        bool anchor = false, (double Left, double Top)? place = null)
     {
         var oldBounds = anchor ? ScRadioNormalBounds() : Rect.Empty;
         // Escala a conservar = tamano pedido (Width, siempre valido; ActualWidth/ScaleValue valen 0 / 0.1 antes del primer
@@ -589,20 +594,34 @@ public partial class AwaRadioOverlayWindow : Window
         windowOpacitySlider.Width = layout.OpacitySliderWidth;
         ScRadioApplyCompactParts(layout);
 
+        var targetWidth = layout.Width * scale;
+        var targetHeight = layout.Height * scale;
+
+        // Posicion y tamano finales de una vez. Subir MinWidth/MinHeight por encima del tamano actual (compacta -> completa)
+        // haria que WPF agrandase la ventana al instante, en la esquina vieja; por eso, antes del SetWindowPos, los minimos
+        // solo bajan (a la vez que se bajan, la ventana que se encoge no queda atrapada en el minimo viejo) y los nuevos se
+        // fijan cuando la ventana ya tiene el tamano final. Mientras tanto no se corrige el aspecto (_scRadioApplyingLayout).
+        var placed = false;
+        if (place.HasValue)
+        {
+            _scRadioApplyingLayout = true;
+            MinWidth = Math.Min(MinWidth, layout.Width);
+            MinHeight = Math.Min(MinHeight, layout.Height);
+            placed = ScRadioSetBounds(place.Value.Left, place.Value.Top, targetWidth, targetHeight);
+        }
+
         // Primero los minimos y despues el tamano: ambos se aplican en el mismo pase de layout, y OnRenderSizeChanged
         // ya ve la proporcion nueva (si no, deshacia el ancho nuevo con el alto viejo).
         MinWidth = layout.Width;
         MinHeight = layout.Height;
 
-        var targetWidth = layout.Width * scale;
-        var targetHeight = layout.Height * scale;
-        if (!ScRadioWindowResize.NeedsExactSize(Height, targetHeight, touchesCompact))
+        if (!placed && !ScRadioWindowResize.NeedsExactSize(Height, targetHeight, touchesCompact))
         {
             // Mismo alto que antes (p. ej. de 10 a 8 radios): el camino de siempre, igual que la 2.4.1.0-sc.8.
             Width = targetWidth;
             Height = targetHeight;
             if (anchor) ScRadioAnchor(oldBounds, new Size(targetWidth, targetHeight), true);
-            return;
+            return false;
         }
 
         // Con otro alto (de 2 filas a 1, o completa <-> compacta) Windows aplica el ancho y el alto en pasos separados, y el
@@ -623,6 +642,35 @@ public partial class AwaRadioOverlayWindow : Window
             Height = targetHeight;
             if (anchor) ScRadioAnchor(oldBounds, ScRadioNormalBounds().Size, false);
         }));
+        return placed;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+
+    private const uint SWP_NOZORDER = 0x0004;
+    private const uint SWP_NOACTIVATE = 0x0010;
+
+    // Posicion y tamano de la ventana en UN solo SetWindowPos (sin cambiar el orden ni activarla): asi el cambio de vista no
+    // pasa por un estado intermedio (tamano nuevo en la esquina vieja). Mismas unidades que Left/Top/Width/Height; la
+    // posicion se recoloca dentro de la pantalla con el tamano final. La conversion a pixeles es la que hace WPF (escala del
+    // sistema). Devuelve false, sin tocar nada, si la ventana no esta visible y en estado normal.
+    private bool ScRadioSetBounds(double left, double top, double width, double height)
+    {
+        if (!IsVisible || WindowState != WindowState.Normal) return false;
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return false;
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var sx = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1;
+        var sy = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1;
+        var (x, y) = ScRadioViewMemory.Clamp(left, top, width, height, SystemParameters.VirtualScreenLeft,
+            SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+
+        return SetWindowPos(hwnd, IntPtr.Zero, (int)Math.Round(x * sx), (int)Math.Round(y * sy),
+            Math.Max(1, (int)Math.Round(width * sx)), Math.Max(1, (int)Math.Round(height * sy)),
+            SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
     // Coloca la ventana tras un cambio de tamano (ver ScRadioWindowAnchor): el borde de pantalla al que estaba pegada se
