@@ -15,7 +15,7 @@
             <!-- SC-Radio: columnas iguales a las de InputBindingControl.xaml (una fila por accion) -->
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1*" />
+                    <ColumnDefinition Width="185" />
                     <ColumnDefinition Width="120" />
                     <ColumnDefinition Width="175" />
                     <ColumnDefinition Width="128" />

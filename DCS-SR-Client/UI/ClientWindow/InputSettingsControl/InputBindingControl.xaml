@@ -16,7 +16,8 @@
     <Grid MinHeight="30">
 
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="1*" />
+            <!-- 185 fijo (no 1*): el ScrollViewer mide sin limite de ancho y una columna 1* creceria con el nombre mas largo -->
+            <ColumnDefinition Width="185" />
             <ColumnDefinition Width="120" />
             <ColumnDefinition Width="175" />
             <ColumnDefinition Width="64" />
