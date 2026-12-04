@@ -142,6 +142,12 @@
   <data name="AwacsPanelToggle" xml:space="preserve">
     <value>Mostrar/ocultar panel</value>
   </data>
+  <data name="CompactToggle" xml:space="preserve">
+    <value>Compactar/descompactar panel</value>
+  </data>
+  <data name="TalkingOn" xml:space="preserve">
+    <value>Hablan en {0}</value>
+  </data>
   <data name="InputButton" xml:space="preserve">
     <value>Botón {0}</value>
   </data>

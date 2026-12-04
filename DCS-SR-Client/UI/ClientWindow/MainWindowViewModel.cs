@@ -39,7 +39,8 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow;
 public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCPClientStatusMessage>,
     IHandle<VOIPStatusMessage>, IHandle<ProfileChangedMessage>, IHandle<EAMConnectedMessage>,
     IHandle<EAMDisconnectMessage>, IHandle<ServerSettingsUpdatedMessage>, IHandle<AutoConnectMessage>,
-    IHandle<ToogleAwacsRadioOverlayMessage>, IHandle<ToggleSingleStackRadioOverlayMessage>
+    IHandle<ToogleAwacsRadioOverlayMessage>, IHandle<ToggleSingleStackRadioOverlayMessage>,
+    IHandle<ScRadioToggleCompactMessage>
 {
     private static readonly long OVERLAY_DEBOUNCE = 500;
     private readonly AudioManager _audioManager;
@@ -490,6 +491,22 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
         }
 
         return Task.CompletedTask;
+    }
+
+    // SC-Radio: "Compactar/descompactar panel" (Controls). Sin panel abierto solo alterna el ajuste.
+    public Task HandleAsync(ScRadioToggleCompactMessage message, CancellationToken cancellationToken)
+    {
+        App.Current.Dispatcher.Invoke(DispatcherPriority.Normal, new Action(ScRadioToggleCompactView));
+        return Task.CompletedTask;
+    }
+
+    private void ScRadioToggleCompactView()
+    {
+        if (_awacsRadioOverlay != null)
+            _awacsRadioOverlay.ScRadioToggleCompact();
+        else
+            _globalSettings.SetClientSetting(GlobalSettingsKeys.ScRadioCompactView,
+                !_globalSettings.GetClientSettingBool(GlobalSettingsKeys.ScRadioCompactView));
     }
 
     public async Task HandleAsync(VOIPStatusMessage message, CancellationToken cancellationToken)

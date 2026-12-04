@@ -26,11 +26,32 @@ internal readonly struct ScRadioOverlayLayout : IEquatable<ScRadioOverlayLayout>
     public const double RadioGap = 3;
     public const double MaxRadioWidth = 190;
 
+    // Vista compacta: ancho fijo (lo que mide el intercom, 310, con aire) y una linea de 20 bajo la tarjeta ("Hablan en ...").
+    // Se reserva siempre, para que la ventana no salte cuando aparece o desaparece el texto.
+    public const double CompactWidth = 320;
+    public const double CompactLineHeight = 20;
+
     /// <summary>Tamano por defecto (sin tamano propio del usuario) = este factor sobre la medida logica. Pedido: +25 %.</summary>
     public const double DefaultScale = 1.25;
 
-    public ScRadioOverlayLayout(bool[] visible)
+    public ScRadioOverlayLayout(bool[] visible) : this(visible, -1)
     {
+    }
+
+    /// <summary>
+    ///     Vista compacta: solo la radio <paramref name="shownId" /> (1..10) o el intercom (0). Una sola celda,
+    ///     <see cref="CompactWidth" /> de ancho y una linea debajo en vez de la fila del intercom.
+    /// </summary>
+    public static ScRadioOverlayLayout ForCompact(int shownId)
+    {
+        var visible = new bool[MaxRadios];
+        if (shownId >= 1 && shownId <= MaxRadios) visible[shownId - 1] = true;
+        return new ScRadioOverlayLayout(visible, shownId);
+    }
+
+    private ScRadioOverlayLayout(bool[] visible, int compactShownId)
+    {
+        CompactShownId = compactShownId;
         Visible = (bool[])visible.Clone();
         var count = 0;
         foreach (var v in visible)
@@ -40,9 +61,25 @@ internal readonly struct ScRadioOverlayLayout : IEquatable<ScRadioOverlayLayout>
         Count = count;
         Rows = count <= 4 ? 1 : 2;
         Columns = Math.Max(1, (count + Rows - 1) / Rows);
-        Width = Math.Max(Columns * CellWidth, TitleMinWidth);
-        Height = TitleHeight + Rows * CellHeight + BottomHeight;
+        if (compactShownId >= 0)
+        {
+            Count = 1;
+            Rows = 1;
+            Columns = 1;
+            Width = CompactWidth;
+            Height = TitleHeight + CellHeight + CompactLineHeight;
+        }
+        else
+        {
+            Width = Math.Max(Columns * CellWidth, TitleMinWidth);
+            Height = TitleHeight + Rows * CellHeight + BottomHeight;
+        }
     }
+
+    /// <summary>Vista compacta: el id mostrado (0 = intercom); -1 = vista completa.</summary>
+    public int CompactShownId { get; }
+
+    public bool IsCompact => CompactShownId >= 0;
 
     /// <summary>Radios 1..10 (indice 0..9) que se muestran.</summary>
     public bool[] Visible { get; }
@@ -79,7 +116,7 @@ internal readonly struct ScRadioOverlayLayout : IEquatable<ScRadioOverlayLayout>
     public bool Equals(ScRadioOverlayLayout other)
     {
         if (Visible == null || other.Visible == null) return Visible == other.Visible;
-        return Visible.AsSpan().SequenceEqual(other.Visible);
+        return CompactShownId == other.CompactShownId && Visible.AsSpan().SequenceEqual(other.Visible);
     }
 
     public override bool Equals(object obj) => obj is ScRadioOverlayLayout other && Equals(other);

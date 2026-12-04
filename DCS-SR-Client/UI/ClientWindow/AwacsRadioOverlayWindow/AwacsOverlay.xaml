@@ -94,7 +94,9 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="20" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="35" />
+            <RowDefinition x:Name="ScRadioBottomRow" Height="35" />
+            <!--  SC-Radio: solo en la vista compacta (20 px, "Hablan en ..."); en la completa mide 0  -->
+            <RowDefinition x:Name="ScRadioLineRow" Height="0" />
         </Grid.RowDefinitions>
 
         <!--  SC-Radio: barra de titulo = [hueco de la futura bandera] [titulo] ... [icono][estado] [nick][lapiz] [ajustes][_][X].
@@ -103,7 +105,7 @@
               el code-behind (ScRadioNickBox_MouseLeftButtonDown). Textos en Properties/ScRadio.resx.  -->
         <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="127" />
+                <ColumnDefinition x:Name="ScRadioTitleHole" Width="127" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -176,7 +178,7 @@
                 </Popup>
 
                 <!--  Nick + lapiz (solo editable desconectado)  -->
-                <StackPanel Orientation="Horizontal">
+                <StackPanel x:Name="ScRadioNickPanel" Orientation="Horizontal">
                     <Grid VerticalAlignment="Center">
                         <TextBlock x:Name="ScRadioNickText"
                                    MaxWidth="150"
@@ -308,7 +310,7 @@
         </Grid>
 
         <!--  Fila de abajo: intercom, opacidad (su ancho lo ajusta ScRadioApplyLayout al ancho de la rejilla) y simultaneo  -->
-        <Grid Grid.Row="2">
+        <Grid x:Name="ScRadioBottomGrid" Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -343,5 +345,18 @@
                     Margin="0,5,25,5"
                     Style="{StaticResource ScMfd.Button}" />
         </Grid>
+
+        <!--  SC-Radio: vista compacta: radios por las que se recibe ahora y que no son la mostrada. Vacio = sin texto.
+              El alto (fila 3) esta reservado en compacto, asi la ventana no salta  -->
+        <TextBlock x:Name="ScRadioTalkingText"
+                   Grid.Row="3"
+                   Margin="10,0,10,0"
+                   VerticalAlignment="Center"
+                   FontSize="12"
+                   Foreground="{StaticResource ScMfd.AccentBrush}"
+                   IsHitTestVisible="False"
+                   Padding="0"
+                   TextAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
     </Grid>
 </Window>
