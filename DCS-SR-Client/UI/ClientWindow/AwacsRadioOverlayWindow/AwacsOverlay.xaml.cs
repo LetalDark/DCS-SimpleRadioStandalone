@@ -465,7 +465,8 @@ public partial class AwaRadioOverlayWindow : Window
         var compact = layout.IsCompact;
         var intercomShown = compact && layout.CompactShownId == 0;
 
-        ScRadioTitleHole.Width = new GridLength(compact ? 0 : 127);
+        // compacta: el titulo con 12 px de margen a la izquierda (el hueco de 127 es para la bandera de la vista completa)
+        ScRadioTitleHole.Width = new GridLength(compact ? 12 : 127);
         ScRadioTitleStatusPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
 
         ScRadioBottomRow.Height = new GridLength(compact ? 0 : 35);
