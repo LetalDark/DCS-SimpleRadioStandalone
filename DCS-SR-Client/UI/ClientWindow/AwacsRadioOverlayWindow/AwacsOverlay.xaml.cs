@@ -271,8 +271,10 @@ public partial class AwaRadioOverlayWindow : Window
     // Las radios "Sin radio" (modulacion DISABLED o fuera del array, como decide AwacsRadioControlGroup) no ocupan sitio:
     // se ocultan, las demas se recolocan en la rejilla y la ventana se encoge o crece a la medida de ScRadioOverlayLayout
     // conservando la escala (la del usuario si redimensiono; si no, la de por defecto, un 25 % sobre el tamano logico).
-    // Sin conexion (o sin datos de radios vigentes) no se sabe cuantas hay: se deja la ultima rejilla conocida, para que
-    // la ventana no salte al desconectar ni al reconectar; antes de la primera conexion de la sesion son las 10.
+    // Sin conexion se usan las radios del archivo del cliente (awacs-radios-custom.json / awacs-radios.json, el que cargara al
+    // conectar: ScRadioClientRadioFile), asi el tamano no cambia al conectar; sin archivo valido, y conectado pero sin datos
+    // de radios vigentes, se deja la ultima rejilla conocida (antes de la primera conexion de la sesion son las 10).
+    // Si el servidor impone otra lista (preset del servidor), la ventana se ajusta al conectar (ScRadioApplyLayout, anchor).
     private static bool[] ScRadioLastVisible = ScRadioOverlayLayout.AllVisible();
 
     private double _logicalWidth = 815; // medida logica de la rejilla aplicada (a escala 1)
@@ -294,6 +296,15 @@ public partial class AwaRadioOverlayWindow : Window
         }
 
         return any ? visible : null;
+    }
+
+    // Lo que se sabe de las radios ahora: las de verdad si estan conectadas y vigentes; sin conexion, las del archivo del
+    // cliente; null = no se sabe (conectado sin datos vigentes, o sin archivo valido).
+    private bool[] ScRadioKnownVisible()
+    {
+        var real = ScRadioReadVisible();
+        if (real != null) return real;
+        return _clientStateSingleton.IsConnected ? null : ScRadioClientRadioFile.PredictVisible();
     }
 
     // Vista compacta (ver ScRadioCompactView): solo la radio seleccionada y, debajo, quien habla en las demas. El modo se
@@ -332,7 +343,7 @@ public partial class AwaRadioOverlayWindow : Window
     {
         return _scRadioCompact
             ? ScRadioOverlayLayout.ForCompact(_scRadioShownId)
-            : new ScRadioOverlayLayout(ScRadioReadVisible() ?? ScRadioLastVisible);
+            : new ScRadioOverlayLayout(ScRadioKnownVisible() ?? ScRadioLastVisible);
     }
 
     // Se llama con el temporizador de 80 ms, pero solo toca la ventana si el conjunto de radios visibles (o, en compacto,
@@ -347,14 +358,14 @@ public partial class AwaRadioOverlayWindow : Window
         }
         else
         {
-            var visible = ScRadioReadVisible();
+            var visible = ScRadioKnownVisible();
             if (visible == null) return;
             layout = new ScRadioOverlayLayout(visible);
         }
 
         if (layout.Equals(_scRadioApplied)) return;
 
-        ScRadioApplyLayout(layout, false);
+        ScRadioApplyLayout(layout, false, null, true);
     }
 
     // Alterna vista completa y compacta (accion de Controls). Cada vista vuelve a su posicion y a su escala (la primera vez
@@ -523,8 +534,12 @@ public partial class AwaRadioOverlayWindow : Window
         return formatted.WidthIncludingTrailingWhitespace;
     }
 
-    private void ScRadioApplyLayout(ScRadioOverlayLayout layout, bool initial, double? forcedScale = null)
+    // anchor: el cambio de rejilla viene de los datos (otro numero de radios, otra radio en la compacta) y no de un cambio de
+    // vista ni del arranque: la ventana conserva el borde de pantalla al que este pegada y no se sale de ella (ScRadioAnchor).
+    private void ScRadioApplyLayout(ScRadioOverlayLayout layout, bool initial, double? forcedScale = null,
+        bool anchor = false)
     {
+        var oldBounds = anchor ? ScRadioNormalBounds() : Rect.Empty;
         // Escala a conservar = tamano pedido (Width, siempre valido; ActualWidth/ScaleValue valen 0 / 0.1 antes del primer
         // layout) entre el ancho logico anterior; nunca por debajo de 1 (el minimo es la medida logica). Minimizada, el
         // tamano pedido es el de RestoreBounds (ver ScRadioNormalBounds). Si la llama el cambio de vista o el arranque, la
@@ -580,6 +595,7 @@ public partial class AwaRadioOverlayWindow : Window
             // Mismo alto que antes (p. ej. de 10 a 8 radios): el camino de siempre, igual que la 2.4.1.0-sc.8.
             Width = targetWidth;
             Height = targetHeight;
+            if (anchor) ScRadioAnchor(oldBounds, new Size(targetWidth, targetHeight), true);
             return;
         }
 
@@ -592,12 +608,49 @@ public partial class AwaRadioOverlayWindow : Window
         _scRadioApplyingLayout = true;
         Width = targetWidth;
         Height = targetHeight;
+        if (anchor) ScRadioAnchor(oldBounds, new Size(targetWidth, targetHeight), false);
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
         {
             if (seq != _scRadioResizeSeq) return;
             _scRadioApplyingLayout = false;
             Width = targetWidth;
             Height = targetHeight;
+            if (anchor) ScRadioAnchor(oldBounds, ScRadioNormalBounds().Size, false);
+        }));
+    }
+
+    // Coloca la ventana tras un cambio de tamano (ver ScRadioWindowAnchor): el borde de pantalla al que estaba pegada se
+    // conserva y no se sale de la pantalla. oldBounds = la ventana antes del cambio. Se llama con el tamano que se pidio y,
+    // una vez asentado el layout, con el que quedo (el aspecto de OnRenderSizeChanged puede corregirlo): si ya hay otro
+    // cambio en marcha, el ultimo gana.
+    private int _scRadioAnchorSeq;
+
+    private void ScRadioAnchor(Rect oldBounds, Size size, bool settleLater)
+    {
+        if (oldBounds.IsEmpty || size.Width <= 0 || size.Height <= 0) return;
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var sx = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1;
+        var sy = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1;
+
+        ScRadioArea ToDip(System.Drawing.Rectangle r) => new(r.Left / sx, r.Top / sy, r.Width / sx, r.Height / sy);
+
+        var px = new System.Drawing.Rectangle((int)Math.Round(oldBounds.Left * sx), (int)Math.Round(oldBounds.Top * sy),
+            Math.Max(1, (int)Math.Round(oldBounds.Width * sx)), Math.Max(1, (int)Math.Round(oldBounds.Height * sy)));
+        var screen = System.Windows.Forms.Screen.FromRectangle(px);
+        var (left, top) = ScRadioWindowAnchor.Resize(
+            new ScRadioArea(oldBounds.Left, oldBounds.Top, oldBounds.Width, oldBounds.Height), size.Width, size.Height,
+            ToDip(screen.Bounds), ToDip(screen.WorkingArea));
+
+        if (Math.Abs(left - Left) > 0.01) Left = left;
+        if (Math.Abs(top - Top) > 0.01) Top = top;
+
+        if (!settleLater) return;
+        var seq = ++_scRadioAnchorSeq;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (seq != _scRadioAnchorSeq || _scRadioApplyingLayout) return;
+            ScRadioAnchor(oldBounds, ScRadioNormalBounds().Size, false);
         }));
     }
 

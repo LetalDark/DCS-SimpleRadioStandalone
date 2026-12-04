@@ -721,9 +721,15 @@ public class DCSRadioSyncHandler : IHandle<EAMConnectedMessage>, IHandle<EAMDisc
 
     private DCSRadio[] processClientCustomEAMRadio(string radioFile)
     {
+        return LoadClientCustomEAMRadio(PresetsFolder, radioFile);
+    }
+
+    // SC-Radio: estatico para que el panel pueda saber, antes de conectar, que radios cargara (ScRadioClientRadioFile).
+    internal static DCSRadio[] LoadClientCustomEAMRadio(string presetsFolder, string radioFile)
+    {
         var awacsRadios = Array.Empty<DCSRadio>();
   
-        var awacsRadiosFile = Path.Combine(PresetsFolder, radioFile);
+        var awacsRadiosFile = Path.Combine(presetsFolder, radioFile);
    
         if (File.Exists(awacsRadiosFile))
             try

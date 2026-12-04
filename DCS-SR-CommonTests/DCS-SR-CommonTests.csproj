@@ -69,5 +69,8 @@
         <Compile Include="..\DCS-SR-Client\UI\ClientWindow\AwacsRadioOverlayWindow\ScRadioOverlayLayout.cs" Link="Utils\ScRadioOverlayLayout.cs" />
         <!-- SC-Radio: posicion y escala que recuerda cada vista (completa / compacta) del panel AWACS (puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioViewMemory.cs" Link="Utils\ScRadioViewMemory.cs" />
+        <!-- SC-Radio: que radios del panel AWACS existen segun la lista de radios EAM, y donde queda la ventana al cambiar de tamano (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioEamRadios.cs" Link="Utils\ScRadioEamRadios.cs" />
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioWindowAnchor.cs" Link="Utils\ScRadioWindowAnchor.cs" />
     </ItemGroup>
 </Project>
