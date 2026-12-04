@@ -24,7 +24,7 @@ public partial class InputProfileWindow : MetroWindow
         if (rename)
         {
             ProfileName.Text = initialText;
-            CreateRename.Content = "Rename";
+            CreateRename.Content = Properties.ScRadio.SetProfileRename; // SC-Radio: castellano
         }
     }
 

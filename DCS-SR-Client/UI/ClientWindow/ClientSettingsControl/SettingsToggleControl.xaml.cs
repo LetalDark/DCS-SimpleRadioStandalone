@@ -68,9 +68,10 @@ public partial class SettingsToggleControl : UserControl
             var toggle = (ToggleSwitch)sender;
 
             if (toggle.IsOn)
-                Toggle.Content = "ON";
+                // SC-Radio: mismo texto que OnContent/OffContent (Si / No)
+                Toggle.Content = Ciribob.DCS.SimpleRadio.Standalone.Client.Properties.ScRadio.SetToggleOn;
             else
-                Toggle.Content = "Off";
+                Toggle.Content = Ciribob.DCS.SimpleRadio.Standalone.Client.Properties.ScRadio.SetToggleOff;
         };
        
     }

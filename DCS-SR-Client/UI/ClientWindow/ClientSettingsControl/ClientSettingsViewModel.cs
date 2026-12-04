@@ -96,9 +96,10 @@ public class ClientSettingsViewModel : PropertyChangedBaseClass, IHandle<NewUnit
             var current = _globalSettings.ProfileSettingsStore.CurrentProfileName;
             if (current.Equals("default"))
             {
+                // SC-Radio: mensajes en castellano (ScRadio.es.resx)
                 MessageBox.Show(Application.Current.MainWindow,
-                    "Cannot rename the default input!",
-                    "Error",
+                    ScRadio.SetErrorRenameDefault,
+                    ScRadio.SetErrorCaption,
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -128,16 +129,16 @@ public class ClientSettingsViewModel : PropertyChangedBaseClass, IHandle<NewUnit
             if (current.Equals("default"))
             {
                 MessageBox.Show(Application.Current.MainWindow,
-                    "Cannot delete the default input!",
-                    "Error",
+                    ScRadio.SetErrorDeleteDefault,
+                    ScRadio.SetErrorCaption,
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
             else
             {
                 var result = MessageBox.Show(Application.Current.MainWindow,
-                    $"Are you sure you want to delete {current} ?",
-                    "Confirmation",
+                    ScRadio.SetConfirmDelete(current),
+                    ScRadio.SetConfirmCaption,
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Warning);
 
@@ -175,8 +176,8 @@ public class ClientSettingsViewModel : PropertyChangedBaseClass, IHandle<NewUnit
             _globalSettings.SetClientSetting(GlobalSettingsKeys.ExpandControls, value);
             NotifyPropertyChanged();
             MessageBox.Show(
-                Resources.MsgBoxRestartExpandText,
-                Resources.MsgBoxRestart, MessageBoxButton.OK,
+                ScRadio.SetRestartExpandText, // SC-Radio: castellano
+                ScRadio.SetRestartCaption, MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
     }
@@ -435,8 +436,8 @@ public class ClientSettingsViewModel : PropertyChangedBaseClass, IHandle<NewUnit
             if (value)
             {
                 var choice = MessageBox.Show(Application.Current.MainWindow,
-                Resources.MsgBoxAdminText,
-                Resources.MsgBoxAdmin, MessageBoxButton.YesNo, MessageBoxImage.Stop);
+                ScRadio.SetAdminText, // SC-Radio: castellano
+                ScRadio.SetAdminCaption, MessageBoxButton.YesNo, MessageBoxImage.Stop);
 
                 if (choice != MessageBoxResult.Yes)
                 {
@@ -464,8 +465,8 @@ public class ClientSettingsViewModel : PropertyChangedBaseClass, IHandle<NewUnit
         set
         {
             MessageBox.Show(
-                Resources.MsgBoxRestartXInputText,
-                Resources.MsgBoxRestart, MessageBoxButton.OK,
+                ScRadio.SetRestartText, // SC-Radio: castellano
+                ScRadio.SetRestartCaption, MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             _globalSettings.SetClientSetting(GlobalSettingsKeys.AllowXInputController, value);
             NotifyPropertyChanged();

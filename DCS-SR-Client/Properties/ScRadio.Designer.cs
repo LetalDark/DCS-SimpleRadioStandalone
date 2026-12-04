@@ -104,6 +104,29 @@ public static class ScRadio
     public static string VolumeMuteTooltip => GetEs(nameof(VolumeMuteTooltip));
     public static string VolumeUnmuteTooltip => GetEs(nameof(VolumeUnmuteTooltip));
     // SC-Radio: textos de la pestana Controles (solo castellano; ver GetEs)
+    // SC-Radio: textos de la pestana Ajustes que no son de Resources.resx (solo castellano; ver GetEs)
+    public static string SetToggleOn => GetEs(nameof(SetToggleOn));
+    public static string SetToggleOff => GetEs(nameof(SetToggleOff));
+    public static string SetChannelLeft => GetEs(nameof(SetChannelLeft));
+    public static string SetChannelCenter => GetEs(nameof(SetChannelCenter));
+    public static string SetChannelRight => GetEs(nameof(SetChannelRight));
+    public static string SetProfileNamePrompt => GetEs(nameof(SetProfileNamePrompt));
+    public static string SetProfileCreate => GetEs(nameof(SetProfileCreate));
+    public static string SetProfileCancel => GetEs(nameof(SetProfileCancel));
+    public static string SetProfileRename => GetEs(nameof(SetProfileRename));
+    public static string SetPresetServerOnly => GetEs(nameof(SetPresetServerOnly));
+    public static string SetPresetClientOnly => GetEs(nameof(SetPresetClientOnly));
+    public static string SetPresetBoth => GetEs(nameof(SetPresetBoth));
+    public static string SetRestartCaption => GetEs(nameof(SetRestartCaption));
+    public static string SetRestartText => GetEs(nameof(SetRestartText));
+    public static string SetRestartExpandText => GetEs(nameof(SetRestartExpandText));
+    public static string SetAdminCaption => GetEs(nameof(SetAdminCaption));
+    public static string SetAdminText => GetEs(nameof(SetAdminText));
+    public static string SetErrorCaption => GetEs(nameof(SetErrorCaption));
+    public static string SetErrorRenameDefault => GetEs(nameof(SetErrorRenameDefault));
+    public static string SetErrorDeleteDefault => GetEs(nameof(SetErrorDeleteDefault));
+    public static string SetConfirmCaption => GetEs(nameof(SetConfirmCaption));
+    public static string SetConfirmDelete(string name) => string.Format(GetEs(nameof(SetConfirmDelete)), name);
     public static string CtlTab => GetEs(nameof(CtlTab));
     public static string CtlRescan => GetEs(nameof(CtlRescan));
     public static string CtlHeaderDevice => GetEs(nameof(CtlHeaderDevice));

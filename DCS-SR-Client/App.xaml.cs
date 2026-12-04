@@ -65,6 +65,10 @@ public partial class App : Application
         // (el de Windows o el de -lang:), para que ScRadio.resx / ScRadio.es.resx se resuelvan igual en todos.
         CultureInfo.DefaultThreadCurrentUICulture = Thread.CurrentThread.CurrentUICulture;
 
+        // SC-Radio: los textos de Resources.resx que traduce Resources.es.resx (pestana Ajustes) salen siempre en castellano,
+        // sea cual sea el idioma de Windows o -lang:. Lo que no esta en Resources.es.resx cae al ingles de Resources.resx.
+        Ciribob.DCS.SimpleRadio.Standalone.Client.Properties.Resources.Culture = new CultureInfo("es");
+
 
         // SC-Radio: sin telemetria; no se inicializa Sentry para no enviar informes de fallos al proyecto upstream.
         // SentrySdk.Init("https://1b22a96cbcc34ee4b9db85c7fa3fe4e3@o414743.ingest.sentry.io/5304752");
