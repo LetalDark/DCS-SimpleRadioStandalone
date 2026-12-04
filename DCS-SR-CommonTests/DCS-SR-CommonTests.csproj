@@ -72,5 +72,7 @@
         <!-- SC-Radio: que radios del panel AWACS existen segun la lista de radios EAM, y donde queda la ventana al cambiar de tamano (puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioEamRadios.cs" Link="Utils\ScRadioEamRadios.cs" />
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioWindowAnchor.cs" Link="Utils\ScRadioWindowAnchor.cs" />
+        <!-- SC-Radio: limites y flechas del selector de numero del intercom (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioStepper.cs" Link="Utils\ScRadioStepper.cs" />
     </ItemGroup>
 </Project>

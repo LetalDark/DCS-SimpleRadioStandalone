@@ -365,9 +365,10 @@
                     Width="138"
                     HorizontalAlignment="Right"
                     Click="ToggleGlobalSimultaneousTransmissionButton_Click"
-                    Content="{x:Static p:Resources.OverlaySimulTransOFF}"
+                    Content="{x:Static p:ScRadio.SimulOff}"
                     Margin="0,5,25,5"
-                    Style="{StaticResource ScMfd.Button}" />
+                    Style="{StaticResource ScMfd.Button}"
+                    ToolTip="{x:Static p:ScRadio.SimulTooltip}" />
         </Grid>
 
         <!--  SC-Radio: vista compacta: quien habla ahora (radios que no son la mostrada). Antena + nombres en UNA fila;

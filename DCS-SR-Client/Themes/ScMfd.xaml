@@ -257,6 +257,61 @@
     <Style x:Key="ScMfd.ArrowDownButton" BasedOn="{StaticResource ScMfd.Button}" TargetType="{x:Type Button}">
         <Setter Property="themes:ScRadioMfd.Arrow" Value="{StaticResource ScMfd.ArrowDownGeometry}" />
     </Style>
+    <!--  Flechas laterales del selector numerico del intercom (izquierda / derecha): boton con el marco chaflanado de ScMfd.Button
+          y una flecha cian de 4x7 (la de ScMfd.Button es de 7x4, para arriba / abajo). Apagado (en el limite o sin intercom): flecha tenue pero visible  -->
+    <StreamGeometry x:Key="ScMfd.ArrowLeftGeometry" po:Freeze="True">M 4,0 L 4,7 L 0,3.5 Z</StreamGeometry>
+    <StreamGeometry x:Key="ScMfd.ArrowRightGeometry" po:Freeze="True">M 0,0 L 4,3.5 L 0,7 Z</StreamGeometry>
+    <Style x:Key="ScMfd.StepButton" TargetType="{x:Type Button}">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Background" Value="{StaticResource ScMfd.ControlBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource ScMfd.AccentDimBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Grid>
+                        <themes:ScRadioChamfer x:Name="Frame"
+                                               CutBottomRight="3"
+                                               CutTopLeft="3"
+                                               Fill="{TemplateBinding Background}"
+                                               Stroke="{TemplateBinding BorderBrush}"
+                                               StrokeThickness="1" />
+                        <Path x:Name="Arrow"
+                              Width="4"
+                              Height="7"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Data="{TemplateBinding themes:ScRadioMfd.Arrow}"
+                              Fill="{StaticResource ScMfd.AccentBrush}"
+                              IsHitTestVisible="False"
+                              SnapsToDevicePixels="True"
+                              Stretch="Fill" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AccentBrush}" />
+                            <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AccentHoverFillBrush}" />
+                            <Setter TargetName="Frame" Property="Glow" Value="{StaticResource ScMfd.GlowStrongBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Frame" Property="Fill" Value="{StaticResource ScMfd.AccentFillBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource ScMfd.AccentFaintBrush}" />
+                            <Setter TargetName="Frame" Property="Glow" Value="{x:Null}" />
+                            <Setter TargetName="Arrow" Property="Fill" Value="{StaticResource ScMfd.AccentDimBrush}" />
+                            <Setter Property="Opacity" Value="0.55" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="ScMfd.ArrowLeftButton" BasedOn="{StaticResource ScMfd.StepButton}" TargetType="{x:Type Button}">
+        <Setter Property="themes:ScRadioMfd.Arrow" Value="{StaticResource ScMfd.ArrowLeftGeometry}" />
+    </Style>
+    <Style x:Key="ScMfd.ArrowRightButton" BasedOn="{StaticResource ScMfd.StepButton}" TargetType="{x:Type Button}">
+        <Setter Property="themes:ScRadioMfd.Arrow" Value="{StaticResource ScMfd.ArrowRightGeometry}" />
+    </Style>
     <!--  Display de frecuencia / modulacion: texto cian (el verde LCD que pone el code-behind se cambia con ScRadioMfd.LcdText, que tambien pone el halo de fondo)  -->
     <Style x:Key="ScMfd.DisplayTextBox" TargetType="{x:Type TextBox}">
         <Setter Property="FontFamily" Value="{StaticResource ScMfd.Font}" />

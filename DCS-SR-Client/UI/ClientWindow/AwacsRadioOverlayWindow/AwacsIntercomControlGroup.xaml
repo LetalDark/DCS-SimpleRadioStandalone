@@ -35,25 +35,74 @@
                  Stroke="Black"
                  Style="{StaticResource ScMfd.StatusLed}"
                  ToolTip="{x:Static p:Resources.ToolTipSelectedRadio}" />
+        <!--  SC-Radio: la barra se acorta (115 -> 83 y sin margen derecho) lo justo para el altavoz y el porcentaje (11+22 px, como
+              en las tarjetas de radio): etiqueta, LED y selector no se mueven  -->
         <Slider x:Name="RadioVolume"
-                Width="115"
+                Width="83"
                 Height="20"
-                Margin="2"
+                Margin="2,2,0,2"
                 IsEnabled="False"
                 Maximum="100"
                 Style="{StaticResource ScMfd.Slider}"
                 Thumb.DragCompleted="RadioVolume_DragCompleted"
                 Thumb.DragStarted="RadioVolume_DragStarted" />
+        <StackPanel x:Name="RadioVolumeReadout"
+                    Margin="1,0,0,0"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False"
+                    Orientation="Horizontal">
+            <TextBlock x:Name="RadioVolumeIcon"
+                       Width="11"
+                       VerticalAlignment="Center"
+                       FontFamily="Segoe MDL2 Assets"
+                       FontSize="10"
+                       Foreground="#E7E7E7"
+                       Padding="0"
+                       Text="&#xE995;"
+                       TextAlignment="Center" />
+            <TextBlock x:Name="RadioVolumePercent"
+                       Width="22"
+                       VerticalAlignment="Center"
+                       FontFamily="{StaticResource ScMfd.Font}"
+                       FontSize="9"
+                       Foreground="#E7E7E7"
+                       Padding="0"
+                       Text="100%"
+                       TextAlignment="Right" />
+        </StackPanel>
 
-        <xctk:IntegerUpDown Name="IntercomNumberSpinner" Style="{StaticResource ScMfd.UpDown}"
-                            Width="50"
-                            Height="20"
-                            Margin="5"
-                            VerticalAlignment="Center"
-                            Maximum="30"
-                            Minimum="1"
-                            ValueChanged="IntercomNumber_SpinnerChanged"
-                            Value="1" />
+        <!--  SC-Radio: selector del numero de intercom: flecha izquierda, numero en display y flecha derecha (50x20, como el
+              selector de antes). Las flechas se apagan en el 1 y en el 30; todo se apaga sin intercom  -->
+        <Grid x:Name="IntercomNumberSpinner"
+              Width="50"
+              Height="20"
+              Margin="5"
+              VerticalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="13" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="13" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="IntercomDown"
+                    Grid.Column="0"
+                    Click="IntercomDown_Click"
+                    Style="{StaticResource ScMfd.ArrowLeftButton}" />
+            <TextBlock x:Name="IntercomNumberText"
+                       Grid.Column="1"
+                       Margin="1,0"
+                       VerticalAlignment="Stretch"
+                       Background="Black"
+                       Foreground="#00FF00"
+                       Padding="0,2,0,0"
+                       scr:ScRadioDragZone.NoDrag="True"
+                       Style="{StaticResource ScMfd.DisplayText}"
+                       Text="1"
+                       TextAlignment="Center" />
+            <Button x:Name="IntercomUp"
+                    Grid.Column="2"
+                    Click="IntercomUp_Click"
+                    Style="{StaticResource ScMfd.ArrowRightButton}" />
+        </Grid>
 
     </StackPanel>
 </UserControl>

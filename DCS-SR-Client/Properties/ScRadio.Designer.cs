@@ -80,6 +80,10 @@ public static class ScRadio
     public static string AwacsPanelToggle => GetEs(nameof(AwacsPanelToggle));
     public static string CompactToggle => GetEs(nameof(CompactToggle));
     public static string PinToggle => GetEs(nameof(PinToggle));
+    // SC-Radio: boton "Simultanea" del panel AWACS (solo castellano; ver GetEs)
+    public static string SimulOn => GetEs(nameof(SimulOn));
+    public static string SimulOff => GetEs(nameof(SimulOff));
+    public static string SimulTooltip => GetEs(nameof(SimulTooltip));
     // SC-Radio: textos de la pestana Controles (solo castellano; ver GetEs)
     public static string CtlTab => GetEs(nameof(CtlTab));
     public static string CtlRescan => GetEs(nameof(CtlRescan));
