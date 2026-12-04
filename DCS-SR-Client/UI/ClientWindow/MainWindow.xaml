@@ -404,8 +404,9 @@
             </ScrollViewer>
         </TabItem>
 
-        <TabItem Header="{x:Static p:Resources.ControlsTab}">
-            <GroupBox x:Name="ControlsGroupBox" Header="{x:Static p:Resources.ControlsHeader}">
+        <!-- SC-Radio: "Controles", solo castellano (ScRadio.es.resx) -->
+        <TabItem Header="{x:Static p:ScRadio.CtlTab}">
+            <GroupBox x:Name="ControlsGroupBox" Header="{x:Static p:ScRadio.CtlTab}">
                 <inputSettingsControl:InputSettings />
             </GroupBox>
         </TabItem>

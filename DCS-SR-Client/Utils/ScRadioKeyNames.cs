@@ -71,13 +71,17 @@ public static class ScRadioKeyNames
         return Properties.ScRadio.MouseButton(button + 1);
     }
 
+    // SC-Radio: el nombre del producto va traducido ("Teclado"), por eso no basta comparar con "keyboard".
+    public static bool IsKeyboard(string deviceName, Guid instanceGuid)
+    {
+        return KeyboardInstances.Value.Contains(instanceGuid) ||
+               (deviceName ?? "").Trim().ToLowerInvariant() == "keyboard";
+    }
+
     // null si el dispositivo no es un teclado (el llamador sigue con su logica de siempre)
     public static string TryGetName(int index, string deviceName, Guid instanceGuid)
     {
-        // El nombre del producto va traducido ("Teclado"), por eso no basta comparar con "keyboard".
-        var isKeyboard = KeyboardInstances.Value.Contains(instanceGuid) ||
-                         (deviceName ?? "").Trim().ToLowerInvariant() == "keyboard";
-        if (!isKeyboard) return null;
+        if (!IsKeyboard(deviceName, instanceGuid)) return null;
 
         var keys = AllKeys.Value;
         if (index < 0 || index >= keys.Count) return null;
