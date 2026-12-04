@@ -427,9 +427,25 @@ public partial class AwaRadioOverlayWindow : Window
         // ya ve la proporcion nueva (si no, deshacia el ancho nuevo con el alto viejo).
         MinWidth = layout.Width;
         MinHeight = layout.Height;
-        Width = layout.Width * scale;
-        Height = layout.Height * scale;
+
+        // Con una proporcion nueva (completa <-> compacta) Windows aplica el ancho y el alto en pasos separados, y el primero
+        // llega a OnRenderSizeChanged con el otro valor aun viejo: la correccion de aspecto deshacia el cambio y la ventana
+        // se quedaba con un alto equivocado (visto al pasar a compacta: 719x281 en vez de 400x156). Mientras se aplica no se
+        // corrige el aspecto; cuando acaba se vuelve a pedir el tamano.
+        var targetWidth = layout.Width * scale;
+        var targetHeight = layout.Height * scale;
+        _scRadioApplyingLayout = true;
+        Width = targetWidth;
+        Height = targetHeight;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            _scRadioApplyingLayout = false;
+            Width = targetWidth;
+            Height = targetHeight;
+        }));
     }
+
+    private bool _scRadioApplyingLayout;
 
     // Lo que cambia de la ventana entre completa y compacta: barra de titulo reducida (sin titulo, hueco ni nick), sin la
     // fila de abajo (opacidad y simultaneo), con la linea "Hablan en" (alto reservado) y, si la mostrada es el intercom,
@@ -806,6 +822,9 @@ public partial class AwaRadioOverlayWindow : Window
 
     protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
     {
+        // SC-Radio: ver ScRadioApplyLayout
+        if (_scRadioApplyingLayout) return;
+
         if (sizeInfo.WidthChanged)
             Width = sizeInfo.NewSize.Height * _aspectRatio;
         else
