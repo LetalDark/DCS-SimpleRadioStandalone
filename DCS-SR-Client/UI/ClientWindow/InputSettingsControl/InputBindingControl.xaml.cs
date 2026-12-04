@@ -104,6 +104,7 @@ public partial class InputBindingControl : UserControl, IHandle<ProfileChangedMe
     private static string GetDeviceName(string name, System.Guid instanceGuid)
     {
         if (Utils.ScRadioKeyNames.IsMouse(name, instanceGuid)) return Properties.ScRadio.MouseDevice;
+        if (Utils.ScRadioKeyNames.IsXbox(name, instanceGuid)) return Properties.ScRadio.XboxDevice;
         return Utils.ScRadioKeyNames.IsKeyboard(name, instanceGuid) ? Properties.ScRadio.KeyboardDevice : name;
     }
 

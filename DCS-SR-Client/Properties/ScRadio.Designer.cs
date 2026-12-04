@@ -88,6 +88,13 @@ public static class ScRadio
     public static string CtlNone => GetEs(nameof(CtlNone));
     public static string CtlPress => GetEs(nameof(CtlPress));
     public static string KeyboardDevice => GetEs(nameof(KeyboardDevice));
+    public static string XboxDevice => GetEs(nameof(XboxDevice));
+    public static string KeyCtrl => GetEs(nameof(KeyCtrl));
+    public static string KeyAlt => GetEs(nameof(KeyAlt));
+    public static string KeyShift => GetEs(nameof(KeyShift));
+    public static string KeyAltGr => GetEs(nameof(KeyAltGr));
+    public static string KeyCtrlRight => GetEs(nameof(KeyCtrlRight));
+    public static string KeyShiftRight => GetEs(nameof(KeyShiftRight));
     public static string CtlRescanTitle => GetEs(nameof(CtlRescanTitle));
     public static string CtlRescanText => GetEs(nameof(CtlRescanText));
     public static string CtlDeviceErrorTitle => GetEs(nameof(CtlDeviceErrorTitle));
@@ -135,7 +142,9 @@ public static class ScRadio
         Right = GetEs("InputDirRight"),
         Centre = GetEs("InputDirCentre"),
         StickLeft = GetEs("InputStickLeft"),
-        StickRight = GetEs("InputStickRight")
+        StickRight = GetEs("InputStickRight"),
+        Back = GetEs("InputBack"),
+        Start = GetEs("InputStart")
     };
 
     /// <summary>

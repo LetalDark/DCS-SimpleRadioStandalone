@@ -375,4 +375,21 @@ public class ScRadioChordTests
         Assert.IsFalse(text.Contains("x:Name=\"Modifier"), "cada accion es una sola fila");
         Assert.IsFalse(Regex.IsMatch(text, @"Grid\.Row=""1"""));
     }
+
+    [TestMethod]
+    public void NombresEnCastellanoSinRestosDeIngles()
+    {
+        var es = XDocument.Load(ClientFile("Properties/ScRadio.es.resx")).Root!.Elements("data")
+            .ToDictionary(d => (string)d.Attribute("name")!, d => (string)d.Element("value")!);
+
+        Assert.AreEqual("Activar/desactivar frecuencia de guardia", es["CtlToggleGuard"]);
+        Assert.AreEqual("Mando Xbox", es["XboxDevice"]);
+        Assert.AreEqual("Ctrl", es["KeyCtrl"]);
+        Assert.AreEqual("Alt", es["KeyAlt"]);
+        Assert.AreEqual("Mayús", es["KeyShift"]);
+
+        foreach (var key in es.Keys.Where(k => k.StartsWith("Ctl") || k.StartsWith("Key") || k == "XboxDevice"))
+            Assert.IsFalse(Regex.IsMatch(es[key], @"(Guard|Toggle|Up|Down|Set|Clear|Device|Button|None)"),
+                $"{key}: queda inglés en \"{es[key]}\"");
+    }
 }

@@ -71,6 +71,12 @@ public static class ScRadioKeyNames
         return Properties.ScRadio.MouseButton(button + 1);
     }
 
+    // SC-Radio: el mando Xbox (XInput) se identifica por su GUID fijo o por su nombre
+    public static bool IsXbox(string deviceName, Guid instanceGuid)
+    {
+        return instanceGuid == Input.XInputController.DeviceGuid || deviceName == "XInputController";
+    }
+
     // SC-Radio: el nombre del producto va traducido ("Teclado"), por eso no basta comparar con "keyboard".
     public static bool IsKeyboard(string deviceName, Guid instanceGuid)
     {
@@ -87,6 +93,18 @@ public static class ScRadioKeyNames
         if (index < 0 || index >= keys.Count) return null;
 
         var key = keys[index];
+
+        // SC-Radio: Ctrl, Alt y Mayus con nombre corto y en castellano (Windows los da como "CTRL", "MAYUSCULAS"...)
+        switch (key)
+        {
+            case Key.LeftControl: return Properties.ScRadio.KeyCtrl;
+            case Key.RightControl: return Properties.ScRadio.KeyCtrlRight;
+            case Key.LeftAlt: return Properties.ScRadio.KeyAlt;
+            case Key.RightAlt: return Properties.ScRadio.KeyAltGr;
+            case Key.LeftShift: return Properties.ScRadio.KeyShift;
+            case Key.RightShift: return Properties.ScRadio.KeyShiftRight;
+        }
+
         var code = (int)key;
         if (code > (int)Key.F15 && !ExtendedKeys.Contains(key)) return key.ToString();
         var scan = code & 0x7F;

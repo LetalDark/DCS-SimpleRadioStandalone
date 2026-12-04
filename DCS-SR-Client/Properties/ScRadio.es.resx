@@ -284,7 +284,7 @@
     <value>Bajar 0.001 MHz</value>
   </data>
   <data name="CtlToggleGuard" xml:space="preserve">
-    <value>Activar/desactivar Guard</value>
+    <value>Activar/desactivar frecuencia de guardia</value>
   </data>
   <data name="CtlNextRadio" xml:space="preserve">
     <value>Radio siguiente</value>
@@ -321,5 +321,32 @@
   </data>
   <data name="CtlOverlay" xml:space="preserve">
     <value>Mostrar/ocultar overlay</value>
+  </data>
+  <data name="InputBack" xml:space="preserve">
+    <value>Atrás</value>
+  </data>
+  <data name="InputStart" xml:space="preserve">
+    <value>Inicio</value>
+  </data>
+  <data name="XboxDevice" xml:space="preserve">
+    <value>Mando Xbox</value>
+  </data>
+  <data name="KeyCtrl" xml:space="preserve">
+    <value>Ctrl</value>
+  </data>
+  <data name="KeyAlt" xml:space="preserve">
+    <value>Alt</value>
+  </data>
+  <data name="KeyShift" xml:space="preserve">
+    <value>Mayús</value>
+  </data>
+  <data name="KeyAltGr" xml:space="preserve">
+    <value>Alt Gr</value>
+  </data>
+  <data name="KeyCtrlRight" xml:space="preserve">
+    <value>Ctrl der.</value>
+  </data>
+  <data name="KeyShiftRight" xml:space="preserve">
+    <value>Mayús der.</value>
   </data>
 </root>
