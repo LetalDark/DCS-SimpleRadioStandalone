@@ -175,7 +175,7 @@ public sealed class ClientStateSingleton : PropertyChangedBaseClass, IHandle<TCP
             var name = GlobalSettingsStore.Instance.GetClientSetting(GlobalSettingsKeys.LastSeenName).RawValue;
             if (string.IsNullOrEmpty(name))
             {
-                name = "SRS Client";
+                name = "SC-Radio"; // SC-Radio: antes "SRS Client"
             }
 
             return name;

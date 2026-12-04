@@ -52,6 +52,22 @@ public static class ScRadio
     public static string ClientListUnmute => Get(nameof(ClientListUnmute));
     public static string ClientListSpeaking => Get(nameof(ClientListSpeaking));
     public static string AudioTab => Get(nameof(AudioTab));
+    public static string SettingsTab => Get(nameof(SettingsTab));
+    public static string AboutTab => Get(nameof(AboutTab));
+    public static string AboutBasedOn => Get(nameof(AboutBasedOn));
+    public static string AboutOriginalProject => Get(nameof(AboutOriginalProject));
+    public static string AboutLicence => Get(nameof(AboutLicence));
+    public static string AlreadyRunningCaption => Get(nameof(AlreadyRunningCaption));
+    public static string AlreadyRunningHeading => Get(nameof(AlreadyRunningHeading));
+    public static string AlreadyRunningText => Get(nameof(AlreadyRunningText));
+    public static string ElevateErrorCaption => Get(nameof(ElevateErrorCaption));
+    public static string ElevateErrorHeading => Get(nameof(ElevateErrorHeading));
+    public static string ElevateErrorText => Get(nameof(ElevateErrorText));
+    public static string AudioOutputCaption => Get(nameof(AudioOutputCaption));
+    public static string AudioOutputHeading => Get(nameof(AudioOutputHeading));
+    public static string AudioOutputText => Get(nameof(AudioOutputText));
+    public static string WindowResetCaption => Get(nameof(WindowResetCaption));
+    public static string WindowResetText => Get(nameof(WindowResetText));
     public static string ServersTab => Get(nameof(ServersTab));
     public static string ServerPassword => Get(nameof(ServerPassword));
     public static string ServersAddTitle => Get(nameof(ServersAddTitle));
@@ -157,10 +173,10 @@ public static class ScRadio
     };
 
     /// <summary>
-    ///     Titulo de la ventana principal: "SC-Radio - 2.4.1.0-sc.2". Usa la version informativa del ensamblado
-    ///     (la release la fija con el tag, ver sc-radio-release.yml) y si no existe, la numerica.
+    ///     Version que se ve en "Acerca de": "2.4.1.0-sc.2". Usa la version informativa del ensamblado (la release la
+    ///     fija con el tag, ver sc-radio-release.yml) y si no existe, la numerica.
     /// </summary>
-    public static string WindowTitle(string numericVersion)
+    public static string Version(string numericVersion)
     {
         var info = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
             ?.InformationalVersion;
@@ -170,7 +186,16 @@ public static class ScRadio
             if (plus >= 0) info = info.Substring(0, plus);
         }
 
-        return "SC-Radio - " + (string.IsNullOrWhiteSpace(info) ? numericVersion : info);
+        return string.IsNullOrWhiteSpace(info) ? numericVersion : info;
+    }
+
+    /// <summary>Titulo de las ventanas: "SC-Radio" a secas (la version va en la pestana "Acerca de").</summary>
+    public const string WindowTitle = "SC-Radio";
+
+    /// <summary>"SC-Radio 2.4.1.0-sc.13": nombre y version del exe.</summary>
+    public static string AboutVersion(string version)
+    {
+        return string.Format(CultureInfo.CurrentUICulture, Get(nameof(AboutVersion)), version);
     }
 
     /// <summary>"Jugadores conectados: {0}" con el numero ya puesto.</summary>

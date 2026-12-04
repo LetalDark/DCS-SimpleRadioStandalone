@@ -132,9 +132,10 @@ public partial class App : Application
 
                     TaskDialog.ShowDialog(new TaskDialogPage
                     {
-                        Caption = "Multiple SimpleRadio clients started!",
-                        Heading = "Another instance of the SimpleRadio client is already running!",
-                        Text = $"This one will now quit. Check your system tray for the SRS Icon",
+                        // SC-Radio: textos propios (ScRadio.resx / ScRadio.es.resx) sin "SimpleRadio" ni "SRS".
+                        Caption = Client.Properties.ScRadio.AlreadyRunningCaption,
+                        Heading = Client.Properties.ScRadio.AlreadyRunningHeading,
+                        Text = Client.Properties.ScRadio.AlreadyRunningText,
                         Icon = TaskDialogIcon.Error,
                         Buttons = { TaskDialogButton.OK }
                     });
@@ -225,9 +226,9 @@ public partial class App : Application
                 {
                     await TaskDialog.ShowDialogAsync(new TaskDialogPage
                     {
-                        Caption = "UAC Error",
-                        Heading = "SRS could not restart with elevated privileges.",
-                        Text = $"Unless you have a very specific need you should disable the Require Admin option in the settings.",
+                        Caption = Client.Properties.ScRadio.ElevateErrorCaption,
+                        Heading = Client.Properties.ScRadio.ElevateErrorHeading,
+                        Text = Client.Properties.ScRadio.ElevateErrorText,
                         Icon = TaskDialogIcon.Warning,
                         Buttons = { TaskDialogButton.OK }
                     });
