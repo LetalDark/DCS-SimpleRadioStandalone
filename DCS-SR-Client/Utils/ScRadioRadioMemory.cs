@@ -66,6 +66,18 @@ public sealed class ScRadioRadioFile
     public const int CurrentVersion = 1;
     public int Version { get; set; } = CurrentVersion;
     public List<ScRadioRadioEntry> Radios { get; set; } = new();
+
+    /// <summary>Radio seleccionada para transmitir (0 = intercom); -1 si no se guardo ninguna.</summary>
+    public int Selected { get; set; } = -1;
+
+    /// <summary>La radio seleccionada estaba fijada (Controls > Fijar radio).</summary>
+    public bool Pinned { get; set; }
+}
+
+/// <summary>Que hay que poner al restaurar la radio seleccionada.</summary>
+public sealed record ScRadioSelectionPlan(bool Apply, int Selected, bool Pin)
+{
+    public static readonly ScRadioSelectionPlan None = new(false, -1, false);
 }
 
 /// <summary>Que hay que poner en una radio al restaurarla (cada parte, solo si procede).</summary>
@@ -210,6 +222,38 @@ public static class ScRadioRadioMemory
         return plan;
     }
 
+    // -------------------------------------------------- radio seleccionada y fijada
+
+    /// <summary>
+    ///     La radio seleccionada se puede recordar: es el intercom (0) o una radio activa dentro de la lista. Una radio
+    ///     desactivada o un indice fuera de la lista no se guarda (se queda lo que habia).
+    /// </summary>
+    public static bool CanRememberSelection(int selected, int radioCount, Func<int, int> modulationOf) =>
+        selected >= 0 && selected < radioCount && modulationOf(selected) != (int)Modulation.DISABLED;
+
+    /// <summary>
+    ///     Que hacer con la radio seleccionada al restaurar. Nada si no hay nada guardado o ya hay una radio fijada (lo que
+    ///     lleva el usuario manda). El intercom (0) vale si la radio 0 sigue siendo el intercom. Otra radio vale si hay lo
+    ///     recordado de ella con la misma definicion y sigue siendo una radio normal; si no, la seleccionada se queda como
+    ///     esta y tampoco se fija nada.
+    /// </summary>
+    public static ScRadioSelectionPlan PlanSelection(ScRadioRadioFile saved, ScRadioRadioEntry savedEntry,
+        ScRadioLiveRadio live, int liveModulationOfIntercom, bool alreadyPinned)
+    {
+        if (saved == null || saved.Selected < 0 || alreadyPinned) return ScRadioSelectionPlan.None;
+
+        if (saved.Selected == 0)
+            return liveModulationOfIntercom == (int)Modulation.INTERCOM
+                ? new ScRadioSelectionPlan(true, 0, saved.Pinned)
+                : ScRadioSelectionPlan.None;
+
+        if (live == null || live.Index != saved.Selected || !Remembered(live) || savedEntry == null
+            || savedEntry.Index != saved.Selected || !SameDefinition(savedEntry, live.Definition))
+            return ScRadioSelectionPlan.None;
+
+        return new ScRadioSelectionPlan(true, saved.Selected, saved.Pinned);
+    }
+
     // ------------------------------------------------------------------ ayudas
 
     /// <summary>Las radios que se recuerdan: las reales (no el intercom, ni desactivadas ni MIDS).</summary>
@@ -252,7 +296,11 @@ public static class ScRadioRadioMemory
                 return new ScRadioRadioFile();
 
             // solo entradas utilizables, una por radio (la ultima gana)
-            var clean = new ScRadioRadioFile();
+            var clean = new ScRadioRadioFile
+            {
+                Selected = file.Selected >= 0 && file.Selected < 100 ? file.Selected : -1,
+                Pinned = file.Pinned && file.Selected >= 0 && file.Selected < 100
+            };
             foreach (var entry in file.Radios)
             {
                 if (entry == null || entry.Index <= 0) continue;
@@ -349,6 +397,44 @@ public sealed class ScRadioRadioMemorySession
             {
                 return _dirty;
             }
+        }
+    }
+
+    /// <summary>Lo recordado de la radio seleccionada y fijada: (-1, false) si nada.</summary>
+    public (int Selected, bool Pinned) GetSelection()
+    {
+        lock (_lock)
+        {
+            return (_file.Selected, _file.Pinned);
+        }
+    }
+
+    /// <summary>El archivo tal como esta ahora (copia de lo recordado; solo para decidir cosas, no para escribirlo).</summary>
+    public ScRadioRadioFile Snapshot()
+    {
+        lock (_lock)
+        {
+            return new ScRadioRadioFile
+            {
+                Version = _file.Version,
+                Radios = new List<ScRadioRadioEntry>(_file.Radios),
+                Selected = _file.Selected,
+                Pinned = _file.Pinned
+            };
+        }
+    }
+
+    /// <summary>Apunta la radio seleccionada y si esta fijada. Un valor negativo se ignora.</summary>
+    public void RememberSelection(int selected, bool pinned, DateTime now)
+    {
+        if (selected < 0) return;
+        lock (_lock)
+        {
+            if (_file.Selected == selected && _file.Pinned == pinned) return;
+            _file.Selected = selected;
+            _file.Pinned = pinned;
+            _dirty = true;
+            _lastChange = now;
         }
     }
 

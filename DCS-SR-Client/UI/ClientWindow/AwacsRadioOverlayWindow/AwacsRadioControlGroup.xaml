@@ -326,11 +326,11 @@
                                         ValueChanged="EncryptionKeySpinner_OnValueChanged"
                                         Value="1" />
                     <Button Name="EncryptionButton"
-                            Width="50"
+                            Width="58"
                             Height="20"
                             Margin="5"
                             Click="Encryption_ButtonClick"
-                            Content="{x:Static p:ScRadio.OvEncOff}"
+                            Content="{x:Static p:ScRadio.OvEncTurnOn}"
                             Style="{StaticResource ScMfd.Button}" />
                 </WrapPanel>
 

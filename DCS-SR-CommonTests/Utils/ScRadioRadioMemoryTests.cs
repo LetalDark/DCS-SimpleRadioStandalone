@@ -531,4 +531,147 @@ public class ScRadioRadioMemoryTests
         Assert.AreEqual(101300000, two.Freq);
         Assert.AreEqual(0f, two.Volume);
     }
+    // ------------------------------------------------ radio seleccionada y fijada
+
+    private ScRadioRadioFile SavedSelection(int selected, bool pinned, params int[] radios)
+    {
+        var session = new ScRadioRadioMemorySession(File1, TimeSpan.Zero);
+        session.Remember(radios.Select(i => Live(index: i)), T0);
+        session.RememberSelection(selected, pinned, T0);
+        session.Flush();
+        var file = ScRadioRadioMemory.Load(File1);
+        return file;
+    }
+
+    private static ScRadioRadioEntry EntryOf(ScRadioRadioFile file, int index) => file.Radios.FirstOrDefault(e => e.Index == index);
+
+    [TestMethod]
+    public void The_selected_radio_and_the_pin_survive_the_file()
+    {
+        var file = SavedSelection(3, true, 1, 2, 3);
+
+        Assert.AreEqual(3, file.Selected);
+        Assert.IsTrue(file.Pinned);
+        var plan = ScRadioRadioMemory.PlanSelection(file, EntryOf(file, 3), Live(index: 3), (int)Modulation.INTERCOM, false);
+        Assert.IsTrue(plan.Apply);
+        Assert.AreEqual(3, plan.Selected);
+        Assert.IsTrue(plan.Pin);
+    }
+
+    [TestMethod]
+    public void A_selected_radio_that_was_not_pinned_comes_back_unpinned()
+    {
+        var file = SavedSelection(2, false, 1, 2);
+        var plan = ScRadioRadioMemory.PlanSelection(file, EntryOf(file, 2), Live(index: 2), (int)Modulation.INTERCOM, false);
+        Assert.IsTrue(plan.Apply);
+        Assert.AreEqual(2, plan.Selected);
+        Assert.IsFalse(plan.Pin);
+    }
+
+    [TestMethod]
+    public void The_intercom_can_be_the_selected_radio()
+    {
+        var file = SavedSelection(0, true, 1);
+        var plan = ScRadioRadioMemory.PlanSelection(file, null, null, (int)Modulation.INTERCOM, false);
+        Assert.IsTrue(plan.Apply);
+        Assert.AreEqual(0, plan.Selected);
+        Assert.IsTrue(plan.Pin);
+
+        // la radio 0 ya no es el intercom: no se toca
+        Assert.IsFalse(ScRadioRadioMemory.PlanSelection(file, null, null, (int)Modulation.FM, false).Apply);
+    }
+
+    [TestMethod]
+    public void A_missing_disabled_or_changed_radio_is_not_selected_nor_pinned()
+    {
+        var file = SavedSelection(3, true, 1, 2, 3);
+        var entry = EntryOf(file, 3);
+
+        // la radio 3 ya no existe en la lista de radios
+        Assert.IsFalse(ScRadioRadioMemory.PlanSelection(file, entry, null, (int)Modulation.INTERCOM, false).Apply);
+
+        // desactivada
+        var disabled = Live(index: 3, def: GlobalDef with { Modulation = (int)Modulation.DISABLED });
+        Assert.IsFalse(ScRadioRadioMemory.PlanSelection(file, entry, disabled, (int)Modulation.INTERCOM, false).Apply);
+
+        // definicion cambiada (otro nombre, otros limites)
+        var renamed = Live(index: 3, def: GlobalDef with { Name = "Otra" });
+        Assert.IsFalse(ScRadioRadioMemory.PlanSelection(file, entry, renamed, (int)Modulation.INTERCOM, false).Apply);
+        var moved = Live(index: 3, def: GlobalDef with { FreqMax = 150000000 });
+        Assert.IsFalse(ScRadioRadioMemory.PlanSelection(file, entry, moved, (int)Modulation.INTERCOM, false).Apply);
+
+        // sin lo recordado de esa radio
+        Assert.IsFalse(ScRadioRadioMemory.PlanSelection(file, null, Live(index: 3), (int)Modulation.INTERCOM, false).Apply);
+    }
+
+    [TestMethod]
+    public void A_pin_already_active_is_left_alone()
+    {
+        var file = SavedSelection(3, true, 1, 3);
+        var plan = ScRadioRadioMemory.PlanSelection(file, EntryOf(file, 3), Live(index: 3), (int)Modulation.INTERCOM, true);
+        Assert.IsFalse(plan.Apply);
+    }
+
+    [TestMethod]
+    public void Nothing_saved_about_the_selection_changes_nothing()
+    {
+        // archivo sin esos campos (o sin archivo): Selected -1
+        var file = new ScRadioRadioFile();
+        Assert.AreEqual(-1, file.Selected);
+        Assert.IsFalse(ScRadioRadioMemory.PlanSelection(file, null, Live(), (int)Modulation.INTERCOM, false).Apply);
+
+        File.WriteAllText(File1, "{ \"Version\": 1, \"Radios\": [] }");
+        var loaded = ScRadioRadioMemory.Load(File1);
+        Assert.AreEqual(-1, loaded.Selected);
+        Assert.IsFalse(loaded.Pinned);
+    }
+
+    [TestMethod]
+    public void A_selection_that_cannot_be_remembered_is_ignored()
+    {
+        int Mod(int i) => i == 2 ? (int)Modulation.DISABLED : (int)Modulation.FM;
+        Assert.IsTrue(ScRadioRadioMemory.CanRememberSelection(0, 4, Mod));
+        Assert.IsTrue(ScRadioRadioMemory.CanRememberSelection(3, 4, Mod));
+        Assert.IsFalse(ScRadioRadioMemory.CanRememberSelection(2, 4, Mod)); // desactivada
+        Assert.IsFalse(ScRadioRadioMemory.CanRememberSelection(4, 4, Mod)); // fuera de la lista
+        Assert.IsFalse(ScRadioRadioMemory.CanRememberSelection(-1, 4, Mod));
+
+        var session = new ScRadioRadioMemorySession(File1, TimeSpan.Zero);
+        session.RememberSelection(3, true, T0);
+        session.RememberSelection(-1, false, T0); // se ignora
+        Assert.AreEqual((3, true), session.GetSelection());
+    }
+
+    [TestMethod]
+    public void Changing_only_the_selection_or_the_pin_is_written_after_the_delay()
+    {
+        var session = new ScRadioRadioMemorySession(File1, TimeSpan.FromSeconds(2));
+        session.RememberSelection(1, false, T0);
+        session.Tick(T0.AddSeconds(2.1));
+        Assert.IsFalse(session.IsDirty);
+
+        session.RememberSelection(1, false, T0.AddSeconds(3)); // igual: nada
+        Assert.IsFalse(session.IsDirty);
+
+        session.RememberSelection(1, true, T0.AddSeconds(4)); // solo se fija
+        Assert.IsTrue(session.IsDirty);
+        session.Tick(T0.AddSeconds(5));
+        Assert.IsTrue(session.IsDirty);
+        session.Tick(T0.AddSeconds(6.1));
+        Assert.IsFalse(session.IsDirty);
+        Assert.IsTrue(ScRadioRadioMemory.Load(File1).Pinned);
+    }
+
+    [TestMethod]
+    public void Selection_and_pin_are_kept_when_the_radios_of_a_later_session_change()
+    {
+        SavedSelection(2, true, 1, 2);
+        var second = new ScRadioRadioMemorySession(File1, TimeSpan.Zero);
+        second.Remember(new[] { Live(index: 1, volume: 0.2f) }, T0.AddMinutes(1));
+        second.Flush();
+
+        var file = ScRadioRadioMemory.Load(File1);
+        Assert.AreEqual(2, file.Selected);
+        Assert.IsTrue(file.Pinned);
+    }
 }

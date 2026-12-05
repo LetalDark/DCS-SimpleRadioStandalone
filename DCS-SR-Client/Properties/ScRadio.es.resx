@@ -491,11 +491,11 @@ Reinicia SC-Radio para aplicar este cambio.</value>
   <data name="SetConfirmDelete" xml:space="preserve">
     <value>¿Borrar el perfil "{0}"?</value>
   </data>
-  <data name="OvEncOn" xml:space="preserve">
-    <value>Sí</value>
+  <data name="OvEncTurnOn" xml:space="preserve">
+    <value>Encender</value>
   </data>
-  <data name="OvEncOff" xml:space="preserve">
-    <value>No</value>
+  <data name="OvEncTurnOff" xml:space="preserve">
+    <value>Apagar</value>
   </data>
   <data name="OvPresetCreatedText" xml:space="preserve">
     <value>Archivo de canales creado:

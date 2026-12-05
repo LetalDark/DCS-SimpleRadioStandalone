@@ -23,6 +23,7 @@ internal sealed class ScRadioRadioMemoryRadios
     private readonly DCSRadio[] _source; // las radios tal como las define el archivo de radios (la definicion)
     private readonly ScRadioRadioMemorySession _session;
     private long _appliedUnitId = -1;
+    private long _selectionUnitId = -1; // unitId para el que ya se restauro la radio seleccionada
     private bool _warnedFailure;
 
     private ScRadioRadioMemoryRadios(DCSRadio[] source, ScRadioRadioMemorySession session)
@@ -65,7 +66,17 @@ internal sealed class ScRadioRadioMemoryRadios
             }
 
             var now = DateTime.UtcNow;
+
+            // la seleccionada y la fijada solo mientras hay conexion (al desconectar el panel suelta la fijada)
+            var connected = ClientStateSingleton.Instance.IsConnected;
+            if (connected && _selectionUnitId != unitId)
+            {
+                _selectionUnitId = unitId;
+                RestoreSelection(info);
+            }
+
             _session.Remember(LiveRadios(info), now);
+            if (connected) RememberSelection(info, now);
             _session.Tick(now);
         }
         catch (Exception e)
@@ -123,6 +134,33 @@ internal sealed class ScRadioRadioMemoryRadios
             (int)radio.encMode,
             (int)radio.volMode,
             channels);
+    }
+
+    private void RememberSelection(DCSPlayerRadioInfo info, DateTime now)
+    {
+        var selected = (int)info.selected;
+        if (!ScRadioRadioMemory.CanRememberSelection(selected, info.radios.Length, i => (int)info.radios[i].modulation))
+            return;
+
+        var pin = ScRadioPinState.Instance;
+        _session.RememberSelection(selected, pin.IsPinnedRadio(selected), now);
+    }
+
+    /// <summary>Pone la radio seleccionada y la fija si estaba fijada (Controls > Fijar radio), si sigue valiendo.</summary>
+    private void RestoreSelection(DCSPlayerRadioInfo info)
+    {
+        var saved = _session.Snapshot();
+        if (saved.Selected < 0 || saved.Selected >= info.radios.Length || saved.Selected >= _source.Length) return;
+
+        var entry = saved.Radios.FirstOrDefault(e => e.Index == saved.Selected);
+        var live = saved.Selected > 0 ? Live(info, saved.Selected) : null;
+        var plan = ScRadioRadioMemory.PlanSelection(saved, entry, live, (int)info.radios[0].modulation,
+            ScRadioPinState.Instance.IsPinned);
+        if (!plan.Apply) return;
+
+        info.selected = (short)plan.Selected;
+        if (plan.Pin && !ScRadioPinState.Instance.IsPinned) ScRadioPinState.Instance.Toggle(plan.Selected);
+        ClientStateSingleton.Instance.LastSent = 0;
     }
 
     private void Restore(DCSPlayerRadioInfo info)

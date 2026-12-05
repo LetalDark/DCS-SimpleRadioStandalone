@@ -52,20 +52,21 @@ public class ScRadioPanelTextsTests
         Assert.AreEqual("Recargar", es["OverlayPresetReload"]);
         Assert.AreEqual("Crear", es["OverlayPresetCreate"]);
         var sc = ReadResx(@"Properties/ScRadio.es.resx");
-        Assert.AreEqual("Sí", sc["OvEncOn"]);
-        Assert.AreEqual("No", sc["OvEncOff"]);
+        Assert.AreEqual("Encender", sc["OvEncTurnOn"]);
+        Assert.AreEqual("Apagar", sc["OvEncTurnOff"]);
     }
 
     [TestMethod]
-    public void Encryption_button_shows_the_state_with_its_own_keys_not_the_action_of_BtnEnable()
+    public void Encryption_button_shows_the_action_with_its_own_keys_not_BtnEnable_or_the_state()
     {
-        // BtnEnable/BtnDisable (accion) los sigue usando el overlay normal de DCS: no se traducen como Si/No.
+        // BtnEnable/BtnDisable los sigue usando el overlay normal de DCS: no se traducen; el panel usa claves propias (accion: cifrado apagado = Encender, encendido = Apagar).
         Assert.IsFalse(ReadResx(@"Properties/Resources.es.resx").ContainsKey("BtnEnable"));
         Assert.IsFalse(ReadResx(@"Properties/Resources.es.resx").ContainsKey("BtnDisable"));
         var code = Read(GroupCode);
         StringAssert.DoesNotMatch(code, new Regex(@"Resources\.Btn(Enable|Disable)"));
-        StringAssert.Contains(code, "currentRadio.enc ? Properties.ScRadio.OvEncOn : Properties.ScRadio.OvEncOff");
+        StringAssert.Contains(code, "currentRadio.enc ? Properties.ScRadio.OvEncTurnOff : Properties.ScRadio.OvEncTurnOn");
         StringAssert.DoesNotMatch(Read(GroupXaml), new Regex(@"Content=""(Enable|Disable)"""));
+        StringAssert.DoesNotMatch(code, new Regex(@"OvEnc(On|Off)"), "las claves viejas Si/No (estado) ya no existen");
     }
 
     [TestMethod]
@@ -77,7 +78,7 @@ public class ScRadioPanelTextsTests
         foreach (var f in new[] { GroupXaml, GroupCode, PresetsXaml, PresetsCode })
             foreach (Match m in Regex.Matches(Read(f), @"ScRadio\.(Ov\w+)"))
                 used.Add(m.Groups[1].Value);
-        Assert.IsTrue(used.Contains("OvEncOn") && used.Contains("OvEncOff") && used.Contains("OvPresetCreatedText"));
+        Assert.IsTrue(used.Contains("OvEncTurnOn") && used.Contains("OvEncTurnOff") && used.Contains("OvPresetCreatedText"));
         foreach (var k in used)
         {
             Assert.IsTrue(es.TryGetValue(k, out var v) && !string.IsNullOrWhiteSpace(v), "Sin texto en ScRadio.es.resx: " + k);
@@ -102,6 +103,8 @@ public class ScRadioPanelTextsTests
         var presets = Read(PresetsXaml);
         Assert.AreEqual(2, Regex.Matches(presets, @"Width=""56""").Count, "Reload y Create miden 56 px");
         var group = Read(GroupXaml);
+        // "Encender" mide ~51 px: el boton de cifrado (Cif.) pasa de 50 a 58 px (hueco 54)
+        StringAssert.Matches(group, new Regex(@"Name=""EncryptionButton""\s+Width=""58"""));
         foreach (var key in new[] { "OverlayEncryptionTab", "OverlayChannelTab" })
             StringAssert.Matches(group, new Regex(@"Margin=""2,0,2,0""[^<>]*Resources\." + key, RegexOptions.Singleline));
     }
