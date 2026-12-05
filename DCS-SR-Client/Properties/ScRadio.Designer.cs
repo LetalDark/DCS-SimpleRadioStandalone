@@ -178,6 +178,12 @@ public static class ScRadio
     public static string MouseDevice => GetEs(nameof(MouseDevice));
     public static string MouseButton(int number) => string.Format(GetEs(nameof(MouseButton)), number);
 
+    // Pestana Cif. del panel: el boton muestra el estado del cifrado (Si = activado), no la accion. Solo castellano (GetEs).
+    public static string OvEncOn => GetEs(nameof(OvEncOn));
+    public static string OvEncOff => GetEs(nameof(OvEncOff));
+    public static string OvPresetCreatedText(string path) => string.Format(GetEs(nameof(OvPresetCreatedText)), path);
+    public static string OvPresetCreatedCaption => GetEs(nameof(OvPresetCreatedCaption));
+
     // SC-Radio: textos de joystick, seta y mando Xbox en la pestana Controls (formato en Utils/ScRadioInputNames.cs)
     public static Utils.ScRadioInputLabels InputLabels => new()
     {

@@ -32,7 +32,7 @@
                     Background="Transparent"
                     Orientation="Horizontal">
             <Button Name="ReloadButton"
-                    Width="50"
+                    Width="56"
                     Height="20"
                     Margin="2"
                     HorizontalAlignment="Center"
@@ -40,7 +40,7 @@
                     Content="{x:Static p:Resources.OverlayPresetReload}"
                     Style="{StaticResource ScMfd.Button}" />
             <Button Name="CreateButton"
-                    Width="50"
+                    Width="56"
                     Height="20"
                     Margin="2"
                     HorizontalAlignment="Center"
