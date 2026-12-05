@@ -51,6 +51,7 @@ public class DCSRadioSyncHandler : IHandle<EAMConnectedMessage>, IHandle<EAMDisc
 
     private volatile bool _stopExternalAWACSMode;
     private DCSRadio[] _awacsRadios;
+    private volatile ScRadioRadioMemoryRadios _scRadioMemory; // SC-Radio
 
     public DCSRadioSyncHandler()
     {
@@ -637,7 +638,10 @@ public class DCSRadioSyncHandler : IHandle<EAMConnectedMessage>, IHandle<EAMDisc
         {
             _awacsRadios = processServerCustomEAMRadio(_serverSettings.CustomEAMRadios);
         }
-        
+
+        // SC-Radio: con la lista de radios del servidor no se recuerda ni se restaura nada
+        var scRadioServerPreset = _awacsRadios != null;
+
         if (_awacsRadios == null)
             _awacsRadios = processClientCustomEAMRadio(AWACS_RADIOS_CUSTOM_FILE);
 
@@ -669,6 +673,11 @@ public class DCSRadioSyncHandler : IHandle<EAMConnectedMessage>, IHandle<EAMDisc
         // Force an immediate update of radio information
         _clientStateSingleton.LastSent = 0;
         _clientStateSingleton.DcsPlayerRadioInfo.LastUpdate = DateTime.Now.Ticks;
+
+        // SC-Radio: memoria de las radios entre conexiones (sc-radio-radios.json, ver ScRadioRadioMemory)
+        var scRadioMemory = ScRadioRadioMemoryRadios.Start(_awacsRadios, scRadioServerPreset);
+        _scRadioMemory = scRadioMemory;
+
         Task.Run(async Task () =>
         {
             _clientStateSingleton.ExternalAWACSModelSelected = true;
@@ -702,9 +711,12 @@ public class DCSRadioSyncHandler : IHandle<EAMConnectedMessage>, IHandle<EAMDisc
                     inAircraft = false
                 });
 
+                scRadioMemory?.AfterCycle(unitId); // SC-Radio
+
                 await delayTask;
             }
 
+            scRadioMemory?.Flush(); // SC-Radio: antes de resetear las radios
             var radio = new DCSPlayerRadioInfo();
             radio.Reset();
             await ProcessRadioInfoAsync(radio);
@@ -716,6 +728,7 @@ public class DCSRadioSyncHandler : IHandle<EAMConnectedMessage>, IHandle<EAMDisc
 
     public void StopExternalAWACSModeLoop()
     {
+        _scRadioMemory?.Flush(); // SC-Radio: lo pendiente a disco antes de que el bucle resetee las radios
         _clientStateSingleton.ExternalAWACSModelSelected = false;
         _stopExternalAWACSMode = true;
     }

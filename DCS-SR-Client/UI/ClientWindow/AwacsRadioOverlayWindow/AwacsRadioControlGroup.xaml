@@ -301,7 +301,7 @@
         </TabItem>
         <TabItem Name="EncryptionTab" Style="{StaticResource ScMfd.TabItem}">
             <TabItem.Header>
-                <TextBlock Margin="3,0,3,0"
+                <TextBlock Margin="2,0,2,0"
                            FontSize="10"
                            Foreground="#E7E7E7"
                            Padding="0"
@@ -326,11 +326,11 @@
                                         ValueChanged="EncryptionKeySpinner_OnValueChanged"
                                         Value="1" />
                     <Button Name="EncryptionButton"
-                            Width="50"
+                            Width="58"
                             Height="20"
                             Margin="5"
                             Click="Encryption_ButtonClick"
-                            Content="Enable"
+                            Content="{x:Static p:ScRadio.OvEncTurnOn}"
                             Style="{StaticResource ScMfd.Button}" />
                 </WrapPanel>
 
@@ -340,7 +340,7 @@
 
         <TabItem Name="ChannelTab" Style="{StaticResource ScMfd.TabItem}">
             <TabItem.Header>
-                <TextBlock Margin="3,0,3,0"
+                <TextBlock Margin="2,0,2,0"
                            FontSize="10"
                            Foreground="#E7E7E7"
                            Padding="0"

@@ -663,7 +663,7 @@ public partial class RadioControlGroup : UserControl
                 EncryptionKeySpinner.IsEnabled = false;
                 EncryptionButton.IsEnabled = false;
                 EncryptionButton.Visibility = Visibility.Hidden;
-                EncryptionButton.Content = Properties.Resources.BtnEnable;
+                EncryptionButton.Content = Properties.ScRadio.OvEncTurnOn;
 
                 EncryptionTab.Visibility = Visibility.Collapsed;
             }
@@ -675,7 +675,7 @@ public partial class RadioControlGroup : UserControl
 
                 //disallow encryption toggle
                 EncryptionButton.IsEnabled = false;
-                EncryptionButton.Content = Properties.Resources.BtnEnable;
+                EncryptionButton.Content = currentRadio.enc ? Properties.ScRadio.OvEncTurnOff : Properties.ScRadio.OvEncTurnOn;
                 EncryptionButton.Visibility = Visibility.Visible;
                 EncryptionTab.Visibility = Visibility.Visible;
             }
@@ -686,10 +686,8 @@ public partial class RadioControlGroup : UserControl
                 EncryptionButton.IsEnabled = true;
                 EncryptionButton.Visibility = Visibility.Visible;
 
-                if (currentRadio.enc)
-                    EncryptionButton.Content = Properties.Resources.BtnDisable;
-                else
-                    EncryptionButton.Content = Properties.Resources.BtnEnable;
+                // SC-Radio: el boton muestra la accion (cifrado apagado: Encender; encendido: Apagar)
+                EncryptionButton.Content = currentRadio.enc ? Properties.ScRadio.OvEncTurnOff : Properties.ScRadio.OvEncTurnOn;
                 EncryptionTab.Visibility = Visibility.Visible;
             }
         }
@@ -699,7 +697,7 @@ public partial class RadioControlGroup : UserControl
             EncryptionKeySpinner.IsEnabled = false;
             EncryptionButton.IsEnabled = false;
             EncryptionButton.Visibility = Visibility.Hidden;
-            EncryptionButton.Content = Properties.Resources.BtnEnable;
+            EncryptionButton.Content = Properties.ScRadio.OvEncTurnOn;
             EncryptionTab.Visibility = Visibility.Collapsed;
         }
     }
@@ -782,10 +780,8 @@ public partial class RadioControlGroup : UserControl
             {
                 RadioHelper.ToggleEncryption(RadioId);
 
-                if (currentRadio.enc)
-                    EncryptionButton.Content = Properties.Resources.BtnEnable;
-                else
-                    EncryptionButton.Content = Properties.Resources.BtnDisable;
+                // SC-Radio: la accion que toca ahora tras alternarlo (encendido: Apagar; apagado: Encender)
+                EncryptionButton.Content = currentRadio.enc ? Properties.ScRadio.OvEncTurnOff : Properties.ScRadio.OvEncTurnOn;
             }
     }
 

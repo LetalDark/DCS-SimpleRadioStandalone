@@ -376,4 +376,20 @@ Requiere efectos de transmisión o recepción</value>
   <data name="IntercomConfig" xml:space="preserve">
     <value>Intercom</value>
   </data>
+  <!-- SC-Radio: pestanas Cif. y Can. de cada radio del panel (y botones Recargar/Crear de la pestana de canales). -->
+  <data name="OverlayEncryptionTab" xml:space="preserve">
+    <value>Cif.</value>
+  </data>
+  <data name="OverlayChannelTab" xml:space="preserve">
+    <value>Can.</value>
+  </data>
+  <data name="OverlayEncryptionKey" xml:space="preserve">
+    <value>Clave de cifrado</value>
+  </data>
+  <data name="OverlayPresetReload" xml:space="preserve">
+    <value>Recargar</value>
+  </data>
+  <data name="OverlayPresetCreate" xml:space="preserve">
+    <value>Crear</value>
+  </data>
 </root>

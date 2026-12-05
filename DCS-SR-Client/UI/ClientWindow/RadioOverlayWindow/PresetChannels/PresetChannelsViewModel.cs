@@ -258,8 +258,9 @@ public class PresetChannelsViewModel : INotifyPropertyChanged, IHandle<ProfileCh
             var path = _channelsStore.CreatePresetFile(radio.name);
             if (path != null)
             {
-                var res = MessageBox.Show($"Created presets file at path:\n {path} \n\nOpen the file?",
-                    "Created Preset File", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No);
+                // SC-Radio: aviso en castellano (ScRadio.es.resx)
+                var res = MessageBox.Show(Properties.ScRadio.OvPresetCreatedText(path),
+                    Properties.ScRadio.OvPresetCreatedCaption, MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No);
                 if (res == MessageBoxResult.Yes)
                     try
                     {

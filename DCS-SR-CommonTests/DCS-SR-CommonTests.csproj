@@ -78,5 +78,7 @@
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioWindowAnchor.cs" Link="Utils\ScRadioWindowAnchor.cs" />
         <!-- SC-Radio: limites y flechas del selector de numero del intercom (puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioStepper.cs" Link="Utils\ScRadioStepper.cs" />
+        <!-- SC-Radio: memoria de las radios entre conexiones EAM: que se guarda, que se restaura y el archivo (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioRadioMemory.cs" Link="Utils\ScRadioRadioMemory.cs" />
     </ItemGroup>
 </Project>
