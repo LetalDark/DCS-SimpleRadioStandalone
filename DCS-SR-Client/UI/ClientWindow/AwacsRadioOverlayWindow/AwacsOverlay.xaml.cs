@@ -100,7 +100,13 @@ public partial class AwaRadioOverlayWindow : Window
         _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
         _updateTimer.Tick += RadioRefresh;
         _updateTimer.Start();
+
+        // SC-Radio: tras cada cambio de ventana en primer plano se vuelve a poner el panel encima de las demas ventanas
+        // "siempre encima" (Lossless Scaling se recoloca con retraso); sin sondeo, sin activar. Se libera en OnClosed.
+        _scRadioForegroundHook = new ScRadioForegroundHook(this);
     }
+
+    private ScRadioForegroundHook _scRadioForegroundHook;
 
     private void Location_Changed(object sender, EventArgs e)
     {
@@ -1060,6 +1066,7 @@ public partial class AwaRadioOverlayWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        _scRadioForegroundHook?.Dispose();
         // SC-Radio: cerrar el panel cierra SC-Radio entero, salvo que lo cierre el propio programa para sustituirlo.
         var main = Application.Current.MainWindow as MainWindow;
         if (_scRadioReplaced) { }
