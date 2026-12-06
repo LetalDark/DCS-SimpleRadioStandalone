@@ -155,6 +155,17 @@ public partial class RadioControlGroup : UserControl
         ScRadioShowPower();
     }
 
+    // Gris del boton OFF = el color del texto de la tarjeta (#CFF7FB) atenuado a ScRadioPower.OffOpacity sobre el fondo del
+    // panel (#08121A): el mismo tono que las tarjetas apagadas. Congelado: se comparte entre las tarjetas.
+    private static readonly SolidColorBrush ScOffGrayBrush = CreateOffGray();
+
+    private static SolidColorBrush CreateOffGray()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(0x58, 0x6E, 0x74));
+        brush.Freeze();
+        return brush;
+    }
+
     // Pinta el boton y el estado apagado de la tarjeta segun la radio real. Se llama en cada repintado.
     private void ScRadioShowPower()
     {
@@ -172,8 +183,20 @@ public partial class RadioControlGroup : UserControl
         var text = off ? ScRadioPower.OffText : ScRadioPower.OnText;
         if (!Equals(PowerButton.Content, text)) PowerButton.Content = text;
 
-        var color = off ? Brushes.Red : Brushes.White;
+        // OFF en gris tenue (apagado es el estado normal: el rojo, con varias apagadas, mete ruido). El gris NO puede ser Red ni
+        // Orange: la plantilla de ScMfd.Button pinta marco/relleno rojo o ambar segun el color del texto. El borde sale de
+        // BorderBrush (la plantilla lo usa para el marco); con la radio encendida se quita el valor local y vuelve el del estilo.
+        var color = off ? ScOffGrayBrush : Brushes.White;
         if (!ReferenceEquals(PowerButton.Foreground, color)) PowerButton.Foreground = color;
+
+        if (off)
+        {
+            if (!ReferenceEquals(PowerButton.BorderBrush, ScOffGrayBrush)) PowerButton.BorderBrush = ScOffGrayBrush;
+        }
+        else if (PowerButton.ReadLocalValue(BorderBrushProperty) != DependencyProperty.UnsetValue)
+        {
+            PowerButton.ClearValue(BorderBrushProperty);
+        }
 
         // Atenuado = no hace nada: la ultima radio encendida no se apaga (ni con el boton ni con la tecla)
         var enabled = exists && ScRadioPower.CanToggle(off, RadioId, radio.modulation, ScRadioPower.CountOn(info.radios));
