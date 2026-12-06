@@ -143,11 +143,15 @@ public static class RadioHelper
         ScRadioPinState.Instance.Toggle(info != null && info.IsCurrent() ? info.selected : -1);
     }
 
-    public static bool SelectRadio(int radioId)
+    public static bool SelectRadio(int radioId) => SelectRadio(radioId, true);
+
+    // SC-Radio: con notify, un rechazo por la radio fijada avisa al panel (parpadeo del nombre de la fijada); siguiente / anterior
+    // prueban radio por radio sin avisar cada vez y avisan una sola vez al principio.
+    private static bool SelectRadio(int radioId, bool notify)
     {
         // SC-Radio: con una radio fijada la seleccionada no cambia (no se selecciona otra: false, como radio no valida).
         // Una radio apagada (boton ON/OFF) SI se puede seleccionar, y no se enciende al hacerlo: sigue apagada.
-        if (!ScRadioPinState.Instance.AllowsSelect(radioId)) return false;
+        if (notify ? !ScRadioPinState.Instance.TrySelect(radioId) : !ScRadioPinState.Instance.AllowsSelect(radioId)) return false;
 
         var radio = GetRadio(radioId);
 
@@ -225,6 +229,14 @@ public static class RadioHelper
         if (dcsPlayerRadioInfo != null && dcsPlayerRadioInfo.IsCurrent() &&
             dcsPlayerRadioInfo.control == DCSPlayerRadioInfo.RadioSwitchControls.HOTAS)
         {
+            // SC-Radio: con la radio fijada seleccionada ninguna otra se puede elegir: se avisa una vez (parpadeo del nombre) y
+            // no se prueba radio por radio
+            if (ScRadioPinState.Instance.IsPinnedRadio(dcsPlayerRadioInfo.selected))
+            {
+                ScRadioPinState.Instance.NotifyRejected();
+                return;
+            }
+
             if (dcsPlayerRadioInfo.selected < 0
                 || dcsPlayerRadioInfo.selected > dcsPlayerRadioInfo.radios.Length
                 || dcsPlayerRadioInfo.selected + 1 > dcsPlayerRadioInfo.radios.Length)
@@ -237,12 +249,12 @@ public static class RadioHelper
 
                 //find next radio
                 for (var i = currentRadio + 1; i < dcsPlayerRadioInfo.radios.Length; i++)
-                    if (SelectRadio(i))
+                    if (SelectRadio(i, false))
                         return;
 
                 //search up to current radio
                 for (var i = 1; i < currentRadio; i++)
-                    if (SelectRadio(i))
+                    if (SelectRadio(i, false))
                         return;
             }
         }
@@ -255,11 +267,18 @@ public static class RadioHelper
         if (dcsPlayerRadioInfo != null && dcsPlayerRadioInfo.IsCurrent() &&
             dcsPlayerRadioInfo.control == DCSPlayerRadioInfo.RadioSwitchControls.HOTAS)
         {
+            // SC-Radio: igual que en SelectNextRadio
+            if (ScRadioPinState.Instance.IsPinnedRadio(dcsPlayerRadioInfo.selected))
+            {
+                ScRadioPinState.Instance.NotifyRejected();
+                return;
+            }
+
             if (dcsPlayerRadioInfo.selected < 0
                 || dcsPlayerRadioInfo.selected > dcsPlayerRadioInfo.radios.Length)
             {
                 // SC-Radio: con una radio fijada no se cambia
-                if (ScRadioPinState.Instance.AllowsSelect(1)) dcsPlayerRadioInfo.selected = 1;
+                if (ScRadioPinState.Instance.TrySelect(1)) dcsPlayerRadioInfo.selected = 1;
             }
             else
             {
@@ -267,12 +286,12 @@ public static class RadioHelper
 
                 //find previous radio
                 for (var i = currentRadio - 1; i > 0; i--)
-                    if (SelectRadio(i))
+                    if (SelectRadio(i, false))
                         return;
 
                 //search down to current radio
                 for (var i = dcsPlayerRadioInfo.radios.Length; i > currentRadio; i--)
-                    if (SelectRadio(i))
+                    if (SelectRadio(i, false))
                         return;
             }
         }
@@ -448,6 +467,10 @@ public static class RadioHelper
             return false;
 
         radio.scRadioOff = !radio.scRadioOff;
+
+        // SC-Radio: apagar la radio fijada la suelta (queda seleccionada, pero ya no fijada)
+        ScRadioPinState.Instance.ReleaseIfOff(radioId, radio.scRadioOff);
+
         ClientStateSingleton.Instance.LastSent = 0;
         return true;
     }

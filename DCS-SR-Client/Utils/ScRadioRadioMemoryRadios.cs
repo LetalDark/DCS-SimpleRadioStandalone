@@ -89,7 +89,7 @@ internal sealed class ScRadioRadioMemoryRadios
                 RestoreSelection(info);
             }
 
-            // ON/OFF: despues de la radio seleccionada (la seleccionada y la fijada nunca se apagan) y antes de apuntar el estado
+            // ON/OFF: despues de la radio seleccionada (si la fijada queda apagada se suelta) y antes de apuntar el estado
             if (unitChanged) RestoreOff(info);
 
             _session.Remember(LiveRadios(info), now);
@@ -178,6 +178,7 @@ internal sealed class ScRadioRadioMemoryRadios
 
         info.selected = (short)plan.Selected;
         if (plan.Pin && !ScRadioPinState.Instance.IsPinned) ScRadioPinState.Instance.Toggle(plan.Selected);
+        ReleasePinIfOff(info);
         ClientStateSingleton.Instance.LastSent = 0;
     }
 
@@ -221,7 +222,20 @@ internal sealed class ScRadioRadioMemoryRadios
             }
         }
 
+        ReleasePinIfOff(info);
+
         if (changed) ClientStateSingleton.Instance.LastSent = 0;
+    }
+
+    /// <summary>
+    ///     Una radio fijada y apagada no se queda asi al restaurar: queda seleccionada pero suelta. Se mira al fijar la recordada y
+    ///     al apagar las recordadas, que pueden llegar en vueltas distintas (la seleccionada solo se restaura estando conectado).
+    /// </summary>
+    private static void ReleasePinIfOff(DCSPlayerRadioInfo info)
+    {
+        var pinned = ScRadioPinState.Instance.PinnedId;
+        var off = pinned > 0 && pinned < info.radios.Length && info.radios[pinned].scRadioOff;
+        ScRadioPinState.Instance.ReleaseIfOff(pinned, off);
     }
 
     private void Restore(DCSPlayerRadioInfo info)
