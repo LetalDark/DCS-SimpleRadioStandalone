@@ -316,14 +316,6 @@ public partial class RadioControlGroup : UserControl
 
     private void RadioFrequencyText_Click(object sender, MouseButtonEventArgs e)
     {
-        // SC-Radio: pulsar el contador de gente (final del texto de la modulacion) abre la lista de la frecuencia, no elige la radio
-        if (ReferenceEquals(sender, RadioMetaData) && e.ChangedButton == MouseButton.Left
-                                                   && ScRadioOverCounter(RadioMetaData, ScRadioMousePosition(e, RadioMetaData)))
-        {
-            ScCountDown(RadioMetaData, e);
-            return;
-        }
-
         RadioHelper.SelectRadio(RadioId);
     }
 
@@ -621,11 +613,6 @@ public partial class RadioControlGroup : UserControl
 
             RadioLabel.Text = dcsPlayerRadioInfo.radios[RadioId].name;
 
-            // SC-Radio: contador de gente en la frecuencia, contandote a ti; sin contador si la radio esta apagada o sin conexion
-            var count = _clientStateSingleton.ScRadioTunedCountShown(currentRadio);
-
-            if (count > 0) RadioMetaData.Text += " 👤" + count;
-
             if (currentRadio.volMode == DCSRadio.VolumeMode.OVERLAY)
                 RadioVolume.IsEnabled = true;
             //reset dragging just incase
@@ -795,7 +782,7 @@ public partial class RadioControlGroup : UserControl
         // las listas de dentro de las pestanas (instructor) tambien avisan por aqui
         if (!ReferenceEquals(e.OriginalSource, TabControl)) return;
 
-        ScRadioCloseCountList(); // el contador cambia de sitio con la pestana
+        ScRadioCloseCountList(); // la lista abierta se cierra al cambiar de pestana
 
         var host = ScCurrentTab switch
         {
@@ -843,9 +830,18 @@ public partial class RadioControlGroup : UserControl
         }
 
         ScSet(ScCenter, alt && !talking);
-        ScSet(ScCount, alt && !talking);
         ScDisplay.Foreground = RadioFrequency.Foreground;
         ScCount.Foreground = RadioMetaData.Foreground;
+    }
+
+    // SC-Radio: contador de gente en la frecuencia, contandote a ti, en la fila de abajo y en las tres pestanas; sin contador si la
+    // radio no existe (sin conexion, sin radio, intercom), esta apagada o el servidor no lo muestra
+    private void ScRadioShowCount()
+    {
+        var radio = RadioHelper.GetRadio(RadioId);
+        var exists = radio != null && radio.modulation != Modulation.DISABLED && radio.modulation != Modulation.INTERCOM;
+        var count = exists ? _clientStateSingleton.ScRadioTunedCountShown(radio) : 0;
+        ScText(ScCount, count > 0 ? ScCountIcon + count : "");
     }
 
     private static void ScSet(UIElement element, bool visible)
@@ -873,13 +869,11 @@ public partial class RadioControlGroup : UserControl
         var tab = ScCurrentTab;
 
         ScRadioApplyTab();
+        ScRadioShowCount();
         if (tab != ScTab.Key && tab != ScTab.Channel) return;
 
         var radio = RadioHelper.GetRadio(RadioId);
         if (radio == null) return;
-
-        var count = _clientStateSingleton.ScRadioTunedCountShown(radio); // el mismo numero que en la pestana Radio
-        ScText(ScCount, count > 0 ? "\U0001F464" + count : "");
 
         string display;
         bool arrows;
@@ -1265,8 +1259,8 @@ public partial class RadioControlGroup : UserControl
     // Es la lista compacta de siempre (ScRadioClientList) pero solo con quien oye esa frecuencia, tu incluido: las filas salen de
     // ClientStateSingleton.ScRadioTunedRows, la misma lista de la que sale el numero del contador, asi que coinciden siempre.
     // Se abre al SOLTAR (igual que la rejilla de canales: un Popup con StaysOpen=False captura el raton y se cerraria al soltar)
-    // y se cierra al pulsar otra vez el contador o fuera. Solo hay una abierta a la vez. En la pestana Radio el contador es el
-    // final del texto de la modulacion ("AM G C3 E5 \U0001F464" + N): solo cuenta pulsar ahi, lo demas sigue siendo elegir la radio.
+    // y se cierra al pulsar otra vez el contador o fuera. Solo hay una abierta a la vez. El contador (icono + N) esta en la fila de
+    // abajo, a la derecha, igual en las tres pestanas.
     private Popup _scCountPopup;
     private ScRadioClientList _scCountList;
     private FrameworkElement _scCountTarget;
@@ -1284,23 +1278,13 @@ public partial class RadioControlGroup : UserControl
     private bool ScCountClosedByPress =>
         _scCountClosedByPressTick != 0 && Environment.TickCount64 - _scCountClosedByPressTick < 1500;
 
-    // El contador de la pestana actual: el final del texto de la modulacion (Radio) o su propio recuadro (Cif. y Can.).
-    private TextBlock ScCountCurrentTarget() => ScCurrentTab == ScTab.Radio ? RadioMetaData : ScCount;
-
-    // Hay contador a la vista y el punto cae encima: en Cif. y Can. todo el recuadro; en Radio, el icono y el numero del texto.
+    // Hay contador a la vista y el punto cae encima de su recuadro.
     internal bool ScRadioOverCounter(TextBlock block, Point point)
     {
         if (!block.IsVisible || block.ActualWidth <= 0) return false;
         if (point.X < 0 || point.Y < 0 || point.X > block.ActualWidth || point.Y > block.ActualHeight) return false;
 
-        var start = block.Text.IndexOf(ScCountIcon, StringComparison.Ordinal);
-        if (start < 0) return false;
-        if (ReferenceEquals(block, ScCount)) return true;
-
-        var position = block.GetPositionFromPoint(point, true);
-        if (position == null) return false;
-
-        return new TextRange(block.ContentStart, position).Text.Length >= start;
+        return block.Text.IndexOf(ScCountIcon, StringComparison.Ordinal) >= 0;
     }
 
     private void ScCountDown(FrameworkElement target, MouseButtonEventArgs e)
@@ -1342,16 +1326,6 @@ public partial class RadioControlGroup : UserControl
     }
 
     private void ScCount_MouseLeave(object sender, MouseEventArgs e)
-    {
-        _scCountPressTarget = null;
-    }
-
-    private void RadioMetaData_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-    {
-        ScCountUp(RadioMetaData, e);
-    }
-
-    private void RadioMetaData_MouseLeave(object sender, MouseEventArgs e)
     {
         _scCountPressTarget = null;
     }
@@ -1427,9 +1401,7 @@ public partial class RadioControlGroup : UserControl
         if (_scCountPopup is not { IsOpen: true }) return;
 
         var rows = ScRadioCountRows();
-        var target = ScCountCurrentTarget();
-        if (rows.Count == 0 || !ReferenceEquals(target, _scCountTarget) || !IsVisible
-            || target.Text.IndexOf(ScCountIcon, StringComparison.Ordinal) < 0)
+        if (rows.Count == 0 || !IsVisible || ScCount.Text.IndexOf(ScCountIcon, StringComparison.Ordinal) < 0)
         {
             ScRadioCloseCountList();
             return;

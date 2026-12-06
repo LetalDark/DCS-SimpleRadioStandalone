@@ -160,4 +160,22 @@ public class ScRadioPanelTextsTests
         StringAssert.Contains(group, @"MouseLeftButtonDown=""ScDisplay_MouseLeftButtonDown""");
         StringAssert.Contains(Read(GroupCode), "ScRadioChannelPicker.Build(");
     }
+
+    [TestMethod]
+    public void The_counter_and_the_dot_sit_in_the_bottom_row_away_from_the_ON_OFF_button()
+    {
+        var group = Read(GroupXaml);
+        // el contador y el punto van juntos en la fila de abajo (la de las flechas de abajo), despues de FreqRowDown, no en la del centro
+        var bottom = group.IndexOf(@"x:Name=""FreqRowDown""", StringComparison.Ordinal);
+        var tail = group.IndexOf(@"x:Name=""ScTailRow""", StringComparison.Ordinal);
+        Assert.IsTrue(bottom > 0 && tail > bottom, "ScTailRow esta en la fila de abajo");
+        Assert.IsTrue(group.IndexOf(@"x:Name=""ScCount""", StringComparison.Ordinal) > tail);
+        Assert.IsTrue(group.IndexOf(@"x:Name=""RadioActive""", StringComparison.Ordinal) > tail);
+        // la fila del centro ya no lleva ni el contador en el texto de la modulacion ni su manejador
+        var code = Read(GroupCode);
+        StringAssert.DoesNotMatch(code, new Regex(@"RadioMetaData\.Text \+= "" ?\S*"" \+ count"));
+        StringAssert.DoesNotMatch(group, new Regex(@"RadioMetaData_Mouse"));
+        // y el contador se pinta con las tres pestanas
+        StringAssert.Contains(code, "ScRadioShowCount();");
+    }
 }

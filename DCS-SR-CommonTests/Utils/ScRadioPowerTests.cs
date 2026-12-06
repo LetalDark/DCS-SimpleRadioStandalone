@@ -340,8 +340,8 @@ public class ScRadioPowerTests
     {
         var code = System.IO.File.ReadAllText(Find("DCS-SR-Client/UI/ClientWindow/AwacsRadioOverlayWindow/AwacsRadioControlGroup.xaml.cs"));
         Assert.IsFalse(code.Contains("ClientsOnFreq"), "el panel no debe contar por su cuenta");
-        Assert.AreEqual(2, System.Text.RegularExpressions.Regex.Matches(code, "ScRadioTunedCountShown").Count,
-            "pestana Radio y pestanas Cif./Can.");
+        Assert.AreEqual(1, System.Text.RegularExpressions.Regex.Matches(code, "ScRadioTunedCountShown").Count,
+            "un solo sitio pinta el contador de las tres pestanas (ScRadioShowCount)");
     }
 
     private static string Find(string relative)

@@ -157,8 +157,6 @@
                                Background="Black"
                                Foreground="#00FF00"
                                MouseDown="RadioFrequencyText_Click"
-                               MouseLeave="RadioMetaData_MouseLeave"
-                               MouseLeftButtonUp="RadioMetaData_MouseLeftButtonUp"
                                MouseRightButtonDown="RadioFrequencyText_RightClick"
                                scr:ScRadioDragZone.NoDrag="True"
                                Style="{StaticResource ScMfd.DisplayText}"
@@ -179,7 +177,7 @@
                                TextWrapping="NoWrap" />
 
                     <!--  SC-Radio: recuadro central de Cif. y Can. (sustituye a la frecuencia y la modulacion, 110 + 30 = 140 px como ellas):
-                          flecha izquierda, display negro con "Clave N" / "N: NOMBRE" y flecha derecha, y el contador de gente  -->
+                          flecha izquierda, display negro con "Clave N" / "N: NOMBRE" y flecha derecha  -->
                     <Grid x:Name="ScCenter"
                           Width="110"
                           Height="15"
@@ -236,36 +234,6 @@
                                 Click="ScStepUp_Click"
                                 Style="{StaticResource ScMfd.ArrowRightButton}" />
                     </Grid>
-                    <TextBlock x:Name="ScCount"
-                               Width="30"
-                               Height="15"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               Background="Black"
-                               FontSize="11"
-                               Foreground="#00FF00"
-                               MouseLeave="ScCount_MouseLeave"
-                               MouseLeftButtonDown="ScCount_MouseLeftButtonDown"
-                               MouseLeftButtonUp="ScCount_MouseLeftButtonUp"
-                               scr:ScRadioDragZone.NoDrag="True"
-                               Style="{StaticResource ScMfd.DisplayText}"
-                               Text=""
-                               TextAlignment="Center"
-                               TextWrapping="NoWrap"
-                               Visibility="Collapsed" />
-
-                    <Ellipse x:Name="RadioActive"
-                             Width="10"
-                             Height="10"
-                             Margin="2"
-                             HorizontalAlignment="Right"
-                             VerticalAlignment="Center"
-                             Fill="#FF9900"
-                             MouseDown="RadioSelectSwitch"
-                             scr:ScRadioDragZone.NoDrag="True"
-                             Stroke="Black"
-                             Style="{StaticResource ScMfd.StatusLed}"
-                             ToolTip="{x:Static p:Resources.ToolTipSelectedRadio}" />
                 </StackPanel>
                 <Grid Height="10">
                 <StackPanel x:Name="FreqRowDown" Orientation="Horizontal">
@@ -346,6 +314,42 @@
                         Foreground="White"
                         Style="{StaticResource ScMfd.Button}"
                         Visibility="Collapsed" />
+                <!--  SC-Radio: contador de gente y punto de radio seleccionada, en la fila de abajo a la derecha (10 px de alto, como las
+                      flechas): separados del boton ON/OFF de arriba. El contador es el mismo en las tres pestanas  -->
+                <StackPanel x:Name="ScTailRow"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal">
+                    <TextBlock x:Name="ScCount"
+                               Height="10"
+                               MinWidth="26"
+                               VerticalAlignment="Center"
+                               Background="Transparent"
+                               FontSize="11"
+                               Foreground="#00FF00"
+                               LineHeight="10"
+                               LineStackingStrategy="BlockLineHeight"
+                               MouseLeave="ScCount_MouseLeave"
+                               MouseLeftButtonDown="ScCount_MouseLeftButtonDown"
+                               MouseLeftButtonUp="ScCount_MouseLeftButtonUp"
+                               Padding="0"
+                               scr:ScRadioDragZone.NoDrag="True"
+                               Style="{StaticResource ScMfd.DisplayText}"
+                               Text=""
+                               TextAlignment="Right"
+                               TextWrapping="NoWrap" />
+                    <Ellipse x:Name="RadioActive"
+                             Width="10"
+                             Height="10"
+                             Margin="2,0,2,0"
+                             VerticalAlignment="Center"
+                             Fill="#FF9900"
+                             MouseDown="RadioSelectSwitch"
+                             scr:ScRadioDragZone.NoDrag="True"
+                             Stroke="Black"
+                             Style="{StaticResource ScMfd.StatusLed}"
+                             ToolTip="{x:Static p:Resources.ToolTipSelectedRadio}" />
+                </StackPanel>
                 </Grid>
                 <!--  SC-Radio: el Grid solo sirve para superponer el icono y el % de volumen al hueco de RT (que no ocupa sitio):
                       no cambia el tamano ni la posicion de nada de la fila  -->
