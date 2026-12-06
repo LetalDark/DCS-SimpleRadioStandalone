@@ -162,7 +162,9 @@
                 </Button>
 
                 <!--  Lista de nicks bajo el estado. StaysOpen=False: clic fuera la cierra. AllowsTransparency por las
-                      esquinas cortadas. Se escala con el overlay (un Popup no hereda el LayoutTransform)  -->
+                      esquinas cortadas. Este Popup cuelga del arbol del overlay: WPF ya lo escala con el LayoutTransform de
+                      containerPanel; ponerle ademas un ScaleTransform propio lo escalaba dos veces (a escala 1,25 salia a
+                      1,56). La lista por radio no esta en el arbol (Popup creado en codigo) y si lleva el suyo -->
                 <Popup x:Name="ScRadioClientListPopup"
                        AllowsTransparency="True"
                        Placement="Bottom"
@@ -170,12 +172,7 @@
                        PopupAnimation="None"
                        StaysOpen="False"
                        VerticalOffset="3">
-                    <awacsRadioOverlayWindow:ScRadioClientList x:Name="ScRadioClientList">
-                        <awacsRadioOverlayWindow:ScRadioClientList.LayoutTransform>
-                            <ScaleTransform ScaleX="{Binding ElementName=RadioOverlayWin, Path=ScaleValue}"
-                                            ScaleY="{Binding ElementName=RadioOverlayWin, Path=ScaleValue}" />
-                        </awacsRadioOverlayWindow:ScRadioClientList.LayoutTransform>
-                    </awacsRadioOverlayWindow:ScRadioClientList>
+                    <awacsRadioOverlayWindow:ScRadioClientList x:Name="ScRadioClientList" />
                 </Popup>
 
                 <!--  Nick + lapiz (solo editable desconectado)  -->

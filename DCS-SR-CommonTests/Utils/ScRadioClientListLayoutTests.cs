@@ -111,6 +111,22 @@ public class ScRadioClientListLayoutTests
         Assert.AreEqual(252d, ScRadioClientListLayout.MaxVisibleRows * ScRadioClientListLayout.RowHeight);
     }
 
+    // SC-Radio: la lista general cuelga del arbol del overlay (Popup de AwacsOverlay.xaml) y WPF ya la escala con el
+    // LayoutTransform de containerPanel; un ScaleTransform propio la escalaba dos veces (a 1,25 salia a 1,56, el 25 % mas grande
+    // que la lista por radio, que es un Popup creado en codigo y si lleva el suyo).
+    [TestMethod]
+    public void General_list_popup_is_not_scaled_twice()
+    {
+        var xaml = File.ReadAllText(Path.Combine(ClientDir(), @"UI/ClientWindow/AwacsRadioOverlayWindow/AwacsOverlay.xaml"));
+        var start = xaml.IndexOf("<Popup x:Name=\"ScRadioClientListPopup\"", StringComparison.Ordinal);
+        Assert.IsGreaterThan(0, start);
+        var end = xaml.IndexOf("</Popup>", start, StringComparison.Ordinal);
+        Assert.IsGreaterThan(start, end);
+        var popup = xaml.Substring(start, end - start);
+        Assert.DoesNotContain("ScaleTransform", popup);
+        Assert.DoesNotContain("LayoutTransform", popup);
+    }
+
     private static string ClientDir()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
