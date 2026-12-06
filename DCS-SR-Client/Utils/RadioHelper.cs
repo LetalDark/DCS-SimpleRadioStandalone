@@ -151,6 +151,7 @@ public static class RadioHelper
 
         if (radio != null)
             if (radio.modulation != Modulation.DISABLED
+                && !radio.scRadioOff // SC-Radio: una radio apagada no se puede seleccionar
                 && ClientStateSingleton.Instance.DcsPlayerRadioInfo.control ==
                 DCSPlayerRadioInfo.RadioSwitchControls.HOTAS)
             {
@@ -257,7 +258,7 @@ public static class RadioHelper
                 || dcsPlayerRadioInfo.selected > dcsPlayerRadioInfo.radios.Length)
             {
                 // SC-Radio: con una radio fijada no se cambia
-                if (ScRadioPinState.Instance.AllowsSelect(1)) dcsPlayerRadioInfo.selected = 1;
+                if (ScRadioPinState.Instance.AllowsSelect(1) && !dcsPlayerRadioInfo.radios[1].scRadioOff) dcsPlayerRadioInfo.selected = 1;
             }
             else
             {
@@ -395,6 +396,23 @@ public static class RadioHelper
             && currentRadio.modulation != Modulation.DISABLED
             && currentRadio.volMode == DCSRadio.VolumeMode.OVERLAY)
             ScRadioSetVolume(currentRadio, volume);
+    }
+
+    // SC-Radio: boton ON/OFF del panel. Apaga la radio o la enciende; apagar solo se puede si no es la seleccionada ni la
+    // fijada (ScRadioPower.CanToggle). Devuelve si hizo algo. El servidor se entera en la vuelta siguiente (LastSent = 0).
+    public static bool ScRadioTogglePower(int radioId)
+    {
+        var info = ClientStateSingleton.Instance.DcsPlayerRadioInfo;
+        var radio = GetRadio(radioId);
+        if (radio == null || info == null) return false;
+
+        if (!ScRadioPower.CanToggle(radio.scRadioOff, radioId, radio.modulation, info.selected,
+                ScRadioPinState.Instance.PinnedId))
+            return false;
+
+        radio.scRadioOff = !radio.scRadioOff;
+        ClientStateSingleton.Instance.LastSent = 0;
+        return true;
     }
 
     // SC-Radio: el altavoz de la barra de volumen del panel silencia la radio (la barra no se mueve) o quita el silencio.

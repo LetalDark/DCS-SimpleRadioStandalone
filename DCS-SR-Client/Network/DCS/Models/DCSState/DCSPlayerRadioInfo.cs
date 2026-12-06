@@ -188,7 +188,7 @@ public class DCSPlayerRadioInfo
                 enc = radio.enc,
                 encKey = radio.encKey,
                 freq = radio.freq,
-                modulation = radio.modulation,
+                modulation = ScRadioPower.ModulationSeenByOthers(radio.modulation, radio.scRadioOff), // SC-Radio: apagada = DISABLED
                 retransmit = radio.retransmit,
                 secFreq = radio.secFreq,
                 Model = radio.model,
@@ -234,7 +234,9 @@ public class DCSPlayerRadioInfo
 
             if (receivingRadio != null)
             {
-                
+                // SC-Radio: una radio apagada no recibe
+                if (receivingRadio.scRadioOff) continue;
+
                 if (modulation == Modulation.DISABLED
                     || receivingRadio.modulation == Modulation.DISABLED)
                     continue;

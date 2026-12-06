@@ -11,6 +11,9 @@
     Width="160"
     Height="80">
 
+    <!--  SC-Radio: el Grid solo sirve para poner el boton ON/OFF encima del TabControl (hueco libre arriba a la derecha); el
+          TabControl queda igual  -->
+    <Grid>
     <TabControl x:Name="TabControl"
                 Background="#444"
                 Style="{StaticResource ScMfd.TabControl}">
@@ -372,4 +375,22 @@
            
         </TabItem>
     </TabControl>
+    <!--  SC-Radio: boton ON/OFF de la radio (arriba a la derecha, en el hueco libre de la fila de las flechas de frecuencia: de
+          107,5 a 165 de la tarjeta, 10 px de alto), mismo estilo que ST.
+          Oculto mientras no hay radio. Texto, color, estado y atenuado de la tarjeta: ScRadioShowPower (code-behind)  -->
+    <Button x:Name="PowerButton"
+            Width="26"
+            Height="10"
+            Margin="0,15,8,0"
+            Padding="0"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Click="PowerButton_Click"
+            Content="ON"
+            FontSize="9"
+            Foreground="White"
+            IsEnabled="False"
+            Style="{StaticResource ScMfd.Button}"
+            Visibility="Hidden" />
+    </Grid>
 </UserControl>

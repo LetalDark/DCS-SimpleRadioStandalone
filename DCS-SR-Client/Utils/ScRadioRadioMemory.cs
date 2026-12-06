@@ -34,7 +34,8 @@ public sealed record ScRadioLiveRadio(
     bool Muted,
     int LiveEncMode, // modo de cifrado que lleva ahora (0 si el servidor no permite cifrar)
     int LiveVolMode, // quien lleva el volumen ahora (1 = el panel)
-    IReadOnlyList<ScRadioChannel> Channels);
+    IReadOnlyList<ScRadioChannel> Channels,
+    bool Off = false); // radio apagada con el boton ON/OFF
 
 /// <summary>Lo recordado de una radio.</summary>
 public sealed record ScRadioRadioEntry
@@ -58,6 +59,9 @@ public sealed record ScRadioRadioEntry
     public int EncKey { get; init; }
     public float Volume { get; init; } = 1.0f;
     public bool Muted { get; init; }
+
+    /// <summary>Radio apagada con el boton ON/OFF. Un archivo anterior no lo trae: encendida.</summary>
+    public bool Off { get; init; }
 }
 
 /// <summary>Contenido del archivo.</summary>
@@ -172,7 +176,8 @@ public static class ScRadioRadioMemory
             Enc = enc,
             EncKey = Math.Clamp(encKey, 0, 255),
             Volume = volume,
-            Muted = muted
+            Muted = muted,
+            Off = live.Off
         };
     }
 
@@ -221,6 +226,22 @@ public static class ScRadioRadioMemory
 
         return plan;
     }
+
+    // ---------------------------------------------------------------- ON/OFF
+
+    /// <summary>
+    ///     La radio se vuelve a apagar al restaurar: estaba apagada, sigue siendo la misma radio (misma definicion) y no es la
+    ///     seleccionada ni la fijada (una radio seleccionada o fijada nunca esta apagada). Se aplica DESPUES de restaurar la
+    ///     radio seleccionada.
+    /// </summary>
+    public static bool PlanOff(ScRadioRadioEntry saved, ScRadioLiveRadio live, int selectedId, int pinnedId) =>
+        saved is { Off: true }
+        && live != null
+        && Remembered(live)
+        && saved.Index == live.Index
+        && SameDefinition(saved, live.Definition)
+        && live.Index != selectedId
+        && live.Index != pinnedId;
 
     // -------------------------------------------------- radio seleccionada y fijada
 

@@ -341,6 +341,15 @@ public class DCSRadioSyncHandler : IHandle<EAMConnectedMessage>, IHandle<EAMDisc
         if (playerRadioInfo.control == DCSPlayerRadioInfo.RadioSwitchControls.IN_COCKPIT)
             playerRadioInfo.selected = message.selected;
 
+        // SC-Radio: la radio seleccionada nunca esta apagada (al cambiar el intercom el bucle EAM vuelve a seleccionar la 1, que
+        // podia estar apagada; las demas radios conservan su ON/OFF porque aqui no se tocan)
+        if (playerRadioInfo.selected >= 0 && playerRadioInfo.selected < playerRadioInfo.radios.Length
+            && playerRadioInfo.radios[playerRadioInfo.selected].scRadioOff)
+        {
+            playerRadioInfo.radios[playerRadioInfo.selected].scRadioOff = false;
+            _clientStateSingleton.LastSent = 0;
+        }
+
         var simul = false;
 
 

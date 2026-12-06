@@ -132,6 +132,57 @@ public partial class RadioControlGroup : UserControl
         if (!Equals(RadioVolumeMute.ToolTip, tip)) RadioVolumeMute.ToolTip = tip;
     }
 
+    // SC-Radio: boton ON/OFF. Apagada, la tarjeta (todo menos el boton) se atenua y no recibe el raton (un clic en ella arrastra
+    // la ventana, como en un hueco); sin ella no se fija ningun valor local, asi que la tarjeta es identica a la de siempre.
+    private void PowerButton_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        RadioHelper.ScRadioTogglePower(RadioId);
+        ScRadioShowPower();
+    }
+
+    // Pinta el boton y el estado apagado de la tarjeta segun la radio real. Se llama en cada repintado.
+    private void ScRadioShowPower()
+    {
+        var info = _clientStateSingleton.DcsPlayerRadioInfo;
+        DCSRadio radio = null;
+        if (_clientStateSingleton.IsConnected && info != null && info.IsCurrent() && RadioId >= 0 && RadioId < info.radios.Length)
+            radio = info.radios[RadioId];
+
+        var exists = radio != null && radio.modulation != Modulation.DISABLED && radio.modulation != Modulation.INTERCOM;
+        var off = exists && radio.scRadioOff;
+
+        var visibility = exists ? Visibility.Visible : Visibility.Hidden;
+        if (PowerButton.Visibility != visibility) PowerButton.Visibility = visibility;
+
+        var text = off ? ScRadioPower.OffText : ScRadioPower.OnText;
+        if (!Equals(PowerButton.Content, text)) PowerButton.Content = text;
+
+        var color = off ? Brushes.Red : Brushes.White;
+        if (!ReferenceEquals(PowerButton.Foreground, color)) PowerButton.Foreground = color;
+
+        var enabled = exists && ScRadioPower.CanToggle(off, RadioId, radio.modulation, info.selected,
+            ScRadioPinState.Instance.PinnedId);
+        if (PowerButton.IsEnabled != enabled) PowerButton.IsEnabled = enabled;
+
+        // Una radio apagada no muestra el punto de seleccionada (oculto ocupa su sitio: nada se mueve)
+        var led = off ? Visibility.Hidden : Visibility.Visible;
+        if (RadioActive.Visibility != led) RadioActive.Visibility = led;
+
+        if (off)
+        {
+            if (TabControl.Opacity != ScRadioPower.OffOpacity) TabControl.Opacity = ScRadioPower.OffOpacity;
+            if (TabControl.IsHitTestVisible) TabControl.IsHitTestVisible = false;
+        }
+        else
+        {
+            if (TabControl.ReadLocalValue(OpacityProperty) != DependencyProperty.UnsetValue)
+                TabControl.ClearValue(OpacityProperty);
+            if (TabControl.ReadLocalValue(IsHitTestVisibleProperty) != DependencyProperty.UnsetValue)
+                TabControl.ClearValue(IsHitTestVisibleProperty);
+        }
+    }
+
     public PresetChannelsViewModel ChannelViewModel { get; set; }
 
     public InstructorModeViewModel InstructorModeViewModel { get; set; }
@@ -405,6 +456,7 @@ public partial class RadioControlGroup : UserControl
         ScRadioPinColor.Apply(RadioLabel, ScRadioPinState.Instance.IsPinnedRadio(RadioId));
 
         SetupEncryption();
+        ScRadioShowPower();
         HandleRetransmitStatus();
         _scRadioMuted = RadioHelper.GetRadio(RadioId)?.scRadioMuted == true && _clientStateSingleton.IsConnected;
         ScRadioShowVolume(RadioVolume.Value);
@@ -539,7 +591,10 @@ public partial class RadioControlGroup : UserControl
 
             RadioLabel.Text = dcsPlayerRadioInfo.radios[RadioId].name;
 
-            var count = _clientStateSingleton.ClientsOnFreq(currentRadio.freq, currentRadio.modulation);
+            // SC-Radio: una radio apagada no muestra el contador de gente sintonizada
+            var count = currentRadio.scRadioOff
+                ? 0
+                : _clientStateSingleton.ClientsOnFreq(currentRadio.freq, currentRadio.modulation);
 
             if (count > 0) RadioMetaData.Text += " 👤" + count;
 
