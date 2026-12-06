@@ -252,6 +252,14 @@ public class UDPClientAudioProcessor : IDisposable
     private List<DCSRadio> PTTPressed(out int sendingOn, bool voice)
     {
         var radios = PTTPressedUnfiltered(out sendingOn, voice);
+
+        // SC-Radio: la seleccion acaba de saltar por apagar la radio con el PTT pulsado: no se habla hasta soltarlo
+        if (ScRadioPttCut.Instance.IsCut)
+        {
+            sendingOn = -1;
+            return new List<DCSRadio>();
+        }
+
         return ScRadioPower.FilterTransmitting(radios, _clientStateSingleton.DcsPlayerRadioInfo.radios, ref sendingOn);
     }
 
@@ -865,6 +873,7 @@ public class UDPClientAudioProcessor : IDisposable
             if (startDiff.TotalMilliseconds < startInhibit)
             {
                 _ptt = false;
+                ScRadioPttCut.Instance.SetPttHeld(false); // SC-Radio
                 _lastPTTPress = -1;
                 return;
             }
@@ -900,6 +909,7 @@ public class UDPClientAudioProcessor : IDisposable
 
         _intercomPtt = intercomPtt;
         _ptt = ptt;
+        ScRadioPttCut.Instance.SetPttHeld(ptt); // SC-Radio
     }
 
     public void Stop()

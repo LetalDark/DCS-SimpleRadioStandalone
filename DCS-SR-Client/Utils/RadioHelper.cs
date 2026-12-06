@@ -455,7 +455,7 @@ public static class RadioHelper
     }
 
     // SC-Radio: boton ON/OFF del panel y tecla "Encender/apagar radio". Apaga la radio o la enciende; apagar vale para la
-    // seleccionada y la fijada tambien, pero no para la ultima radio encendida (ScRadioPower.CanToggle). Devuelve si hizo
+    // seleccionada (la seleccion salta a la encendida contigua) y la fijada tambien, pero no para la ultima radio encendida (ScRadioPower.CanToggle). Devuelve si hizo
     // algo. El servidor se entera en la vuelta siguiente (LastSent = 0).
     public static bool ScRadioTogglePower(int radioId)
     {
@@ -470,6 +470,18 @@ public static class RadioHelper
 
         // SC-Radio: apagar la radio fijada la suelta (queda seleccionada, pero ya no fijada)
         ScRadioPinState.Instance.ReleaseIfOff(radioId, radio.scRadioOff);
+
+        // SC-Radio: apagar la radio seleccionada pasa la seleccion a la radio encendida contigua (nunca al intercom); si se
+        // estaba hablando, la transmision se corta hasta soltar y volver a pulsar el PTT. Apagar otra no cambia la seleccion.
+        if (radio.scRadioOff && info.IsCurrent() && info.selected == radioId)
+        {
+            var next = ScRadioPower.NextSelectionAfterOff(radioId, info.radios);
+            if (next > 0)
+            {
+                info.selected = (short)next;
+                ScRadioPttCut.Instance.CutIfTransmitting();
+            }
+        }
 
         ClientStateSingleton.Instance.LastSent = 0;
         return true;
