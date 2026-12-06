@@ -735,6 +735,8 @@ public partial class InputDeviceManager : IDisposable
 
                 if (device is Keyboard)
                 {
+                    if (ScRadioKeyboardSuspended) return false; // SC-Radio: se esta escribiendo en el panel
+
                     var keyboard = device as Keyboard;
                     // keyboard.Poll();
                     var state = keyboard.GetCurrentState();

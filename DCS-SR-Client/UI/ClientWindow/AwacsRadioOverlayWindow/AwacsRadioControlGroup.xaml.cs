@@ -50,6 +50,14 @@ public partial class RadioControlGroup : UserControl
 
         RadioFrequency.GotFocus += RadioFrequencyOnGotFocus;
 
+        // SC-Radio: campo de la clave de cifrado (pestana Cif.): solo cifras, y si el panel se cierra no deja el teclado suspendido
+        DataObject.AddPastingHandler(ScKeyBox, ScKeyBox_Pasting);
+        ScKeyBox.AllowDrop = false;
+        Unloaded += (_, e) =>
+        {
+            if (ReferenceEquals(e.OriginalSource, this)) ScRadioEndKeyEdit(false, false); // no las de los elementos de dentro
+        };
+
         // SC-Radio: altavoz y porcentaje en el hueco de RT; siguen a la barra (la mueva el usuario o el programa)
         RadioVolume.ValueChanged += RadioVolume_ValueChanged;
         ScRadioShowVolume(RadioVolume.Value);
@@ -806,6 +814,9 @@ public partial class RadioControlGroup : UserControl
 
         var talking = TransmitterName.Visibility == Visibility.Visible;
 
+        // Escribiendo la clave y cambia de pestana o habla alguien (el recuadro se esconde): se aplica lo escrito, como al perder el foco.
+        if (_scKeyEditing && (tab != ScTab.Key || talking)) ScRadioEndKeyEdit(true);
+
         ScSet(FreqRowUp, !alt);
         ScSet(FreqRowDown, !alt);
         ScSet(ScRowLabel, alt);
@@ -884,6 +895,8 @@ public partial class RadioControlGroup : UserControl
             arrows = n > 0 && radio.freqMode == DCSRadio.FreqMode.OVERLAY;
         }
 
+        if (_scKeyEditing && !arrows) ScRadioEndKeyEdit(false); // la radio ya no deja cambiar la clave
+
         ScText(ScDisplay, display);
         ScFitDisplay(display);
         if (!Equals(ScDisplay.ToolTip, tab == ScTab.Channel ? Properties.ScRadio.OvChanPick : null))
@@ -954,6 +967,124 @@ public partial class RadioControlGroup : UserControl
         ScRadioRefreshTab();
     }
 
+    // Clave de cifrado escrita (pestana Cif.): un clic en "Clave N" cambia el display por un campo (ScKeyBox, mismo sitio y
+    // estilo) con el numero seleccionado; solo admite cifras. Intro o perder el foco (pulsar en otro sitio del panel, cambiar
+    // de pestana, desactivarse la ventana) aplica si vale de 1 a 252 y si no deja la clave de antes; Esc la deja como estaba.
+    // Mientras se escribe el teclado no cuenta para los atajos (InputDeviceManager.ScRadioKeyboardSuspended).
+    private bool _scKeyEditing;
+    private Window _scKeyWindow;
+
+    internal bool ScRadioKeyEditing => _scKeyEditing;
+
+    private void ScRadioBeginKeyEdit()
+    {
+        if (_scKeyEditing || ScCurrentTab != ScTab.Key || !ScStepDown.IsEnabled) return;
+
+        var radio = RadioHelper.GetRadio(RadioId);
+        if (radio == null) return;
+
+        _scKeyEditing = true;
+        InputDeviceManager.ScRadioKeyboardSuspended = true;
+
+        ScKeyBox.Text = radio.encKey.ToString(CultureInfo.InvariantCulture);
+        ScDisplay.Visibility = Visibility.Hidden;
+        ScKeyBox.Visibility = Visibility.Visible;
+
+        // Un clic en cualquier otro sitio del panel: un hueco no es enfocable, asi que el campo no perderia el foco solo.
+        _scKeyWindow = Window.GetWindow(this);
+        if (_scKeyWindow != null) _scKeyWindow.PreviewMouseDown += ScKeyWindow_PreviewMouseDown;
+
+        ScKeyBox.Focus();
+        ScKeyBox.SelectAll();
+    }
+
+    // apply: aplica lo escrito (si vale) o lo descarta. clearFocus: el campo aun tiene el foco y hay que soltarlo (si lo acaba
+    // de perder, ya esta suelto).
+    private void ScRadioEndKeyEdit(bool apply, bool clearFocus = true)
+    {
+        if (!_scKeyEditing) return;
+        _scKeyEditing = false;
+        InputDeviceManager.ScRadioKeyboardSuspended = false;
+
+        if (_scKeyWindow != null) _scKeyWindow.PreviewMouseDown -= ScKeyWindow_PreviewMouseDown;
+        _scKeyWindow = null;
+
+        var text = ScKeyBox.Text;
+        var hadFocus = ScKeyBox.IsKeyboardFocused;
+        ScKeyBox.Visibility = Visibility.Collapsed;
+        ScDisplay.Visibility = Visibility.Visible;
+
+        // El foco no se queda en el campo (ni en otro control del panel que despues reaccione a las teclas).
+        if (clearFocus && hadFocus) Keyboard.ClearFocus();
+
+        if (apply)
+        {
+            var radio = RadioHelper.GetRadio(RadioId);
+            if (radio != null && ScRadioChannelPicker.TryParseKey(text, out var key)) RadioHelper.SetEncryptionKey(RadioId, key);
+        }
+
+        ScRadioRefreshTab();
+    }
+
+    private void ScKeyWindow_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_scKeyEditing) return;
+        if (e.OriginalSource is DependencyObject source && IsInsideKeyBox(source)) return;
+
+        ScRadioEndKeyEdit(true);
+    }
+
+    private bool IsInsideKeyBox(DependencyObject source)
+    {
+        for (var current = source; current != null; current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                 ? VisualTreeHelper.GetParent(current)
+                 : LogicalTreeHelper.GetParent(current))
+            if (ReferenceEquals(current, ScKeyBox))
+                return true;
+
+        return false;
+    }
+
+    private void ScKeyBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Enter:
+                e.Handled = true;
+                ScRadioEndKeyEdit(true);
+                break;
+            case Key.Escape:
+                e.Handled = true;
+                ScRadioEndKeyEdit(false);
+                break;
+            case Key.Space:
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void ScKeyBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
+    {
+        foreach (var c in e.Text)
+            if (c < '0' || c > '9')
+            {
+                e.Handled = true;
+                return;
+            }
+    }
+
+    // Pegar solo vale si son cifras (el mismo filtro que al teclear).
+    private void ScKeyBox_Pasting(object sender, DataObjectPastingEventArgs e)
+    {
+        var text = e.DataObject.GetData(DataFormats.UnicodeText) as string;
+        if (text == null || text.Any(c => c < '0' || c > '9')) e.CancelCommand();
+    }
+
+    private void ScKeyBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        ScRadioEndKeyEdit(true, false);
+    }
+
     private void ChannelCreate_Click(object sender, RoutedEventArgs e)
     {
         ChannelViewModel?.PresetCreateCommand.Execute(null);
@@ -976,10 +1107,13 @@ public partial class RadioControlGroup : UserControl
 
     private void ScDisplay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (ScCurrentTab != ScTab.Channel || !ScStepDown.IsEnabled) return;
+        var tab = ScCurrentTab;
+        if ((tab != ScTab.Channel && tab != ScTab.Key) || !ScStepDown.IsEnabled) return;
 
         e.Handled = true;
         _scDisplayPressed = true;
+        if (tab == ScTab.Key) return; // en Cif. el clic escribe la clave (al soltar), no hay rejilla
+
         _scDisplayPressedWhileOpen = _scChannelPopup is { IsOpen: true } || ScChannelClosedByPress;
         _scChannelClosedByPressTick = 0;
     }
@@ -992,7 +1126,16 @@ public partial class RadioControlGroup : UserControl
         _scDisplayPressedWhileOpen = false;
         _scChannelClosedByPressTick = 0;
 
-        if (!pressed || ScCurrentTab != ScTab.Channel || !ScStepDown.IsEnabled) return;
+        if (!pressed || !ScStepDown.IsEnabled) return;
+
+        if (ScCurrentTab == ScTab.Key)
+        {
+            e.Handled = true;
+            ScRadioBeginKeyEdit();
+            return;
+        }
+
+        if (ScCurrentTab != ScTab.Channel) return;
 
         e.Handled = true;
         if (wasOpen)

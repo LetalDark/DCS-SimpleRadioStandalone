@@ -25,6 +25,36 @@ public static class ScRadioChannelPicker
     }
 
     /// <summary>
+    ///     Lo escrito en el campo de la clave: true si son solo cifras (de 0 a 9, sin signos ni letras ni espacios) y valen de
+    ///     <see cref="KeyMin" /> a <see cref="KeyMax" />.
+    /// </summary>
+    public static bool TryParseKey(string text, out int key)
+    {
+        key = 0;
+        if (string.IsNullOrEmpty(text)) return false;
+
+        var value = 0;
+        foreach (var c in text)
+        {
+            if (c < '0' || c > '9') return false;
+
+            value = value * 10 + (c - '0');
+            if (value > KeyMax) return false; // corta antes de desbordar con "99999999999"
+        }
+
+        if (value < KeyMin) return false;
+
+        key = value;
+        return true;
+    }
+
+    /// <summary>La clave a aplicar al terminar de escribir: la escrita si es valida; si no, la que habia (<paramref name="current" />).</summary>
+    public static int KeyAfterTyping(string text, int current)
+    {
+        return TryParseKey(text, out var key) ? key : current;
+    }
+
+    /// <summary>
     ///     Canal (1 a <paramref name="count" />) tras un paso de <paramref name="delta" /> desde <paramref name="channel" />,
     ///     dando la vuelta. Sin canal elegido (menos de 1 o fuera de la lista) el siguiente es el primero y el anterior el
     ///     ultimo. 0 si no hay canales.

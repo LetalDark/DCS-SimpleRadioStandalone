@@ -7,6 +7,48 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Tests.Utils;
 [TestClass]
 public class ScRadioChannelPickerTests
 {
+    // ---- clave de cifrado escrita (campo de la pestana Cif.) ----
+
+    [TestMethod]
+    public void Typed_key_77_is_valid()
+    {
+        Assert.IsTrue(ScRadioChannelPicker.TryParseKey("77", out var key));
+        Assert.AreEqual(77, key);
+        Assert.AreEqual(77, ScRadioChannelPicker.KeyAfterTyping("77", 5));
+    }
+
+    [TestMethod]
+    public void Typed_key_limits_are_1_and_252()
+    {
+        Assert.AreEqual(1, ScRadioChannelPicker.KeyAfterTyping("1", 9));
+        Assert.AreEqual(252, ScRadioChannelPicker.KeyAfterTyping("252", 9));
+        Assert.AreEqual(7, ScRadioChannelPicker.KeyAfterTyping("007", 9)); // ceros delante
+    }
+
+    [TestMethod]
+    [DataRow("0")]
+    [DataRow("000")]
+    [DataRow("253")]
+    [DataRow("999")]
+    [DataRow("99999999999999")]
+    [DataRow("")]
+    [DataRow(null)]
+    [DataRow("  ")]
+    [DataRow("a")]
+    [DataRow("7a")]
+    [DataRow("-5")]
+    [DataRow("+5")]
+    [DataRow("7 7")]
+    [DataRow(" 77")]
+    [DataRow("7.5")]
+    [DataRow("٧٧")] // cifras arabes: solo valen 0-9
+    public void Typed_key_invalid_goes_back_to_the_previous_one(string text)
+    {
+        Assert.IsFalse(ScRadioChannelPicker.TryParseKey(text, out var key));
+        Assert.AreEqual(0, key);
+        Assert.AreEqual(41, ScRadioChannelPicker.KeyAfterTyping(text, 41));
+    }
+
     // ---- flechas de la clave de cifrado (1-252, da la vuelta) ----
 
     [TestMethod]
