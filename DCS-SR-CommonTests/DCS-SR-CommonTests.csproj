@@ -87,6 +87,8 @@
         <!-- SC-Radio: boton ON/OFF de cada radio: reglas y filtro de lo que se transmite (puro). Las clases de radio del cliente se
              enlazan para probar ConvertToRadioBase, CanHearTransmission y el filtro con las radios reales (sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioPower.cs" Link="Utils\ScRadioPower.cs" />
+        <!-- SC-Radio: orden de la lista de jugadores conectados y filas ocultas por debajo del scroll (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioClientListLayout.cs" Link="Utils\ScRadioClientListLayout.cs" />
         <Compile Include="..\DCS-SR-Client\Network\DCS\Models\DCSState\DCSRadio.cs" Link="Utils\Client\DCSRadio.cs" />
         <Compile Include="..\DCS-SR-Client\Network\DCS\Models\DCSState\DCSPlayerRadioInfo.cs" Link="Utils\Client\DCSPlayerRadioInfo.cs" />
         <Compile Include="..\DCS-SR-Client\Network\DCS\Models\DCSState\DCSAircraftCapabilities.cs" Link="Utils\Client\DCSAircraftCapabilities.cs" />

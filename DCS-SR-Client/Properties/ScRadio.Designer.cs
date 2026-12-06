@@ -51,6 +51,7 @@ public static class ScRadio
     public static string ClientListMute => Get(nameof(ClientListMute));
     public static string ClientListUnmute => Get(nameof(ClientListUnmute));
     public static string ClientListSpeaking => Get(nameof(ClientListSpeaking));
+    public static string ClientListMoreBelow => Get(nameof(ClientListMoreBelow));
     public static string AudioTab => Get(nameof(AudioTab));
     public static string SettingsTab => Get(nameof(SettingsTab));
     public static string AboutTab => Get(nameof(AboutTab));

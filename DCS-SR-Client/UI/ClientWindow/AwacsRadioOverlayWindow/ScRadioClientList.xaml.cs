@@ -27,11 +27,10 @@ public partial class ScRadioClientList : UserControl
     public void Update()
     {
         var self = ClientStateSingleton.Instance.ShortGUID;
-        var entries = ConnectedClientsSingleton.Instance.Clients
-            .Select(pair => new ScRadioClientEntry(pair.Key, pair.Value?.Name ?? "---", pair.Key == self))
-            .OrderBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(entry => entry.IsSelf)
-            .ThenBy(entry => entry.Guid, StringComparer.Ordinal)
+        var entries = ScRadioClientListLayout.Order(
+                ConnectedClientsSingleton.Instance.Clients
+                    .Select(pair => new ScRadioClientEntry(pair.Key, pair.Value?.Name ?? "---", pair.Key == self)),
+                entry => entry.Name, entry => entry.IsSelf, entry => entry.Guid)
             .ToArray();
 
         if (_current != null && entries.Select(e => e.Key).SequenceEqual(_current.Select(e => e.Key)))
@@ -45,6 +44,28 @@ public partial class ScRadioClientList : UserControl
         _current = entries;
         ClientItems.ItemsSource = entries;
         EmptyText.Visibility = entries.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Pie "N mas abajo": cuantas filas quedan por debajo del area visible. Se recalcula con cada cambio del scroll (rueda,
+    // barra, filas nuevas). Sin scroll no hay pie (Collapsed); con scroll, al llegar al final se oculta pero conserva el
+    // hueco, para que la lista no cambie de alto mientras se desplaza.
+    private void ListScroll_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        UpdateMoreBelow();
+    }
+
+    private void UpdateMoreBelow()
+    {
+        if (ListScroll.ScrollableHeight <= 0)
+        {
+            MoreBelowText.Text = "";
+            MoreBelowText.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var hidden = ScRadioClientListLayout.HiddenBelow(ListScroll.ExtentHeight, ListScroll.ViewportHeight, ListScroll.VerticalOffset);
+        MoreBelowText.Text = ScRadioClientListLayout.MoreBelowText(hidden, Properties.ScRadio.ClientListMoreBelow);
+        MoreBelowText.Visibility = hidden > 0 ? Visibility.Visible : Visibility.Hidden;
     }
 
     // El Popup es hijo logico de containerPanel, que hace DragMove con el boton izquierdo: sin esto, hacer clic en

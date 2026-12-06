@@ -82,6 +82,9 @@
   <data name="ClientListSpeaking" xml:space="preserve">
     <value>Hablando</value>
   </data>
+  <data name="ClientListMoreBelow" xml:space="preserve">
+    <value>{0} más abajo</value>
+  </data>
   <data name="AudioTab" xml:space="preserve">
     <value>Audio</value>
   </data>
