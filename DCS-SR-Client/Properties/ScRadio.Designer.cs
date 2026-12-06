@@ -51,6 +51,7 @@ public static class ScRadio
     public static string ClientListMute => Get(nameof(ClientListMute));
     public static string ClientListUnmute => Get(nameof(ClientListUnmute));
     public static string ClientListSpeaking => Get(nameof(ClientListSpeaking));
+    public static string ClientListMoreBelow => Get(nameof(ClientListMoreBelow));
     public static string AudioTab => Get(nameof(AudioTab));
     public static string SettingsTab => Get(nameof(SettingsTab));
     public static string AboutTab => Get(nameof(AboutTab));
@@ -96,6 +97,7 @@ public static class ScRadio
     public static string AwacsPanelToggle => GetEs(nameof(AwacsPanelToggle));
     public static string CompactToggle => GetEs(nameof(CompactToggle));
     public static string PinToggle => GetEs(nameof(PinToggle));
+    public static string PowerToggle => GetEs(nameof(PowerToggle));
     // SC-Radio: boton "Simultanea" del panel AWACS (solo castellano; ver GetEs)
     public static string SimulOn => GetEs(nameof(SimulOn));
     public static string SimulOff => GetEs(nameof(SimulOff));
@@ -178,9 +180,16 @@ public static class ScRadio
     public static string MouseDevice => GetEs(nameof(MouseDevice));
     public static string MouseButton(int number) => string.Format(GetEs(nameof(MouseButton)), number);
 
-    // Pestana Cif. del panel: el boton muestra la ACCION (cifrado apagado: Encender; encendido: Apagar). Solo castellano (GetEs).
-    public static string OvEncTurnOn => GetEs(nameof(OvEncTurnOn));
-    public static string OvEncTurnOff => GetEs(nameof(OvEncTurnOff));
+    // Pestanas Cif. y Can. del panel (solo castellano, GetEs). El boton de cifrado muestra el ESTADO (Cifrado: SI / NO).
+    public static string OvEncKeyLabel => GetEs(nameof(OvEncKeyLabel));
+    public static string OvEncKeyText(int key) => string.Format(GetEs(nameof(OvEncKeyText)), key);
+    public static string OvEncStateOn => GetEs(nameof(OvEncStateOn));
+    public static string OvEncStateOff => GetEs(nameof(OvEncStateOff));
+    public static string OvChanLabel => GetEs(nameof(OvChanLabel));
+    public static string OvChanNone => GetEs(nameof(OvChanNone));
+    public static string OvChanNoFile => GetEs(nameof(OvChanNoFile));
+    public static string OvChanCreate => GetEs(nameof(OvChanCreate));
+    public static string OvChanPick => GetEs(nameof(OvChanPick));
     public static string OvPresetCreatedText(string path) => string.Format(GetEs(nameof(OvPresetCreatedText)), path);
     public static string OvPresetCreatedCaption => GetEs(nameof(OvPresetCreatedCaption));
 

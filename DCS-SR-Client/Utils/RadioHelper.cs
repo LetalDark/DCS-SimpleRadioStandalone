@@ -3,6 +3,7 @@ using System.Linq;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.DCS.Models.DCSState;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Settings.RadioChannels;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Singletons;
+using Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.RadioOverlayWindow.PresetChannels;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Helpers;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.Player;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Settings;
@@ -145,6 +146,7 @@ public static class RadioHelper
     public static bool SelectRadio(int radioId)
     {
         // SC-Radio: con una radio fijada la seleccionada no cambia (no se selecciona otra: false, como radio no valida).
+        // Una radio apagada (boton ON/OFF) SI se puede seleccionar, y no se enciende al hacerlo: sigue apagada.
         if (!ScRadioPinState.Instance.AllowsSelect(radioId)) return false;
 
         var radio = GetRadio(radioId);
@@ -290,6 +292,42 @@ public static class RadioHelper
         if (currentRadio != null) SetEncryptionKey(radioId, currentRadio.encKey - 1);
     }
 
+    // SC-Radio: flechas de la clave de cifrado del panel (1-252, dan la vuelta; las de los atajos siguen sin darla)
+    public static void ScRadioStepEncryptionKey(int radioId, int delta)
+    {
+        var currentRadio = GetRadio(radioId);
+
+        if (currentRadio != null) SetEncryptionKey(radioId, ScRadioChannelPicker.StepKey(currentRadio.encKey, delta));
+    }
+
+    // SC-Radio: flechas anterior / siguiente del canal del panel (dan la vuelta; no dependen de que la radio sea de tipo HOTAS)
+    public static void ScRadioStepChannel(int radioId, int delta)
+    {
+        var radio = GetRadio(radioId);
+        var model = ScRadioChannelModel(radioId);
+        if (radio == null || model == null) return;
+
+        ScRadioSelectChannel(radioId, ScRadioChannelPicker.StepChannel(radio.channel, model.PresetChannels.Count, delta));
+    }
+
+    // SC-Radio: pone la radio en el canal numero <channel> (1 a n) de su lista; false si no existe.
+    public static bool ScRadioSelectChannel(int radioId, int channel)
+    {
+        var model = ScRadioChannelModel(radioId);
+        if (model == null || channel < 1 || channel > model.PresetChannels.Count) return false;
+
+        var preset = model.PresetChannels[channel - 1];
+        SelectRadioChannel(preset, radioId);
+        model.SelectedPresetChannel = preset;
+        return true;
+    }
+
+    private static PresetChannelsViewModel ScRadioChannelModel(int radioId)
+    {
+        var fixedChannels = ClientStateSingleton.Instance.FixedChannels;
+        return radioId > 0 && fixedChannels != null && radioId <= fixedChannels.Length ? fixedChannels[radioId - 1] : null;
+    }
+
     public static void SelectRadioChannel(PresetChannel selectedPresetChannel, int radioId)
     {
         var radio = GetRadio(radioId);
@@ -395,6 +433,30 @@ public static class RadioHelper
             && currentRadio.modulation != Modulation.DISABLED
             && currentRadio.volMode == DCSRadio.VolumeMode.OVERLAY)
             ScRadioSetVolume(currentRadio, volume);
+    }
+
+    // SC-Radio: boton ON/OFF del panel y tecla "Encender/apagar radio". Apaga la radio o la enciende; apagar vale para la
+    // seleccionada y la fijada tambien, pero no para la ultima radio encendida (ScRadioPower.CanToggle). Devuelve si hizo
+    // algo. El servidor se entera en la vuelta siguiente (LastSent = 0).
+    public static bool ScRadioTogglePower(int radioId)
+    {
+        var info = ClientStateSingleton.Instance.DcsPlayerRadioInfo;
+        var radio = GetRadio(radioId);
+        if (radio == null || info == null) return false;
+
+        if (!ScRadioPower.CanToggle(radio.scRadioOff, radioId, radio.modulation, ScRadioPower.CountOn(info.radios)))
+            return false;
+
+        radio.scRadioOff = !radio.scRadioOff;
+        ClientStateSingleton.Instance.LastSent = 0;
+        return true;
+    }
+
+    // SC-Radio: tecla "Encender/apagar radio": conmuta la radio seleccionada (con las mismas reglas que el boton del panel).
+    public static bool ScRadioToggleSelectedPower()
+    {
+        var info = ClientStateSingleton.Instance.DcsPlayerRadioInfo;
+        return info != null && info.IsCurrent() && ScRadioTogglePower(info.selected);
     }
 
     // SC-Radio: el altavoz de la barra de volumen del panel silencia la radio (la barra no se mueve) o quita el silencio.

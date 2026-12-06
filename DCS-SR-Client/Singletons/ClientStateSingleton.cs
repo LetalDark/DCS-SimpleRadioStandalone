@@ -9,6 +9,7 @@ using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.DCS.Models.DCSState;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.Models;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.VAICOM.Models;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Settings.RadioChannels;
+using Ciribob.DCS.SimpleRadio.Standalone.Client.Utils;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.RadioOverlayWindow.PresetChannels;
 using Ciribob.DCS.SimpleRadio.Standalone.Common;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Helpers;
@@ -245,41 +246,39 @@ public sealed class ClientStateSingleton : PropertyChangedBaseClass, IHandle<TCP
 
     public int ClientsOnFreq(double freq, Modulation modulation)
     {
-        if (!SyncedServerSettings.Instance.GetSettingAsBool(ServerSettingsKeys.SHOW_TUNED_COUNT)) return 0;
-        var currentClientPos = PlayerCoaltionLocationMetadata;
-        var currentUnitId = DcsPlayerRadioInfo.unitId;
+        // SC-Radio: la cuenta sale de ScRadioTunedList (la misma lista que la ventanita de jugadores de cada radio del panel)
+        return ScRadioOthersOnFreq(freq, modulation).Count;
+    }
+
+    // SC-Radio: los demas clientes que oyen esta frecuencia (la logica de siempre de ClientsOnFreq); vacio si el servidor
+    // desactiva el contador.
+    private List<string> ScRadioOthersOnFreq(double freq, Modulation modulation)
+    {
+        if (!SyncedServerSettings.Instance.GetSettingAsBool(ServerSettingsKeys.SHOW_TUNED_COUNT)) return new List<string>();
         var coalitionSecurity =
             SyncedServerSettings.Instance.GetSettingAsBool(ServerSettingsKeys.COALITION_AUDIO_SECURITY);
-        var globalFrequencies = SyncedServerSettings.Instance.GlobalFrequencies;
-        var global = globalFrequencies.Contains(freq);
-        var count = 0;
+        var global = SyncedServerSettings.Instance.GlobalFrequencies.Contains(freq);
 
-        foreach (var client in ConnectedClientsSingleton.Instance.Clients)
-            if (!client.Key.Equals(ShortGUID))
-                // check that either coalition radio security is disabled OR the coalitions match
-                if (global || !coalitionSecurity || client.Value.Coalition == currentClientPos.side)
-                {
-                    var radioInfo = client.Value.RadioInfo;
+        return ScRadioTunedList.OthersOnFreq(ConnectedClientsSingleton.Instance.Clients, ShortGUID, freq, modulation,
+            global, coalitionSecurity, PlayerCoaltionLocationMetadata.side, DcsPlayerRadioInfo.unitId);
+    }
 
-                    if (radioInfo != null)
-                    {
-                        RadioReceivingState radioReceivingState = null;
-                        bool decryptable;
-                        var receivingRadio = radioInfo.CanHearTransmission(freq,
-                            modulation,
-                            0,
-                            false,
-                            currentUnitId,
-                            new List<int>(),
-                            out radioReceivingState,
-                            out decryptable);
+    // SC-Radio: filas de la lista de jugadores de una radio del panel: tu y los demas en su frecuencia. Vacia (sin contador)
+    // si la radio esta apagada, no hay conexion o el servidor desactiva el contador.
+    public List<string> ScRadioTunedRows(DCSRadio radio)
+    {
+        if (radio == null) return new List<string>();
 
-                        //only send if we can hear!
-                        if (receivingRadio != null) count++;
-                    }
-                }
+        var serverShowsCount = SyncedServerSettings.Instance.GetSettingAsBool(ServerSettingsKeys.SHOW_TUNED_COUNT);
 
-        return count;
+        return ScRadioTunedList.Rows(radio.scRadioOff, IsConnected, serverShowsCount, ShortGUID,
+            radio.scRadioOff || !serverShowsCount ? new List<string>() : ScRadioOthersOnFreq(radio.freq, radio.modulation));
+    }
+
+    // SC-Radio: numero del contador de gente del panel = tu mas los demas en la frecuencia = las filas de la lista que abre.
+    public int ScRadioTunedCountShown(DCSRadio radio)
+    {
+        return ScRadioTunedRows(radio).Count;
     }
 
     // Holds the dynamic display name of the connected tool (e.g., "LotATC", "DCS Airspace").

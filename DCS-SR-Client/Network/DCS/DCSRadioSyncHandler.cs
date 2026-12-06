@@ -341,6 +341,8 @@ public class DCSRadioSyncHandler : IHandle<EAMConnectedMessage>, IHandle<EAMDisc
         if (playerRadioInfo.control == DCSPlayerRadioInfo.RadioSwitchControls.IN_COCKPIT)
             playerRadioInfo.selected = message.selected;
 
+        // SC-Radio: la radio seleccionada puede estar apagada (se elige sin encenderla); aqui el ON/OFF no se toca.
+
         var simul = false;
 
 

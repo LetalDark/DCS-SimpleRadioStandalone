@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.Player;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Client.Utils;
@@ -34,7 +35,8 @@ public sealed record ScRadioLiveRadio(
     bool Muted,
     int LiveEncMode, // modo de cifrado que lleva ahora (0 si el servidor no permite cifrar)
     int LiveVolMode, // quien lleva el volumen ahora (1 = el panel)
-    IReadOnlyList<ScRadioChannel> Channels);
+    IReadOnlyList<ScRadioChannel> Channels,
+    bool Off = false); // radio apagada con el boton ON/OFF
 
 /// <summary>Lo recordado de una radio.</summary>
 public sealed record ScRadioRadioEntry
@@ -58,13 +60,25 @@ public sealed record ScRadioRadioEntry
     public int EncKey { get; init; }
     public float Volume { get; init; } = 1.0f;
     public bool Muted { get; init; }
+
+    /// <summary>
+    ///     Radio apagada con el boton ON/OFF. Un archivo de version 1 no lo trae: al leerlo se rellena con el arranque por
+    ///     defecto (solo la radio 1 encendida, ver <see cref="ScRadioRadioMemory.Load" />).
+    /// </summary>
+    public bool Off { get; init; }
 }
 
 /// <summary>Contenido del archivo.</summary>
 public sealed class ScRadioRadioFile
 {
-    public const int CurrentVersion = 1;
+    // 2: lleva el estado ON/OFF de cada radio. La version 1 (sc.14 y sc.15, sin Off) se lee y se migra una vez; una build
+    // anterior no lee la 2 (la ve como "otra version": arranca sin memoria y al escribir la deja en 1).
+    public const int CurrentVersion = 2;
     public int Version { get; set; } = CurrentVersion;
+
+    /// <summary>El archivo leido era de una version anterior y se migro: hay que escribirlo ya (si no, se migraria cada vez).</summary>
+    [JsonIgnore]
+    public bool Migrated { get; set; }
     public List<ScRadioRadioEntry> Radios { get; set; } = new();
 
     /// <summary>Radio seleccionada para transmitir (0 = intercom); -1 si no se guardo ninguna.</summary>
@@ -107,6 +121,9 @@ public static class ScRadioRadioMemory
     // valores de DCSRadio.FreqMode / EncryptionMode / VolumeMode (la logica pura no conoce DCSRadio)
     public const int Overlay = 1;
     public const int EncryptionJustOverlay = 1;
+
+    /// <summary>Unica radio que arranca encendida por defecto: la primera despues del intercom.</summary>
+    public const int DefaultOnIndex = 1;
 
     /// <summary>Margen para dar por igual dos frecuencias de canal (Hz).</summary>
     private const double FreqTolerance = 1.0;
@@ -172,7 +189,8 @@ public static class ScRadioRadioMemory
             Enc = enc,
             EncKey = Math.Clamp(encKey, 0, 255),
             Volume = volume,
-            Muted = muted
+            Muted = muted,
+            Off = live.Off
         };
     }
 
@@ -220,6 +238,25 @@ public static class ScRadioRadioMemory
         }
 
         return plan;
+    }
+
+    // ---------------------------------------------------------------- ON/OFF
+
+    /// <summary>
+    ///     La radio se apaga al restaurar. Con lo recordado de ella (misma radio, misma definicion): lo que se guardo. Sin
+    ///     nada recordado (instalacion nueva, archivo ausente, radio sin entrada o con otra definicion) o sin memoria
+    ///     (<paramref name="saved" /> null): el arranque por defecto, solo la radio <see cref="DefaultOnIndex" /> encendida,
+    ///     y la seleccionada y la fijada se dejan encendidas (sin lo recordado no hay nada que respetar). Con algo recordado vale lo recordado, aunque
+    ///     sea la seleccionada: una radio seleccionada puede estar apagada. Se aplica DESPUES de restaurar la seleccionada.
+    /// </summary>
+    public static bool PlanOff(ScRadioRadioEntry saved, ScRadioLiveRadio live, int selectedId, int pinnedId)
+    {
+        if (live == null || !Remembered(live)) return false;
+
+        var remembered = saved != null && saved.Index == live.Index && SameDefinition(saved, live.Definition);
+        if (remembered) return saved.Off;
+
+        return live.Index != DefaultOnIndex && live.Index != selectedId && live.Index != pinnedId;
     }
 
     // -------------------------------------------------- radio seleccionada y fijada
@@ -284,7 +321,10 @@ public static class ScRadioRadioMemory
 
     // ----------------------------------------------------------- archivo en disco
 
-    /// <summary>Lee el archivo. Ausente, vacio, estropeado o de otra version: sin nada guardado (nunca falla).</summary>
+    /// <summary>
+    ///     Lee el archivo. Ausente, vacio, estropeado o de una version que no se conoce: sin nada guardado (nunca falla). Un
+    ///     archivo de version 1 se migra (<see cref="ScRadioRadioFile.Migrated" />).
+    /// </summary>
     public static ScRadioRadioFile Load(string path)
     {
         try
@@ -292,20 +332,27 @@ public static class ScRadioRadioMemory
             if (!File.Exists(path)) return new ScRadioRadioFile();
 
             var file = JsonSerializer.Deserialize<ScRadioRadioFile>(File.ReadAllText(path), ReadOptions);
-            if (file == null || file.Version != ScRadioRadioFile.CurrentVersion || file.Radios == null)
+            if (file == null || file.Radios == null
+                                || (file.Version != ScRadioRadioFile.CurrentVersion && file.Version != 1))
                 return new ScRadioRadioFile();
+
+            // version 1: sin Off. Se migra una sola vez al arranque por defecto (solo la 1 encendida, y la seleccionada que
+            // hubiera guardada tambien); se escribe ya como version actual y desde ahi se respeta lo guardado.
+            var migrate = file.Version == 1;
 
             // solo entradas utilizables, una por radio (la ultima gana)
             var clean = new ScRadioRadioFile
             {
                 Selected = file.Selected >= 0 && file.Selected < 100 ? file.Selected : -1,
-                Pinned = file.Pinned && file.Selected >= 0 && file.Selected < 100
+                Pinned = file.Pinned && file.Selected >= 0 && file.Selected < 100,
+                Migrated = migrate
             };
             foreach (var entry in file.Radios)
             {
                 if (entry == null || entry.Index <= 0) continue;
+                var kept = migrate ? entry with { Off = entry.Index != DefaultOnIndex && entry.Index != clean.Selected } : entry;
                 clean.Radios.RemoveAll(e => e.Index == entry.Index);
-                clean.Radios.Add(entry);
+                clean.Radios.Add(kept);
             }
 
             clean.Radios.Sort((a, b) => a.Index.CompareTo(b.Index));
@@ -378,6 +425,7 @@ public sealed class ScRadioRadioMemorySession
         _delay = delay;
         _onError = onError;
         _file = ScRadioRadioMemory.Load(path);
+        _dirty = _file.Migrated; // lastChange = MinValue: se escribe en el primer Tick
     }
 
     /// <summary>Lo recordado de la radio <paramref name="index" />, o null.</summary>

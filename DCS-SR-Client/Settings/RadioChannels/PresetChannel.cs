@@ -8,6 +8,9 @@ public class PresetChannel
     
     public int MidsChannel { get; set; }
 
+    // SC-Radio: el nombre tal como esta en el archivo, sin el "N: " que le pone PresetChannelsViewModel.NameChannel (la rejilla del panel agrupa por nombre)
+    public string ScRadioName { get; set; }
+
     public override string ToString()
     {
         return Text;

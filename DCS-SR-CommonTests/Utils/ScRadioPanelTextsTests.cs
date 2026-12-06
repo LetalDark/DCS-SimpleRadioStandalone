@@ -52,21 +52,35 @@ public class ScRadioPanelTextsTests
         Assert.AreEqual("Recargar", es["OverlayPresetReload"]);
         Assert.AreEqual("Crear", es["OverlayPresetCreate"]);
         var sc = ReadResx(@"Properties/ScRadio.es.resx");
-        Assert.AreEqual("Encender", sc["OvEncTurnOn"]);
-        Assert.AreEqual("Apagar", sc["OvEncTurnOff"]);
+        Assert.AreEqual("Cifrado: SÍ", sc["OvEncStateOn"]);
+        Assert.AreEqual("Cifrado: NO", sc["OvEncStateOff"]);
+        Assert.AreEqual("Clave de cifrado", sc["OvEncKeyLabel"]);
+        Assert.AreEqual("Clave {0}", sc["OvEncKeyText"]);
+        Assert.AreEqual("Canal", sc["OvChanLabel"]);
+        Assert.AreEqual("Crear", sc["OvChanCreate"]);
     }
 
     [TestMethod]
-    public void Encryption_button_shows_the_action_with_its_own_keys_not_BtnEnable_or_the_state()
+    public void Encryption_button_shows_the_state_with_its_own_keys_not_BtnEnable_or_the_action()
     {
-        // BtnEnable/BtnDisable los sigue usando el overlay normal de DCS: no se traducen; el panel usa claves propias (accion: cifrado apagado = Encender, encendido = Apagar).
+        // BtnEnable/BtnDisable los sigue usando el overlay normal de DCS: no se traducen; el panel usa claves propias. El boton
+        // muestra el ESTADO (Cifrado: SI / NO), como Simultanea, y no la accion (Encender / Apagar).
         Assert.IsFalse(ReadResx(@"Properties/Resources.es.resx").ContainsKey("BtnEnable"));
         Assert.IsFalse(ReadResx(@"Properties/Resources.es.resx").ContainsKey("BtnDisable"));
         var code = Read(GroupCode);
         StringAssert.DoesNotMatch(code, new Regex(@"Resources\.Btn(Enable|Disable)"));
-        StringAssert.Contains(code, "currentRadio.enc ? Properties.ScRadio.OvEncTurnOff : Properties.ScRadio.OvEncTurnOn");
+        StringAssert.Contains(code, "radio.enc ? Properties.ScRadio.OvEncStateOn : Properties.ScRadio.OvEncStateOff");
         StringAssert.DoesNotMatch(Read(GroupXaml), new Regex(@"Content=""(Enable|Disable)"""));
-        StringAssert.DoesNotMatch(code, new Regex(@"OvEnc(On|Off)"), "las claves viejas Si/No (estado) ya no existen");
+        StringAssert.DoesNotMatch(code, new Regex(@"OvEncTurn(On|Off)"), "las claves de la accion (Encender / Apagar) ya no existen");
+        Assert.IsFalse(ReadResx(@"Properties/ScRadio.es.resx").ContainsKey("OvEncTurnOn"));
+        Assert.IsFalse(ReadResx(@"Properties/ScRadio.es.resx").ContainsKey("OvEncTurnOff"));
+    }
+
+    [TestMethod]
+    public void Encryption_button_is_amber_when_encrypting_like_Simultaneous()
+    {
+        // la plantilla del boton pinta ambar cuando el texto es Orange (lo mismo que hace HandleSimultaneousStatus con ST)
+        StringAssert.Contains(Read(GroupCode), "radio.enc ? Brushes.Orange : Brushes.White");
     }
 
     [TestMethod]
@@ -78,7 +92,8 @@ public class ScRadioPanelTextsTests
         foreach (var f in new[] { GroupXaml, GroupCode, PresetsXaml, PresetsCode })
             foreach (Match m in Regex.Matches(Read(f), @"ScRadio\.(Ov\w+)"))
                 used.Add(m.Groups[1].Value);
-        Assert.IsTrue(used.Contains("OvEncTurnOn") && used.Contains("OvEncTurnOff") && used.Contains("OvPresetCreatedText"));
+        foreach (var key in new[] { "OvEncStateOn", "OvEncStateOff", "OvEncKeyLabel", "OvEncKeyText", "OvChanLabel", "OvChanNone", "OvChanNoFile", "OvChanCreate", "OvChanPick", "OvPresetCreatedText" })
+            Assert.IsTrue(used.Contains(key), "El panel no usa " + key);
         foreach (var k in used)
         {
             Assert.IsTrue(es.TryGetValue(k, out var v) && !string.IsNullOrWhiteSpace(v), "Sin texto en ScRadio.es.resx: " + k);
@@ -103,9 +118,64 @@ public class ScRadioPanelTextsTests
         var presets = Read(PresetsXaml);
         Assert.AreEqual(2, Regex.Matches(presets, @"Width=""56""").Count, "Reload y Create miden 56 px");
         var group = Read(GroupXaml);
-        // "Encender" mide ~51 px: el boton de cifrado (Cif.) pasa de 50 a 58 px (hueco 54)
-        StringAssert.Matches(group, new Regex(@"Name=""EncryptionButton""\s+Width=""58"""));
+        // el boton de cifrado, el de Crear y el texto de arriba miden lo que el display de clave / canal (84 px) y 10 px de alto como las flechas
+        StringAssert.Matches(group, new Regex(@"Name=""EncryptionButton""\s+Width=""84""\s+Height=""10"""));
+        StringAssert.Matches(group, new Regex(@"Name=""ChannelCreateButton""\s+Width=""84""\s+Height=""10"""));
         foreach (var key in new[] { "OverlayEncryptionTab", "OverlayChannelTab" })
             StringAssert.Matches(group, new Regex(@"Margin=""2,0,2,0""[^<>]*Resources\." + key, RegexOptions.Singleline));
+    }
+
+    [TestMethod]
+    public void The_three_tabs_share_one_frame_and_Cif_and_Can_have_no_content_of_their_own()
+    {
+        var group = Read(GroupXaml);
+        Assert.AreEqual(1, Regex.Matches(group, @"x:Name=""CardFrame""").Count, "un solo marco, que el code-behind pasa de pestana");
+        // el punto, el volumen y ST estan una sola vez (en el marco) y las pestanas Cif. y Can. se cierran sin contenido
+        foreach (var name in new[] { "RadioActive", "RadioVolume", "ToggleSimultaneousTransmissionButton", "RadioMetaData" })
+            Assert.AreEqual(1, Regex.Matches(group, @"x:Name=""" + name + @"""").Count, name);
+        StringAssert.Matches(group, new Regex(@"<TabItem Name=""EncryptionTab""[^>]*>\s*<TabItem.Header>.*?</TabItem.Header>\s*</TabItem>", RegexOptions.Singleline));
+        StringAssert.Matches(group, new Regex(@"<TabItem Name=""ChannelTab""[^>]*>\s*<TabItem.Header>.*?</TabItem.Header>\s*</TabItem>", RegexOptions.Singleline));
+        StringAssert.Contains(Read(GroupCode), "tab.Content = null");
+    }
+
+    [TestMethod]
+    public void The_channel_tab_has_no_Reload_button_and_Create_only_shows_without_a_channels_file()
+    {
+        var group = Read(GroupXaml);
+        StringAssert.DoesNotMatch(group, new Regex(@"OverlayPresetReload|ReloadButton|PresetChannelsView|<ComboBox|IntegerUpDown"));
+        var code = Read(GroupCode);
+        StringAssert.Contains(code, "ScChannelCount() == 0", "Crear solo sale cuando no hay canales");
+        // la lista se vuelve a leer sola al entrar en la pestana y al abrir la rejilla (antes lo hacia Recargar)
+        Assert.AreEqual(2, Regex.Matches(code, @"ScRadioReloadChannels\(\);").Count);
+    }
+
+    [TestMethod]
+    public void Cif_and_Can_use_the_same_central_display_with_arrows_and_the_channel_grid_opens_from_the_name()
+    {
+        var group = Read(GroupXaml);
+        foreach (var name in new[] { "ScCenter", "ScDisplay", "ScStepDown", "ScStepUp", "ScCount", "ScRowLabel" })
+            StringAssert.Contains(group, @"x:Name=""" + name + @"""");
+        StringAssert.Contains(group, "ScMfd.ArrowLeftButton");
+        StringAssert.Contains(group, "ScMfd.ArrowRightButton");
+        StringAssert.Contains(group, @"MouseLeftButtonDown=""ScDisplay_MouseLeftButtonDown""");
+        StringAssert.Contains(Read(GroupCode), "ScRadioChannelPicker.Build(");
+    }
+
+    [TestMethod]
+    public void The_counter_and_the_dot_sit_in_the_bottom_row_away_from_the_ON_OFF_button()
+    {
+        var group = Read(GroupXaml);
+        // el contador y el punto van juntos en la fila de abajo (la de las flechas de abajo), despues de FreqRowDown, no en la del centro
+        var bottom = group.IndexOf(@"x:Name=""FreqRowDown""", StringComparison.Ordinal);
+        var tail = group.IndexOf(@"x:Name=""ScTailRow""", StringComparison.Ordinal);
+        Assert.IsTrue(bottom > 0 && tail > bottom, "ScTailRow esta en la fila de abajo");
+        Assert.IsTrue(group.IndexOf(@"x:Name=""ScCount""", StringComparison.Ordinal) > tail);
+        Assert.IsTrue(group.IndexOf(@"x:Name=""RadioActive""", StringComparison.Ordinal) > tail);
+        // la fila del centro ya no lleva ni el contador en el texto de la modulacion ni su manejador
+        var code = Read(GroupCode);
+        StringAssert.DoesNotMatch(code, new Regex(@"RadioMetaData\.Text \+= "" ?\S*"" \+ count"));
+        StringAssert.DoesNotMatch(group, new Regex(@"RadioMetaData_Mouse"));
+        // y el contador se pinta con las tres pestanas
+        StringAssert.Contains(code, "ScRadioShowCount();");
     }
 }

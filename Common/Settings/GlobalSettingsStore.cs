@@ -249,7 +249,12 @@ public enum InputBinding
 
     // SC-Radio: "Fijar radio": interruptor que fija la radio seleccionada (ver ScRadioPinState)
     ScRadioPinToggle = 140,
-    ModifierScRadioPinToggle = 240
+    ModifierScRadioPinToggle = 240,
+
+    // SC-Radio: "Encender/apagar radio": enciende o apaga la radio seleccionada (ver RadioHelper.ScRadioTogglePower). AL FINAL
+    // del enum: las asignaciones guardadas se leen por nombre y no se mueven.
+    ScRadioPowerToggle = 141,
+    ModifierScRadioPowerToggle = 241
 }
 
 public class GlobalSettingsStore

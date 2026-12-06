@@ -235,6 +235,7 @@ public class PresetChannelsViewModel : INotifyPropertyChanged, IHandle<ProfileCh
 
     private void NameChannel(PresetChannel presetChannel)
     {
+        presetChannel.ScRadioName = presetChannel.Text; // SC-Radio: el nombre limpio, antes de anteponer el numero
         if (presetChannel.MidsChannel > 0)
             presetChannel.Text = presetChannel.Text + " | " + presetChannel.MidsChannel;
         else

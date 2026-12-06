@@ -139,7 +139,7 @@ public class UDPClientAudioProcessor : IDisposable
         if (receivingWithRetransmit.Count == 0) return;
 
         //radios able to retransmit
-        var radiosWithRetransmit = _clientStateSingleton.DcsPlayerRadioInfo.radios.Where(radio => radio.retransmit);
+        var radiosWithRetransmit = _clientStateSingleton.DcsPlayerRadioInfo.radios.Where(radio => radio.retransmit && !radio.scRadioOff); // SC-Radio: apagada no retransmite
 
         //Check we're not retransmitting through a radio we just received on?
         foreach (var receivingRadio in receivingWithRetransmit)
@@ -247,9 +247,17 @@ public class UDPClientAudioProcessor : IDisposable
         return yScore - xScore;
     }
 
+    // SC-Radio: una radio apagada (boton ON/OFF) no transmite, ni la seleccionada, ni las simultaneas, ni el intercom: unico
+    // punto por el que pasa lo que se envia (el filtro puro esta en ScRadioPower).
+    private List<DCSRadio> PTTPressed(out int sendingOn, bool voice)
+    {
+        var radios = PTTPressedUnfiltered(out sendingOn, voice);
+        return ScRadioPower.FilterTransmitting(radios, _clientStateSingleton.DcsPlayerRadioInfo.radios, ref sendingOn);
+    }
+
     //TODO add support for HotMic and Intercom PTT
     //See UDPVoiceHandler in SRS
-    private List<DCSRadio> PTTPressed(out int sendingOn, bool voice)
+    private List<DCSRadio> PTTPressedUnfiltered(out int sendingOn, bool voice)
     {
         sendingOn = -1;
         if (_clientStateSingleton.InhibitTX.InhibitTX)
@@ -672,6 +680,11 @@ public class UDPClientAudioProcessor : IDisposable
 
                                         // SC-Radio: semaforo "esta hablando" de la lista de jugadores del overlay
                                         ScRadioSpeakingTracker.Mark(udpVoicePacket.Guid);
+
+                                        // SC-Radio: y su nick por la radio que lo recibe (el display de esa tarjeta enseña a todos los
+                                        // que suenan a la vez; sin nick, por los ajustes de nombre del transmisor, no se anota)
+                                        ScRadioSpeakingTracker.MarkRadio(audio.ReceivedRadio, udpVoicePacket.Guid, transmitterName,
+                                            destinationRadio.ReceivingState.IsSecondary);
 
 
                                         //we now WANT to duplicate through multiple pipelines ONLY if AM blocking is on

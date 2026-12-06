@@ -15,6 +15,13 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.Client.Singletons;
 // AssignButton (upstream) sigue como estaba; esto lo sustituye solo en la pestana Controles.
 public partial class InputDeviceManager
 {
+    /// <summary>
+    ///     El panel AWACS esta pidiendo que se escriba en un campo (la clave de cifrado): el teclado no cuenta para los atajos
+    ///     ni el PTT (los ratones y mandos siguen igual). Se sondea por DirectInput aunque la ventana no tenga el foco, asi que
+    ///     sin esto escribir "77" pulsaria lo que haya asignado a esas teclas.
+    /// </summary>
+    public static volatile bool ScRadioKeyboardSuspended;
+
     // Intervalo de sondeo: corto para que Alt + 1 pulsadas "a la vez" se lean en el orden real casi siempre
     private const int ScRadioChordPollMs = 25;
 

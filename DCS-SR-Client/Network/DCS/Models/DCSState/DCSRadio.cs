@@ -97,6 +97,11 @@ public class DCSRadio
     // lo que suena es GetEffectiveVolume(). Solo existe en el cliente: no se serializa (ni red, ni DCS, ni los json de radios).
     [System.Text.Json.Serialization.JsonIgnore] public bool scRadioMuted;
 
+    // SC-Radio: radio apagada desde el panel (boton ON/OFF): no recibe ni transmite y el servidor la ve como DISABLED
+    // (DCSPlayerRadioInfo.ConvertToRadioBase). La radio local conserva su modulacion (si no, el bucle EAM la pisaria y el
+    // panel la ocultaria). Solo existe en el cliente: no se serializa. No entra en Equals: quien la cambia fuerza el reenvio.
+    [System.Text.Json.Serialization.JsonIgnore] public bool scRadioOff;
+
     // SC-Radio: volumen con el que suena la radio (0 si esta silenciada).
     public float GetEffectiveVolume() => ScRadioMute.Effective(volume, scRadioMuted);
 
@@ -163,6 +168,7 @@ public class DCSRadio
             volMode = volMode,
             volume = volume,
             scRadioMuted = scRadioMuted,
+            scRadioOff = scRadioOff,
             retransmit = retransmit,
             rtMode = rtMode,
             rxOnly = rxOnly,

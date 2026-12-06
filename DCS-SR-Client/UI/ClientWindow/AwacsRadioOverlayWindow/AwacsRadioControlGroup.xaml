@@ -5,14 +5,17 @@
     xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
     xmlns:p="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.Properties"
     xmlns:scr="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.AwacsRadioOverlayWindow"
-    xmlns:presetChannels1="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.RadioOverlayWindow.PresetChannels"
     xmlns:instructorControls="clr-namespace:Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.AwacsRadioOverlayWindow.InstructorMode"
     Name="RadioControlContainer"
     Width="160"
     Height="80">
 
+    <!--  SC-Radio: el Grid solo sirve para poner el boton ON/OFF encima del TabControl (hueco libre arriba a la derecha); el
+          TabControl queda igual  -->
+    <Grid x:Name="ScCardRoot">
     <TabControl x:Name="TabControl"
                 Background="#444"
+                SelectionChanged="TabControl_SelectionChanged"
                 Style="{StaticResource ScMfd.TabControl}">
 
         <TabControl.Resources>
@@ -45,7 +48,7 @@
             </Style>
         </TabControl.Resources>
 
-        <TabItem Style="{StaticResource ScMfd.TabItem}">
+        <TabItem Name="RadioTab" Style="{StaticResource ScMfd.TabItem}">
             <TabItem.Header>
                 <TextBlock x:Name="RadioLabel" Style="{StaticResource ScMfd.UpperLabel}"
                            Margin="3,0,3,0"
@@ -55,11 +58,15 @@
                            Text="{x:Static p:Resources.OverlayRadioTab}" />
             </TabItem.Header>
             <!--  SC-Radio: centrado, porque la radio puede ser mas ancha de 160 (overlay con menos de 10 radios)  -->
-            <StackPanel HorizontalAlignment="Center" Orientation="Vertical">
+            <!--  SC-Radio: este mismo marco (arriba, centro, abajo, volumen) lo comparten las pestanas Radio, Cif. y Can.: el code-behind
+                  lo cambia de pestana (ScRadioMoveFrame) y solo cambia el recuadro central: las filas de arriba y abajo y el
+                  display (frecuencia + modulacion o clave / canal + contador). El punto, el volumen y ST son los mismos  -->
+            <StackPanel x:Name="CardFrame" HorizontalAlignment="Center" Orientation="Vertical">
                 <!--    -->
                 <!--  <Label Style="{x:Null}" x:Name="radioLabel" Content="No Radio" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="10"  -->
                 <!--  Width="110" Padding="0" Margin="0" Foreground="#E7E7E7"/>  -->
-                <StackPanel Orientation="Horizontal">
+                <Grid Height="10">
+                <StackPanel x:Name="FreqRowUp" Orientation="Horizontal">
                     <Button x:Name="Up10"
                             Width="15"
                             Height="10"
@@ -111,6 +118,22 @@
                             Style="{StaticResource ScMfd.ArrowUpButton}"
                             ToolTip="+0.01MHz" />
                 </StackPanel>
+                <!--  SC-Radio: texto de la fila de arriba en Cif. y Can. (10 px de alto, como las flechas), sobre el display  -->
+                <TextBlock x:Name="ScRowLabel"
+                           Width="84"
+                           Height="10"
+                           Margin="22,0,0,0"
+                           HorizontalAlignment="Left"
+                           FontFamily="{StaticResource ScMfd.Font}"
+                           FontSize="9"
+                           Foreground="#E7E7E7"
+                           LineHeight="10"
+                           LineStackingStrategy="BlockLineHeight"
+                           Padding="0"
+                           Text="Canal"
+                           TextAlignment="Center"
+                           Visibility="Collapsed" />
+                </Grid>
                 <StackPanel Orientation="Horizontal">
                     <TextBox x:Name="RadioFrequency"
                              Width="60"
@@ -126,8 +149,9 @@
                              Text="000.000"
                              TextAlignment="Center"
                              TextWrapping="Wrap" />
+                    <!--  SC-Radio: 94 px (60 + 94 = 154, el ancho de la tarjeta): el recuadro llega hasta el borde derecho  -->
                     <TextBlock x:Name="RadioMetaData"
-                               Width="80"
+                               Width="94"
                                Height="15"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
@@ -140,8 +164,9 @@
                                Text="AM"
                                TextAlignment="Center"
                                TextWrapping="NoWrap" />
+                    <!--  SC-Radio: nicks de todos los que suenan por esta radio (ScRadioSpeakerQueue), a todo el ancho  -->
                     <TextBlock x:Name="TransmitterName"
-                               Width="140"
+                               Width="154"
                                Height="15"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
@@ -153,20 +178,67 @@
                                TextAlignment="Center"
                                TextWrapping="NoWrap" />
 
-                    <Ellipse x:Name="RadioActive"
-                             Width="10"
-                             Height="10"
-                             Margin="2"
-                             HorizontalAlignment="Right"
-                             VerticalAlignment="Center"
-                             Fill="#FF9900"
-                             MouseDown="RadioSelectSwitch"
-                             scr:ScRadioDragZone.NoDrag="True"
-                             Stroke="Black"
-                             Style="{StaticResource ScMfd.StatusLed}"
-                             ToolTip="{x:Static p:Resources.ToolTipSelectedRadio}" />
+                    <!--  SC-Radio: recuadro central de Cif. y Can. (sustituye a la frecuencia y la modulacion, 154 px como ellas):
+                          flecha izquierda, display negro con "Clave N" / "N: NOMBRE" y flecha derecha  -->
+                    <Grid x:Name="ScCenter"
+                          Width="154"
+                          Height="15"
+                          Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="13" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="13" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="ScStepDown"
+                                Grid.Column="0"
+                                Click="ScStepDown_Click"
+                                Style="{StaticResource ScMfd.ArrowLeftButton}" />
+                        <TextBlock x:Name="ScDisplay"
+                                   Grid.Column="1"
+                                   Margin="1,0"
+                                   VerticalAlignment="Stretch"
+                                   Background="Black"
+                                   Foreground="#00FF00"
+                                   MouseLeftButtonDown="ScDisplay_MouseLeftButtonDown"
+                                   MouseLeftButtonUp="ScDisplay_MouseLeftButtonUp"
+                                   MouseLeave="ScDisplay_MouseLeave"
+                                   MouseWheel="ScCenter_MouseWheel"
+                                   scr:ScRadioDragZone.NoDrag="True"
+                                   Style="{StaticResource ScMfd.DisplayText}"
+                                   Text="Clave 1"
+                                   TextAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap" />
+                        <!--  Clave de cifrado escrita: ocupa el sitio del display mientras se escribe (clic en "Clave N"); solo cifras  -->
+                        <TextBox x:Name="ScKeyBox"
+                                 Grid.Column="1"
+                                 Margin="1,0"
+                                 Padding="0"
+                                 VerticalAlignment="Stretch"
+                                 VerticalContentAlignment="Top"
+                                 Background="Black"
+                                 BorderThickness="0"
+                                 CaretBrush="#5CF2FF"
+                                 ContextMenu="{x:Null}"
+                                 Foreground="#00FF00"
+                                 InputMethod.IsInputMethodEnabled="False"
+                                 IsUndoEnabled="False"
+                                 LostKeyboardFocus="ScKeyBox_LostKeyboardFocus"
+                                 MaxLength="3"
+                                 PreviewKeyDown="ScKeyBox_PreviewKeyDown"
+                                 PreviewTextInput="ScKeyBox_PreviewTextInput"
+                                 Style="{StaticResource ScMfd.DisplayTextBox}"
+                                 Text="1"
+                                 TextAlignment="Center"
+                                 Visibility="Collapsed" />
+                        <Button x:Name="ScStepUp"
+                                Grid.Column="2"
+                                Click="ScStepUp_Click"
+                                Style="{StaticResource ScMfd.ArrowRightButton}" />
+                    </Grid>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal">
+                <Grid Height="10">
+                <StackPanel x:Name="FreqRowDown" Orientation="Horizontal">
                     <Button x:Name="Down10"
                             Width="15"
                             Height="10"
@@ -218,6 +290,69 @@
                             Style="{StaticResource ScMfd.ArrowDownButton}"
                             ToolTip="-0.01MHz" />
                 </StackPanel>
+                <!--  SC-Radio: botones de la fila de abajo en Cif. (Cifrado: SI / NO, ambar cuando SI, como Simultanea) y Can. (Crear, solo
+                      sin archivo de canales); 10 px de alto como las flechas, bajo el display  -->
+                <Button x:Name="EncryptionButton"
+                        Width="84"
+                        Height="10"
+                        Margin="22,0,0,0"
+                        Padding="0"
+                        HorizontalAlignment="Left"
+                        Click="Encryption_ButtonClick"
+                        Content="Cifrado: NO"
+                        FontSize="9"
+                        Foreground="White"
+                        Style="{StaticResource ScMfd.Button}"
+                        Visibility="Collapsed" />
+                <Button x:Name="ChannelCreateButton"
+                        Width="84"
+                        Height="10"
+                        Margin="22,0,0,0"
+                        Padding="0"
+                        HorizontalAlignment="Left"
+                        Click="ChannelCreate_Click"
+                        Content="{x:Static p:ScRadio.OvChanCreate}"
+                        FontSize="9"
+                        Foreground="White"
+                        Style="{StaticResource ScMfd.Button}"
+                        Visibility="Collapsed" />
+                <!--  SC-Radio: contador de gente y punto de radio seleccionada, en la fila de abajo a la derecha (10 px de alto, como las
+                      flechas): separados del boton ON/OFF de arriba. El contador es el mismo en las tres pestanas  -->
+                <StackPanel x:Name="ScTailRow"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal">
+                    <TextBlock x:Name="ScCount"
+                               Height="10"
+                               MinWidth="26"
+                               VerticalAlignment="Center"
+                               Background="Transparent"
+                               FontSize="11"
+                               Foreground="#00FF00"
+                               LineHeight="10"
+                               LineStackingStrategy="BlockLineHeight"
+                               MouseLeave="ScCount_MouseLeave"
+                               MouseLeftButtonDown="ScCount_MouseLeftButtonDown"
+                               MouseLeftButtonUp="ScCount_MouseLeftButtonUp"
+                               Padding="0"
+                               scr:ScRadioDragZone.NoDrag="True"
+                               Style="{StaticResource ScMfd.DisplayText}"
+                               Text=""
+                               TextAlignment="Right"
+                               TextWrapping="NoWrap" />
+                    <Ellipse x:Name="RadioActive"
+                             Width="10"
+                             Height="10"
+                             Margin="2,0,2,0"
+                             VerticalAlignment="Center"
+                             Fill="#FF9900"
+                             MouseDown="RadioSelectSwitch"
+                             scr:ScRadioDragZone.NoDrag="True"
+                             Stroke="Black"
+                             Style="{StaticResource ScMfd.StatusLed}"
+                             ToolTip="{x:Static p:Resources.ToolTipSelectedRadio}" />
+                </StackPanel>
+                </Grid>
                 <!--  SC-Radio: el Grid solo sirve para superponer el icono y el % de volumen al hueco de RT (que no ocupa sitio):
                       no cambia el tamano ni la posicion de nada de la fila  -->
                 <Grid>
@@ -299,6 +434,7 @@
                 </Grid>
             </StackPanel>
         </TabItem>
+        <!--  SC-Radio: las pestanas Cif. y Can. no tienen contenido propio: el marco de arriba (CardFrame) se mueve a la que se elige  -->
         <TabItem Name="EncryptionTab" Style="{StaticResource ScMfd.TabItem}">
             <TabItem.Header>
                 <TextBlock Margin="2,0,2,0"
@@ -307,35 +443,6 @@
                            Padding="0"
                            Text="{x:Static p:Resources.OverlayEncryptionTab}" />
             </TabItem.Header>
-
-            <WrapPanel HorizontalAlignment="Center"
-                       Background="Transparent"
-                       Orientation="Vertical">
-                <TextBlock HorizontalAlignment="Center"
-                           FontSize="10"
-                           Foreground="#E7E7E7"
-                           Text="{x:Static p:Resources.OverlayEncryptionKey}"
-                           TextAlignment="Center" />
-                <WrapPanel Orientation="Horizontal">
-                    <xctk:IntegerUpDown Name="EncryptionKeySpinner" Style="{StaticResource ScMfd.UpDown}"
-                                        Width="50"
-                                        Height="20"
-                                        Margin="5"
-                                        Maximum="252"
-                                        Minimum="1"
-                                        ValueChanged="EncryptionKeySpinner_OnValueChanged"
-                                        Value="1" />
-                    <Button Name="EncryptionButton"
-                            Width="58"
-                            Height="20"
-                            Margin="5"
-                            Click="Encryption_ButtonClick"
-                            Content="{x:Static p:ScRadio.OvEncTurnOn}"
-                            Style="{StaticResource ScMfd.Button}" />
-                </WrapPanel>
-
-            </WrapPanel>
-
         </TabItem>
 
         <TabItem Name="ChannelTab" Style="{StaticResource ScMfd.TabItem}">
@@ -346,14 +453,6 @@
                            Padding="0"
                            Text="{x:Static p:Resources.OverlayChannelTab}" />
             </TabItem.Header>
-
-            <presetChannels1:PresetChannelsView x:Name="PresetChannelsView"
-                                                Width="120"
-                                                HorizontalAlignment="Center"
-                                                Background="Transparent"
-                                                DataContext="{Binding ChannelViewModel,
-                                                                     Mode=TwoWay}" />
-
         </TabItem>
         <TabItem Name="InstructorTab" Style="{StaticResource ScMfd.TabItem}">
             <TabItem.Header>
@@ -372,4 +471,35 @@
            
         </TabItem>
     </TabControl>
+    <!--  SC-Radio: boton ON/OFF de la radio (arriba a la derecha, en el hueco libre de la fila de las flechas de frecuencia: de
+          107,5 a 165 de la tarjeta, 10 px de alto), mismo estilo que ST.
+          Oculto mientras no hay radio. Texto, color, estado y atenuado de la tarjeta: ScRadioShowPower (code-behind)  -->
+    <Button x:Name="PowerButton"
+            Width="26"
+            Height="10"
+            Margin="0,15,8,0"
+            Padding="0"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Click="PowerButton_Click"
+            Content="ON"
+            FontSize="9"
+            Foreground="White"
+            IsEnabled="False"
+            Style="{StaticResource ScMfd.Button}"
+            Visibility="Hidden" />
+    <!--  SC-Radio: punto de "radio seleccionada" de una radio apagada. La tarjeta apagada va atenuada (y su punto con ella): este
+          punto va fuera del TabControl, a plena luz, encima del de siempre (ScRadioShowPower lo coloca y lo muestra solo con
+          la radio seleccionada y apagada)  -->
+    <Ellipse x:Name="ScSelectedOffDot"
+             Width="10"
+             Height="10"
+             HorizontalAlignment="Left"
+             VerticalAlignment="Top"
+             Fill="Green"
+             IsHitTestVisible="False"
+             Stroke="Black"
+             Style="{StaticResource ScMfd.StatusLed}"
+             Visibility="Collapsed" />
+    </Grid>
 </UserControl>

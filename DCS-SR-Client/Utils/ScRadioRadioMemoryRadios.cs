@@ -32,10 +32,14 @@ internal sealed class ScRadioRadioMemoryRadios
         _session = session;
     }
 
-    /// <summary>Crea el ejecutor de esta conexion, o null si no hay que recordar nada (lista de radios que impone el servidor).</summary>
+    /// <summary>
+    ///     Crea el ejecutor de esta conexion. Con la lista de radios que impone el servidor no se recuerda ni se restaura nada
+    ///     (sin sesion), pero el arranque por defecto (solo la radio 1 encendida) se aplica igual, una vez por conexion.
+    /// </summary>
     public static ScRadioRadioMemoryRadios Start(DCSRadio[] source, bool serverPreset)
     {
-        if (serverPreset || source == null) return null;
+        if (source == null) return null;
+        if (serverPreset) return new ScRadioRadioMemoryRadios(source, null);
 
         var path = ScRadioRadioMemory.FilePath(GlobalSettingsStore.Path);
         ScRadioRadioMemoryRadios runner = null;
@@ -59,7 +63,17 @@ internal sealed class ScRadioRadioMemoryRadios
             var info = ClientStateSingleton.Instance.DcsPlayerRadioInfo;
             if (info == null || !info.IsCurrent()) return;
 
-            if (_appliedUnitId != unitId)
+            if (_session == null)
+            {
+                // sin memoria (lista del servidor): solo el arranque por defecto, en la primera vuelta de la conexion (el
+                // cambio de intercom no lo repite: pisaria lo que el usuario haya encendido)
+                if (_appliedUnitId == -1) RestoreOff(info);
+                _appliedUnitId = unitId;
+                return;
+            }
+
+            var unitChanged = _appliedUnitId != unitId;
+            if (unitChanged)
             {
                 _appliedUnitId = unitId;
                 Restore(info);
@@ -74,6 +88,9 @@ internal sealed class ScRadioRadioMemoryRadios
                 _selectionUnitId = unitId;
                 RestoreSelection(info);
             }
+
+            // ON/OFF: despues de la radio seleccionada (la seleccionada y la fijada nunca se apagan) y antes de apuntar el estado
+            if (unitChanged) RestoreOff(info);
 
             _session.Remember(LiveRadios(info), now);
             if (connected) RememberSelection(info, now);
@@ -90,7 +107,7 @@ internal sealed class ScRadioRadioMemoryRadios
     {
         try
         {
-            _session.Flush();
+            _session?.Flush();
         }
         catch (Exception e)
         {
@@ -133,7 +150,8 @@ internal sealed class ScRadioRadioMemoryRadios
             radio.scRadioMuted,
             (int)radio.encMode,
             (int)radio.volMode,
-            channels);
+            channels,
+            radio.scRadioOff);
     }
 
     private void RememberSelection(DCSPlayerRadioInfo info, DateTime now)
@@ -161,6 +179,49 @@ internal sealed class ScRadioRadioMemoryRadios
         info.selected = (short)plan.Selected;
         if (plan.Pin && !ScRadioPinState.Instance.IsPinned) ScRadioPinState.Instance.Toggle(plan.Selected);
         ClientStateSingleton.Instance.LastSent = 0;
+    }
+
+    /// <summary>
+    ///     Apaga las radios que toca: las que estaban apagadas y, sin nada recordado de ellas, todas menos la 1 (el cambio de
+    ///     intercom no las resetea, pero una conexion nueva si).
+    /// </summary>
+    private void RestoreOff(DCSPlayerRadioInfo info)
+    {
+        var count = Math.Min(info.radios.Length, _source.Length);
+        var changed = false;
+        var pin = ScRadioPinState.Instance;
+
+        for (var i = 1; i < count; i++)
+        {
+            var radio = info.radios[i];
+            if (radio.scRadioOff) continue;
+
+            var live = Live(info, i);
+            if (!ScRadioRadioMemory.PlanOff(_session?.Get(i), live, info.selected, pin.PinnedId)) continue;
+
+            radio.scRadioOff = true;
+            changed = true;
+        }
+
+        // Una memoria con todas apagadas (archivo tocado a mano) deja la radio sin nada por donde hablar: la ultima encendida no
+        // se apaga nunca, y con ninguna encendida se enciende la seleccionada si es una radio real, o la primera que exista.
+        if (ScRadioPower.CountOn(info.radios) == 0)
+        {
+            var wake = -1;
+            if (info.selected > 0 && info.selected < count && ScRadioPower.IsRealRadio(info.radios[info.selected].modulation))
+                wake = info.selected;
+            for (var i = 1; wake < 0 && i < count; i++)
+                if (ScRadioPower.IsRealRadio(info.radios[i].modulation))
+                    wake = i;
+
+            if (wake > 0)
+            {
+                info.radios[wake].scRadioOff = false;
+                changed = true;
+            }
+        }
+
+        if (changed) ClientStateSingleton.Instance.LastSent = 0;
     }
 
     private void Restore(DCSPlayerRadioInfo info)
