@@ -12,7 +12,7 @@
 
     <!--  SC-Radio: el Grid solo sirve para poner el boton ON/OFF encima del TabControl (hueco libre arriba a la derecha); el
           TabControl queda igual  -->
-    <Grid>
+    <Grid x:Name="ScCardRoot">
     <TabControl x:Name="TabControl"
                 Background="#444"
                 SelectionChanged="TabControl_SelectionChanged"
@@ -486,5 +486,18 @@
             IsEnabled="False"
             Style="{StaticResource ScMfd.Button}"
             Visibility="Hidden" />
+    <!--  SC-Radio: punto de "radio seleccionada" de una radio apagada. La tarjeta apagada va atenuada (y su punto con ella): este
+          punto va fuera del TabControl, a plena luz, encima del de siempre (ScRadioShowPower lo coloca y lo muestra solo con
+          la radio seleccionada y apagada)  -->
+    <Ellipse x:Name="ScSelectedOffDot"
+             Width="10"
+             Height="10"
+             HorizontalAlignment="Left"
+             VerticalAlignment="Top"
+             Fill="Green"
+             IsHitTestVisible="False"
+             Stroke="Black"
+             Style="{StaticResource ScMfd.StatusLed}"
+             Visibility="Collapsed" />
     </Grid>
 </UserControl>

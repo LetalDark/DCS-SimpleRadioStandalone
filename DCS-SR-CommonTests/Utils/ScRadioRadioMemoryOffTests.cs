@@ -217,7 +217,7 @@ public class ScRadioRadioMemoryOffTests
     }
 
     [TestMethod]
-    public void The_selected_or_pinned_radio_stays_on_even_if_it_is_not_radio_1()
+    public void With_nothing_saved_the_selected_or_pinned_radio_starts_on_even_if_it_is_not_radio_1()
     {
         Assert.IsFalse(ScRadioRadioMemory.PlanOff(null, Live(4), selectedId: 4, pinnedId: -1));
         Assert.IsFalse(ScRadioRadioMemory.PlanOff(null, Live(4), selectedId: 1, pinnedId: 4));
@@ -233,10 +233,13 @@ public class ScRadioRadioMemoryOffTests
     }
 
     [TestMethod]
-    public void The_selected_or_pinned_radio_is_never_restored_as_off()
+    public void The_selected_or_pinned_radio_is_restored_as_it_was_saved_even_if_off()
     {
-        Assert.IsFalse(ScRadioRadioMemory.PlanOff(SavedOff(), Live(2), selectedId: 2, pinnedId: -1));
-        Assert.IsFalse(ScRadioRadioMemory.PlanOff(SavedOff(), Live(2), selectedId: 1, pinnedId: 2));
+        // una radio seleccionada puede estar apagada: lo recordado manda (ya no hay excepcion para la seleccionada/fijada)
+        Assert.IsTrue(ScRadioRadioMemory.PlanOff(SavedOff(), Live(2), selectedId: 2, pinnedId: -1));
+        Assert.IsTrue(ScRadioRadioMemory.PlanOff(SavedOff(), Live(2), selectedId: 1, pinnedId: 2));
+        var savedOn = ScRadioRadioMemory.Capture(Live(2, off: false), null);
+        Assert.IsFalse(ScRadioRadioMemory.PlanOff(savedOn, Live(2), selectedId: 2, pinnedId: 2));
     }
 
     [TestMethod]

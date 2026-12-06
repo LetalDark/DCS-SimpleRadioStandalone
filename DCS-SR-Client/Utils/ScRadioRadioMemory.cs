@@ -245,17 +245,18 @@ public static class ScRadioRadioMemory
     /// <summary>
     ///     La radio se apaga al restaurar. Con lo recordado de ella (misma radio, misma definicion): lo que se guardo. Sin
     ///     nada recordado (instalacion nueva, archivo ausente, radio sin entrada o con otra definicion) o sin memoria
-    ///     (<paramref name="saved" /> null): el arranque por defecto, solo la radio <see cref="DefaultOnIndex" /> encendida.
-    ///     La seleccionada y la fijada nunca se apagan (mandan las reglas del boton). Se aplica DESPUES de restaurar la radio
-    ///     seleccionada.
+    ///     (<paramref name="saved" /> null): el arranque por defecto, solo la radio <see cref="DefaultOnIndex" /> encendida,
+    ///     y la seleccionada y la fijada se dejan encendidas (sin lo recordado no hay nada que respetar). Con algo recordado vale lo recordado, aunque
+    ///     sea la seleccionada: una radio seleccionada puede estar apagada. Se aplica DESPUES de restaurar la seleccionada.
     /// </summary>
     public static bool PlanOff(ScRadioRadioEntry saved, ScRadioLiveRadio live, int selectedId, int pinnedId)
     {
         if (live == null || !Remembered(live)) return false;
-        if (live.Index == selectedId || live.Index == pinnedId) return false;
 
         var remembered = saved != null && saved.Index == live.Index && SameDefinition(saved, live.Definition);
-        return remembered ? saved.Off : live.Index != DefaultOnIndex;
+        if (remembered) return saved.Off;
+
+        return live.Index != DefaultOnIndex && live.Index != selectedId && live.Index != pinnedId;
     }
 
     // -------------------------------------------------- radio seleccionada y fijada

@@ -177,7 +177,6 @@ internal sealed class ScRadioRadioMemoryRadios
         if (!plan.Apply) return;
 
         info.selected = (short)plan.Selected;
-        info.radios[plan.Selected].scRadioOff = false; // SC-Radio: la seleccionada nunca esta apagada
         if (plan.Pin && !ScRadioPinState.Instance.IsPinned) ScRadioPinState.Instance.Toggle(plan.Selected);
         ClientStateSingleton.Instance.LastSent = 0;
     }
@@ -202,6 +201,24 @@ internal sealed class ScRadioRadioMemoryRadios
 
             radio.scRadioOff = true;
             changed = true;
+        }
+
+        // Una memoria con todas apagadas (archivo tocado a mano) deja la radio sin nada por donde hablar: la ultima encendida no
+        // se apaga nunca, y con ninguna encendida se enciende la seleccionada si es una radio real, o la primera que exista.
+        if (ScRadioPower.CountOn(info.radios) == 0)
+        {
+            var wake = -1;
+            if (info.selected > 0 && info.selected < count && ScRadioPower.IsRealRadio(info.radios[info.selected].modulation))
+                wake = info.selected;
+            for (var i = 1; wake < 0 && i < count; i++)
+                if (ScRadioPower.IsRealRadio(info.radios[i].modulation))
+                    wake = i;
+
+            if (wake > 0)
+            {
+                info.radios[wake].scRadioOff = false;
+                changed = true;
+            }
         }
 
         if (changed) ClientStateSingleton.Instance.LastSent = 0;

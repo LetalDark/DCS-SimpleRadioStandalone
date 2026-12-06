@@ -75,6 +75,7 @@ public partial class InputDeviceManager : IDisposable
     // SC-Radio: la accion "Compactar/descompactar panel" estaba pulsada en el sondeo anterior (para actuar una vez por pulsacion)
     private bool _scRadioCompactWasActive;
     private bool _scRadioPinWasActive;
+    private bool _scRadioPowerWasActive;
     private readonly ScRadioRisingEdge _scRadioOverlayEdge = new();
 
     private InputDeviceManager()
@@ -562,11 +563,13 @@ public partial class InputDeviceManager : IDisposable
                 // Lo mismo con "Fijar radio" (interruptor: pulsar fija la radio seleccionada, volver a pulsar la suelta).
                 var compactActive = false;
                 var pinActive = false;
+                var powerActive = false;
                 foreach (var bindState in bindStates)
                 {
                     if (!bindState.IsActive) continue;
                     if (bindState.MainDevice.InputBind == InputBinding.ScRadioCompactToggle) compactActive = true;
                     else if (bindState.MainDevice.InputBind == InputBinding.ScRadioPinToggle) pinActive = true;
+                    else if (bindState.MainDevice.InputBind == InputBinding.ScRadioPowerToggle) powerActive = true;
                 }
 
                 if (compactActive && !_scRadioCompactWasActive)
@@ -575,6 +578,11 @@ public partial class InputDeviceManager : IDisposable
 
                 if (pinActive && !_scRadioPinWasActive) RadioHelper.ScRadioTogglePin();
                 _scRadioPinWasActive = pinActive;
+
+                // "Encender/apagar radio": una vez por pulsacion; conmuta la radio seleccionada (sin efecto si es el intercom o la
+                // ultima radio encendida).
+                if (powerActive && !_scRadioPowerWasActive) RadioHelper.ScRadioToggleSelectedPower();
+                _scRadioPowerWasActive = powerActive;
 
                 // SC-Radio: "Mostrar/ocultar panel" tambien una vez por pulsacion (flanco de subida), sin el filtro de 500 ms
                 // de antes: cada pulsacion responde al instante y mantener la tecla no alterna dos veces.
@@ -806,7 +814,7 @@ public partial class InputDeviceManager : IDisposable
 
         //REMEMBER TO UPDATE THIS WHEN NEW BINDINGS ARE ADDED
         //MIN + MAX bind numbers
-        for (var i = (int)InputBinding.Intercom; i <= (int)InputBinding.ScRadioPinToggle; i++)
+        for (var i = (int)InputBinding.Intercom; i <= (int)InputBinding.ScRadioPowerToggle; i++)
         {
             // SC-Radio: upstream nunca incluyo la 138 (el bucle acababa en 137), asi que esa tecla no hace nada; se mantiene.
             if (i == (int)InputBinding.TransponderPowerToggle) continue;

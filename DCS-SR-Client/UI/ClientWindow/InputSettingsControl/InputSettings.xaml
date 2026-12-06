@@ -54,6 +54,12 @@
                                                       ControlInputBinding="ScRadioCompactToggle"
                                                       InputName="{x:Static p:ScRadio.CompactToggle}" />
 
+            <!-- SC-Radio: justo encima de "Fijar radio" (el orden es el de este XAML; ScRadioPowerToggle va al final del enum
+                 InputBinding, asi las asignaciones guardadas no cambian). -->
+            <inputSettingsControl:InputBindingControl x:Name="ScRadioPowerToggle"
+                                                      ControlInputBinding="ScRadioPowerToggle"
+                                                      InputName="{x:Static p:ScRadio.PowerToggle}" />
+
             <!-- SC-Radio: justo encima de las acciones de seleccionar radio (el orden es el de este XAML; ScRadioPinToggle va
                  al final del enum InputBinding, asi las asignaciones guardadas no cambian). -->
             <inputSettingsControl:InputBindingControl x:Name="ScRadioPinToggle"

@@ -175,13 +175,15 @@ public partial class RadioControlGroup : UserControl
         var color = off ? Brushes.Red : Brushes.White;
         if (!ReferenceEquals(PowerButton.Foreground, color)) PowerButton.Foreground = color;
 
-        var enabled = exists && ScRadioPower.CanToggle(off, RadioId, radio.modulation, info.selected,
-            ScRadioPinState.Instance.PinnedId);
+        // Atenuado = no hace nada: la ultima radio encendida no se apaga (ni con el boton ni con la tecla)
+        var enabled = exists && ScRadioPower.CanToggle(off, RadioId, radio.modulation, ScRadioPower.CountOn(info.radios));
         if (PowerButton.IsEnabled != enabled) PowerButton.IsEnabled = enabled;
 
-        // Una radio apagada no muestra el punto de seleccionada (oculto ocupa su sitio: nada se mueve)
+        // Una radio apagada no muestra el punto de siempre (oculto ocupa su sitio: nada se mueve). Si ademas es la seleccionada
+        // (se puede elegir una apagada) se nota con un punto verde a plena luz, fuera de la tarjeta atenuada.
         var led = off ? Visibility.Hidden : Visibility.Visible;
         if (RadioActive.Visibility != led) RadioActive.Visibility = led;
+        ScShowSelectedOffDot(off && RadioId == info.selected);
 
         if (off)
         {
@@ -194,6 +196,30 @@ public partial class RadioControlGroup : UserControl
                 TabControl.ClearValue(OpacityProperty);
             if (TabControl.ReadLocalValue(IsHitTestVisibleProperty) != DependencyProperty.UnsetValue)
                 TabControl.ClearValue(IsHitTestVisibleProperty);
+        }
+    }
+
+    // Pone el punto de "seleccionada y apagada" encima del punto de siempre (su sitio sale de la tarjeta: no depende de medidas fijas).
+    private void ScShowSelectedOffDot(bool show)
+    {
+        if (!show)
+        {
+            if (ScSelectedOffDot.Visibility != Visibility.Collapsed) ScSelectedOffDot.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (RadioActive.ActualWidth <= 0) return; // aun sin colocar
+
+        try
+        {
+            var at = RadioActive.TranslatePoint(new Point(0, 0), ScCardRoot);
+            var margin = new Thickness(at.X, at.Y, 0, 0);
+            if (ScSelectedOffDot.Margin != margin) ScSelectedOffDot.Margin = margin;
+            if (ScSelectedOffDot.Visibility != Visibility.Visible) ScSelectedOffDot.Visibility = Visibility.Visible;
+        }
+        catch (InvalidOperationException)
+        {
+            // no esta en el arbol visual todavia: se coloca en el siguiente repintado
         }
     }
 

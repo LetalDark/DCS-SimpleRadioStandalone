@@ -243,33 +243,98 @@ public class ScRadioPowerTests
     // ----------------------------------------------------- cuando se puede apagar
 
     [TestMethod]
-    public void An_ordinary_radio_can_be_switched_off()
+    public void An_ordinary_radio_can_be_switched_off_while_another_stays_on()
     {
-        Assert.IsTrue(ScRadioPower.CanSwitchOff(2, Modulation.AM, selectedId: 1, pinnedId: -1));
-        Assert.IsTrue(ScRadioPower.CanToggle(false, 2, Modulation.AM, 1, -1));
+        Assert.IsTrue(ScRadioPower.CanSwitchOff(2, Modulation.AM, onCount: 2));
+        Assert.IsTrue(ScRadioPower.CanToggle(false, 2, Modulation.AM, 3));
     }
 
     [TestMethod]
-    public void The_selected_and_the_pinned_radio_cannot_be_switched_off()
+    public void The_selected_and_the_pinned_radio_CAN_be_switched_off_while_another_stays_on()
     {
-        Assert.IsFalse(ScRadioPower.CanSwitchOff(1, Modulation.AM, selectedId: 1, pinnedId: -1));
-        Assert.IsFalse(ScRadioPower.CanSwitchOff(3, Modulation.AM, selectedId: 1, pinnedId: 3));
-        Assert.IsFalse(ScRadioPower.CanToggle(false, 3, Modulation.AM, 1, 3));
+        // la regla ya no mira cual es la seleccionada ni la fijada: solo cuantas quedan encendidas
+        Assert.IsTrue(ScRadioPower.CanSwitchOff(1, Modulation.AM, onCount: 2));
+        Assert.IsTrue(ScRadioPower.CanToggle(false, 3, Modulation.AM, 2));
+    }
+
+    [TestMethod]
+    public void The_last_radio_on_cannot_be_switched_off()
+    {
+        Assert.IsFalse(ScRadioPower.CanSwitchOff(1, Modulation.AM, onCount: 1));
+        Assert.IsFalse(ScRadioPower.CanToggle(false, 1, Modulation.AM, 1));
+        Assert.IsFalse(ScRadioPower.CanToggle(false, 1, Modulation.AM, 0));
     }
 
     [TestMethod]
     public void The_intercom_and_missing_radios_have_no_button()
     {
-        Assert.IsFalse(ScRadioPower.CanToggle(false, 0, Modulation.INTERCOM, 1, -1));
-        Assert.IsFalse(ScRadioPower.CanToggle(true, 0, Modulation.INTERCOM, 1, -1));
-        Assert.IsFalse(ScRadioPower.CanToggle(false, 4, Modulation.DISABLED, 1, -1));
-        Assert.IsFalse(ScRadioPower.CanToggle(true, 4, Modulation.DISABLED, 1, -1));
+        Assert.IsFalse(ScRadioPower.CanToggle(false, 0, Modulation.INTERCOM, 3));
+        Assert.IsFalse(ScRadioPower.CanToggle(true, 0, Modulation.INTERCOM, 3));
+        Assert.IsFalse(ScRadioPower.CanToggle(false, 4, Modulation.DISABLED, 3));
+        Assert.IsFalse(ScRadioPower.CanToggle(true, 4, Modulation.DISABLED, 3));
     }
 
     [TestMethod]
     public void A_radio_that_is_off_can_always_be_switched_on()
     {
-        Assert.IsTrue(ScRadioPower.CanToggle(true, 2, Modulation.AM, selectedId: 2, pinnedId: 2));
+        Assert.IsTrue(ScRadioPower.CanToggle(true, 2, Modulation.AM, 0));
+        Assert.IsTrue(ScRadioPower.CanToggle(true, 2, Modulation.AM, 1));
+        Assert.IsTrue(ScRadioPower.CanToggle(true, 2, Modulation.AM, 5));
+    }
+
+    [TestMethod]
+    public void Only_real_radios_that_are_on_are_counted_and_the_intercom_is_not()
+    {
+        var info = Info(); // intercom + 3 radios, todas encendidas
+        Assert.AreEqual(3, ScRadioPower.CountOn(info.radios));
+
+        info.radios[2].scRadioOff = true;
+        Assert.AreEqual(2, ScRadioPower.CountOn(info.radios));
+
+        info.radios[0].scRadioOff = true; // el intercom no cuenta ni apagado ni encendido
+        Assert.AreEqual(2, ScRadioPower.CountOn(info.radios));
+
+        info.radios[1].scRadioOff = true;
+        info.radios[3].scRadioOff = true;
+        Assert.AreEqual(0, ScRadioPower.CountOn(info.radios));
+        Assert.AreEqual(0, ScRadioPower.CountOn(null));
+    }
+
+    [TestMethod]
+    public void Switching_off_one_by_one_stops_at_the_last_radio_on()
+    {
+        var info = Info();
+        var switchedOff = 0;
+        for (var id = 1; id <= 3; id++)
+        {
+            var radio = info.radios[id];
+            if (!ScRadioPower.CanToggle(radio.scRadioOff, id, radio.modulation, ScRadioPower.CountOn(info.radios))) continue;
+            radio.scRadioOff = true;
+            switchedOff++;
+        }
+
+        Assert.AreEqual(2, switchedOff);
+        Assert.AreEqual(1, ScRadioPower.CountOn(info.radios));
+        Assert.IsFalse(info.radios[3].scRadioOff); // la ultima en intentarse es la que queda
+
+        // y la que queda no se apaga, sea la que sea
+        Assert.IsFalse(ScRadioPower.CanToggle(false, 3, Modulation.AM, ScRadioPower.CountOn(info.radios)));
+    }
+
+    [TestMethod]
+    public void The_selected_radio_off_stays_selected_and_off_and_sends_no_voice()
+    {
+        // elegir una radio apagada no la enciende (SelectRadio solo cambia `selected`) y la voz no sale
+        var info = Info();
+        info.radios[2].scRadioOff = true;
+        info.selected = 2;
+
+        Assert.IsTrue(info.radios[2].scRadioOff);
+        var sendingOn = 2;
+        var kept = ScRadioPower.FilterTransmitting(new List<DCSRadio> { info.radios[2] }, info.radios, ref sendingOn);
+        Assert.AreEqual(0, kept.Count);
+        Assert.AreEqual(-1, sendingOn);
+        Assert.IsNull(Hear(info, Freq2, out _)); // y tampoco recibe
     }
 
     [TestMethod]

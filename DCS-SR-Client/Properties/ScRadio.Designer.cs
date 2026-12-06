@@ -97,6 +97,7 @@ public static class ScRadio
     public static string AwacsPanelToggle => GetEs(nameof(AwacsPanelToggle));
     public static string CompactToggle => GetEs(nameof(CompactToggle));
     public static string PinToggle => GetEs(nameof(PinToggle));
+    public static string PowerToggle => GetEs(nameof(PowerToggle));
     // SC-Radio: boton "Simultanea" del panel AWACS (solo castellano; ver GetEs)
     public static string SimulOn => GetEs(nameof(SimulOn));
     public static string SimulOff => GetEs(nameof(SimulOff));

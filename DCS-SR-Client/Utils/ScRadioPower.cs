@@ -32,25 +32,40 @@ public static class ScRadioPower
         off ? Modulation.DISABLED : modulation;
 
     /// <summary>
-    ///     Se puede apagar esta radio ahora. Solo una radio real (no el intercom, ni una que no existe) que no es la
-    ///     seleccionada ni la fijada (<paramref name="pinnedId" /> negativo = ninguna fijada).
+    ///     Radios reales (no el intercom ni las que no existen) que estan encendidas ahora. El intercom no cuenta.
     /// </summary>
-    public static bool CanSwitchOff(int radioId, Modulation modulation, int selectedId, int pinnedId) =>
-        radioId > 0
-        && modulation != Modulation.DISABLED
-        && modulation != Modulation.INTERCOM
-        && radioId != selectedId
-        && radioId != pinnedId;
+    public static int CountOn(DCSRadio[] radios)
+    {
+        var count = 0;
+        if (radios == null) return count;
+
+        for (var id = 1; id < radios.Length; id++)
+        {
+            var radio = radios[id];
+            if (radio != null && IsRealRadio(radio.modulation) && !radio.scRadioOff) count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>Una radio de verdad: existe y no es el intercom.</summary>
+    public static bool IsRealRadio(Modulation modulation) =>
+        modulation != Modulation.DISABLED && modulation != Modulation.INTERCOM;
 
     /// <summary>
-    ///     El boton hace algo: encender una radio apagada siempre se puede (si existe); apagarla, solo si
+    ///     Se puede apagar esta radio ahora (esta encendida). Solo una radio real (no el intercom, ni una que no existe) y
+    ///     mientras quede otra encendida: la ultima radio encendida no se apaga. Valen la seleccionada y la fijada.
+    ///     <paramref name="onCount" /> = radios reales encendidas ahora (<see cref="CountOn" />), esta incluida.
+    /// </summary>
+    public static bool CanSwitchOff(int radioId, Modulation modulation, int onCount) =>
+        radioId > 0 && IsRealRadio(modulation) && onCount > 1;
+
+    /// <summary>
+    ///     El boton y la tecla hacen algo: encender una radio apagada siempre se puede (si existe); apagarla, solo si
     ///     <see cref="CanSwitchOff" />.
     /// </summary>
-    public static bool CanToggle(bool off, int radioId, Modulation modulation, int selectedId, int pinnedId) =>
-        radioId > 0
-        && modulation != Modulation.DISABLED
-        && modulation != Modulation.INTERCOM
-        && (off || CanSwitchOff(radioId, modulation, selectedId, pinnedId));
+    public static bool CanToggle(bool off, int radioId, Modulation modulation, int onCount) =>
+        radioId > 0 && IsRealRadio(modulation) && (off || CanSwitchOff(radioId, modulation, onCount));
 
     /// <summary>
     ///     Quita de las radios por las que se transmite las que estan apagadas (la seleccionada, las de transmision
