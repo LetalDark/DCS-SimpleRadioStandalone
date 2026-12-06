@@ -78,6 +78,8 @@
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioWindowAnchor.cs" Link="Utils\ScRadioWindowAnchor.cs" />
         <!-- SC-Radio: limites y flechas del selector de numero del intercom (puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioStepper.cs" Link="Utils\ScRadioStepper.cs" />
+        <!-- SC-Radio: flechas de clave y canal de las pestanas Cif. y Can. (dan la vuelta) y agrupacion de los nombres de canal de la rejilla (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioChannelPicker.cs" Link="Utils\ScRadioChannelPicker.cs" />
         <!-- SC-Radio: memoria de las radios entre conexiones EAM: que se guarda, que se restaura y el archivo (puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioRadioMemory.cs" Link="Utils\ScRadioRadioMemory.cs" />
         <!-- SC-Radio: re-afirmar el panel siempre-encima tras cada cambio de ventana en primer plano (puro, sin WPF) -->

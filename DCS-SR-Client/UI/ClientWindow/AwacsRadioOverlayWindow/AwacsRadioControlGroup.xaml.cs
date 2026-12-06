@@ -1,6 +1,8 @@
 ﻿using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.DCS.Models.DCSState;
@@ -202,9 +204,8 @@ public partial class RadioControlGroup : UserControl
         ChannelViewModel = _clientStateSingleton.FixedChannels[_radioId - 1];
         InstructorModeViewModel = new InstructorModeViewModel(_radioId);
 
-        PresetChannelsView.GetBindingExpression(DataContextProperty)?.UpdateTarget();
         InstructorModeView.GetBindingExpression(DataContextProperty)?.UpdateTarget();
-        
+
     }
 
     private void RadioFrequencyOnGotFocus(object sender, RoutedEventArgs routedEventArgs)
@@ -386,8 +387,6 @@ public partial class RadioControlGroup : UserControl
                 Down0001.Visibility = Visibility.Hidden;
             }
 
-            PresetChannelsView.IsEnabled = true;
-
             ChannelTab.Visibility = Visibility.Visible;
             
         
@@ -451,6 +450,16 @@ public partial class RadioControlGroup : UserControl
     }
 
     internal void RepaintRadioStatus()
+    {
+        RepaintRadioStatusCore();
+
+        // SC-Radio: tras el repintado de siempre (que puede salir antes de tiempo): si la pestana elegida ya no existe se vuelve a
+        // Radio, y las pestanas Cif. y Can. ponen sus textos
+        ScRadioFixSelectedTab();
+        ScRadioRefreshTab();
+    }
+
+    private void RepaintRadioStatusCore()
     {
         // SC-Radio: la etiqueta de la radio fijada (Controls > Fijar radio) cambia de color
         ScRadioPinColor.Apply(RadioLabel, ScRadioPinState.Instance.IsPinnedRadio(RadioId));
@@ -612,6 +621,12 @@ public partial class RadioControlGroup : UserControl
             if (_dragging == false) ScRadioSetBar(currentRadio.volume * 100.0);
         }
 
+        ScRadioFixSelectedTab();
+    }
+
+    // SC-Radio: si la pestana elegida se oculta (otra radio, otro avion), vuelve a la primera
+    private void ScRadioFixSelectedTab()
+    {
         var item = TabControl.SelectedItem as TabItem;
 
         if (item?.Visibility != Visibility.Visible) TabControl.SelectedIndex = 0;
@@ -698,6 +713,8 @@ public partial class RadioControlGroup : UserControl
         }
     }
 
+    // SC-Radio: la pestana Cif. solo existe si la radio deja cifrar desde el panel; el boton de cifrado (que ahora lleva el estado,
+    // Cifrado: SI / NO) solo se puede pulsar cuando el cifrado se alterna desde el panel. La clave se cambia con las flechas.
     private void SetupEncryption()
     {
         var dcsPlayerRadioInfo = _clientStateSingleton.DcsPlayerRadioInfo;
@@ -707,56 +724,353 @@ public partial class RadioControlGroup : UserControl
         {
             var currentRadio = dcsPlayerRadioInfo.radios[RadioId];
 
-            EncryptionKeySpinner.Value = currentRadio.encKey;
-
             //update stuff
             if (currentRadio.encMode == DCSRadio.EncryptionMode.NO_ENCRYPTION
                 || currentRadio.encMode == DCSRadio.EncryptionMode.ENCRYPTION_FULL
                 || currentRadio.modulation == Modulation.INTERCOM)
             {
                 //Disable everything
-                EncryptionKeySpinner.IsEnabled = false;
                 EncryptionButton.IsEnabled = false;
-                EncryptionButton.Visibility = Visibility.Hidden;
-                EncryptionButton.Content = Properties.ScRadio.OvEncTurnOn;
-
                 EncryptionTab.Visibility = Visibility.Collapsed;
             }
             else if (currentRadio.encMode ==
                      DCSRadio.EncryptionMode.ENCRYPTION_COCKPIT_TOGGLE_OVERLAY_CODE)
             {
-                //allow spinner
-                EncryptionKeySpinner.IsEnabled = true;
-
-                //disallow encryption toggle
+                //allow the key, disallow encryption toggle
                 EncryptionButton.IsEnabled = false;
-                EncryptionButton.Content = currentRadio.enc ? Properties.ScRadio.OvEncTurnOff : Properties.ScRadio.OvEncTurnOn;
-                EncryptionButton.Visibility = Visibility.Visible;
                 EncryptionTab.Visibility = Visibility.Visible;
             }
             else if (currentRadio.encMode ==
                      DCSRadio.EncryptionMode.ENCRYPTION_JUST_OVERLAY)
             {
-                EncryptionKeySpinner.IsEnabled = true;
                 EncryptionButton.IsEnabled = true;
-                EncryptionButton.Visibility = Visibility.Visible;
-
-                // SC-Radio: el boton muestra la accion (cifrado apagado: Encender; encendido: Apagar)
-                EncryptionButton.Content = currentRadio.enc ? Properties.ScRadio.OvEncTurnOff : Properties.ScRadio.OvEncTurnOn;
                 EncryptionTab.Visibility = Visibility.Visible;
             }
         }
         else
         {
             //Disable everything
-            EncryptionKeySpinner.IsEnabled = false;
             EncryptionButton.IsEnabled = false;
-            EncryptionButton.Visibility = Visibility.Hidden;
-            EncryptionButton.Content = Properties.ScRadio.OvEncTurnOn;
             EncryptionTab.Visibility = Visibility.Collapsed;
         }
     }
 
+    // SC-Radio: marco comun de las pestanas Radio, Cif. y Can. (CardFrame). Solo hay un marco: al cambiar de pestana se pasa de una a
+    // otra (las pestanas Cif. y Can. no tienen contenido propio) y se ve el recuadro central que toca.
+    private enum ScTab
+    {
+        Radio,
+        Key,
+        Channel,
+        Other
+    }
+
+    private ScTab ScCurrentTab =>
+        ReferenceEquals(TabControl.SelectedItem, RadioTab) ? ScTab.Radio
+        : ReferenceEquals(TabControl.SelectedItem, EncryptionTab) ? ScTab.Key
+        : ReferenceEquals(TabControl.SelectedItem, ChannelTab) ? ScTab.Channel
+        : ScTab.Other;
+
+    private void TabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // las listas de dentro de las pestanas (instructor) tambien avisan por aqui
+        if (!ReferenceEquals(e.OriginalSource, TabControl)) return;
+
+        var host = ScCurrentTab switch
+        {
+            ScTab.Radio => RadioTab,
+            ScTab.Key => EncryptionTab,
+            ScTab.Channel => ChannelTab,
+            _ => null
+        };
+
+        foreach (var tab in new[] { RadioTab, EncryptionTab, ChannelTab })
+            if (!ReferenceEquals(tab, host) && ReferenceEquals(tab.Content, CardFrame))
+                tab.Content = null;
+
+        if (host != null && !ReferenceEquals(host.Content, CardFrame)) host.Content = CardFrame;
+
+        if (ScCurrentTab == ScTab.Channel) ScRadioReloadChannels();
+
+        ScRadioApplyTab();
+        ScRadioRefreshTab();
+    }
+
+    // El recuadro central que toca: en Radio las flechas de frecuencia, la frecuencia y la modulacion; en Cif. y Can. el texto de
+    // arriba, el display con sus flechas, el contador y el boton de abajo. Cuando suena alguien, su nombre ocupa el sitio de
+    // la frecuencia en las tres (RepaintRadioReceive).
+    private void ScRadioApplyTab()
+    {
+        var tab = ScCurrentTab;
+        var alt = tab == ScTab.Key || tab == ScTab.Channel;
+
+        var talking = TransmitterName.Visibility == Visibility.Visible;
+
+        ScSet(FreqRowUp, !alt);
+        ScSet(FreqRowDown, !alt);
+        ScSet(ScRowLabel, alt);
+        ScSet(EncryptionButton, tab == ScTab.Key);
+        ScSet(ChannelCreateButton, tab == ScTab.Channel && ScChannelCount() == 0);
+
+        if (alt)
+        {
+            ScSet(RadioFrequency, false);
+            ScSet(RadioMetaData, false);
+        }
+
+        ScSet(ScCenter, alt && !talking);
+        ScSet(ScCount, alt && !talking);
+        ScDisplay.Foreground = RadioFrequency.Foreground;
+        ScCount.Foreground = RadioMetaData.Foreground;
+    }
+
+    private static void ScSet(UIElement element, bool visible)
+    {
+        var visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (element.Visibility != visibility) element.Visibility = visibility;
+    }
+
+    private int ScChannelCount()
+    {
+        return ChannelViewModel?.PresetChannels?.Count ?? 0;
+    }
+
+    private void ScRadioReloadChannels()
+    {
+        var info = _clientStateSingleton.DcsPlayerRadioInfo;
+        if (ChannelViewModel == null || info == null || !info.IsCurrent() || RadioId < 0 || RadioId >= info.radios.Length) return;
+
+        ChannelViewModel.Reload();
+    }
+
+    // Textos y estado de lo que se ve en Cif. y Can.: se repinta con el resto (cada 80 ms), sin tocar lo que no cambia.
+    private void ScRadioRefreshTab()
+    {
+        var tab = ScCurrentTab;
+
+        ScRadioApplyTab();
+        if (tab != ScTab.Key && tab != ScTab.Channel) return;
+
+        var radio = RadioHelper.GetRadio(RadioId);
+        if (radio == null) return;
+
+        var count = radio.scRadioOff
+            ? 0
+            : _clientStateSingleton.ClientsOnFreq(radio.freq, radio.modulation);
+        ScText(ScCount, count > 0 ? "\U0001F464" + count : "");
+
+        string display;
+        bool arrows;
+        if (tab == ScTab.Key)
+        {
+            ScText(ScRowLabel, Properties.ScRadio.OvEncKeyLabel);
+            display = Properties.ScRadio.OvEncKeyText(radio.encKey);
+            arrows = radio.encMode == DCSRadio.EncryptionMode.ENCRYPTION_COCKPIT_TOGGLE_OVERLAY_CODE
+                     || radio.encMode == DCSRadio.EncryptionMode.ENCRYPTION_JUST_OVERLAY;
+
+            var text = radio.enc ? Properties.ScRadio.OvEncStateOn : Properties.ScRadio.OvEncStateOff;
+            if (!Equals(EncryptionButton.Content, text)) EncryptionButton.Content = text;
+
+            // ambar cuando esta cifrando, como Simultanea; el color del texto es lo que lee la plantilla del boton
+            var color = radio.enc ? Brushes.Orange : Brushes.White;
+            if (!ReferenceEquals(EncryptionButton.Foreground, color)) EncryptionButton.Foreground = color;
+        }
+        else
+        {
+            ScText(ScRowLabel, Properties.ScRadio.OvChanLabel);
+            var channels = ChannelViewModel?.PresetChannels;
+            var n = channels?.Count ?? 0;
+            display = n == 0 ? Properties.ScRadio.OvChanNoFile
+                : radio.channel >= 1 && radio.channel <= n ? channels[radio.channel - 1].Text
+                : Properties.ScRadio.OvChanNone;
+            arrows = n > 0 && radio.freqMode == DCSRadio.FreqMode.OVERLAY;
+        }
+
+        ScText(ScDisplay, display);
+        ScFitDisplay(display);
+        if (!Equals(ScDisplay.ToolTip, tab == ScTab.Channel ? Properties.ScRadio.OvChanPick : null))
+            ScDisplay.ToolTip = tab == ScTab.Channel ? Properties.ScRadio.OvChanPick : null;
+
+        if (ScStepDown.IsEnabled != arrows) ScStepDown.IsEnabled = arrows;
+        if (ScStepUp.IsEnabled != arrows) ScStepUp.IsEnabled = arrows;
+    }
+
+    // El nombre de un canal puede no caber en el display (82 px a 12 pt): se reduce la letra hasta que quepa (9 pt como minimo; si aun
+    // asi no cabe, puntos suspensivos). Solo se calcula cuando cambia el texto.
+    private string _scFittedText;
+
+    private void ScFitDisplay(string text)
+    {
+        if (_scFittedText == text) return;
+        _scFittedText = text;
+
+        var typeface = new Typeface(ScDisplay.FontFamily, ScDisplay.FontStyle, ScDisplay.FontWeight, ScDisplay.FontStretch);
+        var dpi = VisualTreeHelper.GetDpi(ScDisplay).PixelsPerDip;
+        const double maxWidth = 80;
+        var size = 12.0;
+        for (; size > 9; size--)
+        {
+            var width = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, size, Brushes.Black, dpi).Width;
+            if (width <= maxWidth) break;
+        }
+
+        if (ScDisplay.FontSize != size) ScDisplay.FontSize = size;
+        ScDisplay.Padding = new Thickness(0, (12 - size) / 2, 0, 0); // con letra mas pequena sigue centrado en vertical
+    }
+
+    private static void ScText(TextBlock block, string text)
+    {
+        if (block.Text != text) block.Text = text;
+    }
+
+    private void ScStepDown_Click(object sender, RoutedEventArgs e)
+    {
+        ScStep(-1);
+    }
+
+    private void ScStepUp_Click(object sender, RoutedEventArgs e)
+    {
+        ScStep(1);
+    }
+
+    private void ScCenter_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (!ScStepDown.IsEnabled) return;
+
+        e.Handled = true;
+        ScStep(e.Delta > 0 ? 1 : -1);
+    }
+
+    private void ScStep(int delta)
+    {
+        switch (ScCurrentTab)
+        {
+            case ScTab.Key:
+                RadioHelper.ScRadioStepEncryptionKey(RadioId, delta);
+                break;
+            case ScTab.Channel:
+                RadioHelper.ScRadioStepChannel(RadioId, delta);
+                break;
+        }
+
+        ScRadioRefreshTab();
+    }
+
+    private void ChannelCreate_Click(object sender, RoutedEventArgs e)
+    {
+        ChannelViewModel?.PresetCreateCommand.Execute(null);
+    }
+
+    // Pulsar el nombre del canal abre la rejilla (los nombres NOMBRE-N agrupados por NOMBRE, con botones de numero; si los nombres
+    // no siguen ese patron, la lista de siempre). Elegir un canal cierra la rejilla.
+    private Popup _scChannelPopup;
+
+    private void ScDisplay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (ScCurrentTab != ScTab.Channel || !ScStepDown.IsEnabled) return;
+
+        e.Handled = true;
+
+        ScRadioReloadChannels();
+        if (ScChannelCount() == 0) return;
+
+        _scChannelPopup ??= new Popup
+        {
+            PlacementTarget = ScDisplay,
+            Placement = PlacementMode.Bottom,
+            StaysOpen = false,
+            AllowsTransparency = true
+        };
+        _scChannelPopup.Child = ScRadioBuildChannelGrid();
+        _scChannelPopup.IsOpen = true;
+    }
+
+    // La rejilla de canales (sin abrirla; el arnes de render la pinta con esto).
+    internal Border ScRadioBuildChannelGrid()
+    {
+        var names = ChannelViewModel.PresetChannels.Select(c => c.ScRadioName ?? c.Text).ToList();
+        var layout = ScRadioChannelPicker.Build(names);
+        var current = RadioHelper.GetRadio(RadioId)?.channel ?? -1;
+
+        var buttonStyle = (Style)FindResource("ScMfd.Button");
+
+        Button MakeButton(ScRadioChannelPicker.Entry entry, double width, string tooltip = null)
+        {
+            var button = new Button
+            {
+                Style = buttonStyle,
+                Height = 18,
+                Margin = new Thickness(1),
+                Padding = new Thickness(4, 0, 4, 0),
+                FontSize = 10,
+                Content = entry.Label,
+                Foreground = entry.Channel == current ? Brushes.Orange : Brushes.White,
+                ToolTip = tooltip
+            };
+            if (!double.IsNaN(width)) button.Width = width;
+            var channel = entry.Channel;
+            button.Click += (_, _) =>
+            {
+                RadioHelper.ScRadioSelectChannel(RadioId, channel);
+                if (_scChannelPopup != null) _scChannelPopup.IsOpen = false;
+                ScRadioRefreshTab();
+            };
+            return button;
+        }
+
+        var stack = new StackPanel { Orientation = Orientation.Vertical, MinWidth = 120 };
+
+        if (layout.Grouped)
+        {
+            foreach (var entry in layout.Singles) stack.Children.Add(MakeButton(entry, double.NaN));
+
+            foreach (var group in layout.Groups)
+            {
+                var row = new Grid { Margin = new Thickness(0, 3, 0, 0) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Auto), MinWidth = 76 });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                row.Children.Add(new TextBlock
+                {
+                    Text = group.Name,
+                    Margin = new Thickness(2, 0, 6, 0),
+                    VerticalAlignment = VerticalAlignment.Top,
+                    FontFamily = (FontFamily)FindResource("ScMfd.Font"),
+                    FontSize = 10,
+                    Foreground = (Brush)FindResource("ScMfd.TextBrush"),
+                    LineHeight = 20,
+                    LineStackingStrategy = LineStackingStrategy.BlockLineHeight
+                });
+
+                var numbers = new WrapPanel { Width = 8 * 32 };
+                foreach (var entry in group.Numbers) numbers.Children.Add(MakeButton(entry, 30, group.Name + "-" + entry.Label));
+                Grid.SetColumn(numbers, 1);
+                row.Children.Add(numbers);
+                stack.Children.Add(row);
+            }
+        }
+        else
+        {
+            foreach (var entry in layout.List) stack.Children.Add(MakeButton(entry, double.NaN));
+        }
+
+        var scroll = new ScrollViewer
+        {
+            Content = stack,
+            MaxHeight = 360,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
+
+        return new Border
+        {
+            Background = (Brush)FindResource("ScMfd.PanelBrush"),
+            BorderBrush = (Brush)FindResource("ScMfd.AccentBrush"),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(4),
+            Child = scroll
+        };
+    }
 
     // SC-Radio: los textos de estado ("No conectado", "Sin radio") no caben en los 60 px de la frecuencia;
     // mientras se muestran, la frecuencia ocupa tambien el hueco de la modulacion (60 + 80 px).
@@ -821,6 +1135,9 @@ public partial class RadioControlGroup : UserControl
                     new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00FF00"));
             }
         }
+
+        // SC-Radio: en Cif. y Can. el display ocupa el sitio de la frecuencia y la modulacion
+        ScRadioApplyTab();
     }
 
 
@@ -835,15 +1152,9 @@ public partial class RadioControlGroup : UserControl
             {
                 RadioHelper.ToggleEncryption(RadioId);
 
-                // SC-Radio: la accion que toca ahora tras alternarlo (encendido: Apagar; apagado: Encender)
-                EncryptionButton.Content = currentRadio.enc ? Properties.ScRadio.OvEncTurnOff : Properties.ScRadio.OvEncTurnOn;
+                // SC-Radio: el boton muestra el estado (Cifrado: SI / NO)
+                ScRadioRefreshTab();
             }
-    }
-
-    private void EncryptionKeySpinner_OnValueChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
-    {
-        if (EncryptionKeySpinner?.Value != null)
-            RadioHelper.SetEncryptionKey(RadioId, (byte)EncryptionKeySpinner.Value);
     }
 
     private void ToggleSimultaneousTransmissionButton_Click(object sender, RoutedEventArgs e)
