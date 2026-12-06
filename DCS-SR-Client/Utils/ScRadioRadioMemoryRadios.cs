@@ -32,10 +32,14 @@ internal sealed class ScRadioRadioMemoryRadios
         _session = session;
     }
 
-    /// <summary>Crea el ejecutor de esta conexion, o null si no hay que recordar nada (lista de radios que impone el servidor).</summary>
+    /// <summary>
+    ///     Crea el ejecutor de esta conexion. Con la lista de radios que impone el servidor no se recuerda ni se restaura nada
+    ///     (sin sesion), pero el arranque por defecto (solo la radio 1 encendida) se aplica igual, una vez por conexion.
+    /// </summary>
     public static ScRadioRadioMemoryRadios Start(DCSRadio[] source, bool serverPreset)
     {
-        if (serverPreset || source == null) return null;
+        if (source == null) return null;
+        if (serverPreset) return new ScRadioRadioMemoryRadios(source, null);
 
         var path = ScRadioRadioMemory.FilePath(GlobalSettingsStore.Path);
         ScRadioRadioMemoryRadios runner = null;
@@ -58,6 +62,15 @@ internal sealed class ScRadioRadioMemoryRadios
         {
             var info = ClientStateSingleton.Instance.DcsPlayerRadioInfo;
             if (info == null || !info.IsCurrent()) return;
+
+            if (_session == null)
+            {
+                // sin memoria (lista del servidor): solo el arranque por defecto, en la primera vuelta de la conexion (el
+                // cambio de intercom no lo repite: pisaria lo que el usuario haya encendido)
+                if (_appliedUnitId == -1) RestoreOff(info);
+                _appliedUnitId = unitId;
+                return;
+            }
 
             var unitChanged = _appliedUnitId != unitId;
             if (unitChanged)
@@ -94,7 +107,7 @@ internal sealed class ScRadioRadioMemoryRadios
     {
         try
         {
-            _session.Flush();
+            _session?.Flush();
         }
         catch (Exception e)
         {
@@ -169,7 +182,10 @@ internal sealed class ScRadioRadioMemoryRadios
         ClientStateSingleton.Instance.LastSent = 0;
     }
 
-    /// <summary>Vuelve a apagar las radios que estaban apagadas (el cambio de intercom no las resetea, pero una conexion nueva si).</summary>
+    /// <summary>
+    ///     Apaga las radios que toca: las que estaban apagadas y, sin nada recordado de ellas, todas menos la 1 (el cambio de
+    ///     intercom no las resetea, pero una conexion nueva si).
+    /// </summary>
     private void RestoreOff(DCSPlayerRadioInfo info)
     {
         var count = Math.Min(info.radios.Length, _source.Length);
@@ -182,7 +198,7 @@ internal sealed class ScRadioRadioMemoryRadios
             if (radio.scRadioOff) continue;
 
             var live = Live(info, i);
-            if (!ScRadioRadioMemory.PlanOff(_session.Get(i), live, info.selected, pin.PinnedId)) continue;
+            if (!ScRadioRadioMemory.PlanOff(_session?.Get(i), live, info.selected, pin.PinnedId)) continue;
 
             radio.scRadioOff = true;
             changed = true;

@@ -69,34 +69,83 @@ public class ScRadioRadioMemoryOffTests
         Assert.IsFalse(loaded.Radios.Single(r => r.Index == 3).Off);
     }
 
-    [TestMethod]
-    public void An_old_file_without_Off_loads_with_every_radio_on()
-    {
-        File.WriteAllText(File1, @"{
+    private const string OldFile = @"{
   ""Version"": 1,
   ""Radios"": [
     { ""Index"": 1, ""Name"": ""Global"", ""Modulation"": 1, ""FreqMin"": 101000000, ""FreqMax"": 101999999,
       ""FreqMode"": 1, ""EncMode"": 1, ""Freq"": 101500000, ""Channel"": 2, ""ChannelText"": ""Mision"",
-      ""Enc"": true, ""EncKey"": 17, ""Volume"": 0.4, ""Muted"": false }
+      ""Enc"": true, ""EncKey"": 17, ""Volume"": 0.4, ""Muted"": false },
+    { ""Index"": 2, ""Name"": ""Global"", ""Modulation"": 1, ""FreqMin"": 101000000, ""FreqMax"": 101999999,
+      ""FreqMode"": 1, ""EncMode"": 1, ""Freq"": 101000000, ""Channel"": -1, ""Volume"": 1 },
+    { ""Index"": 3, ""Name"": ""Global"", ""Modulation"": 1, ""FreqMin"": 101000000, ""FreqMax"": 101999999,
+      ""FreqMode"": 1, ""EncMode"": 1, ""Freq"": 101000000, ""Channel"": -1, ""Volume"": 1 }
   ],
-  ""Selected"": 1,
+  ""Selected"": 3,
   ""Pinned"": false
-}");
+}";
+
+    [TestMethod]
+    public void An_old_file_without_Off_is_migrated_to_the_default_start()
+    {
+        File.WriteAllText(File1, OldFile);
 
         var loaded = ScRadioRadioMemory.Load(File1);
 
-        Assert.AreEqual(1, loaded.Radios.Count);
-        Assert.IsFalse(loaded.Radios[0].Off);
-        Assert.AreEqual(17, loaded.Radios[0].EncKey); // lo demas se lee igual
-        Assert.AreEqual(1, loaded.Version);
+        Assert.AreEqual(3, loaded.Radios.Count);
+        Assert.IsFalse(loaded.Radios.Single(r => r.Index == 1).Off); // la 1 encendida
+        Assert.IsTrue(loaded.Radios.Single(r => r.Index == 2).Off);  // el resto apagadas
+        Assert.IsFalse(loaded.Radios.Single(r => r.Index == 3).Off); // salvo la seleccionada guardada
+        Assert.AreEqual(17, loaded.Radios[0].EncKey);                // lo demas se lee igual
+        Assert.AreEqual(3, loaded.Selected);
+        Assert.AreEqual(ScRadioRadioFile.CurrentVersion, loaded.Version);
+        Assert.IsTrue(loaded.Migrated);
     }
 
     [TestMethod]
-    public void The_file_version_does_not_change()
+    public void The_migration_happens_once_and_what_is_saved_afterwards_is_respected()
     {
-        var version = ScRadioRadioFile.CurrentVersion;
-        Assert.AreEqual(1, new ScRadioRadioFile { Version = version }.Version);
-        Assert.AreEqual(1, new ScRadioRadioFile().Version);
+        File.WriteAllText(File1, OldFile);
+
+        // primer arranque: migra y escribe ya el archivo en la version actual (aunque no cambie nada mas)
+        var first = new ScRadioRadioMemorySession(File1, TimeSpan.FromSeconds(2));
+        Assert.IsTrue(first.IsDirty);
+        first.Tick(DateTime.UtcNow);
+        Assert.IsFalse(first.IsDirty);
+        StringAssert.Contains(File.ReadAllText(File1), "\"Version\": " + ScRadioRadioFile.CurrentVersion);
+
+        // el usuario enciende la 2 y apaga la 1
+        first.Remember(new[] { Live(1, off: true), Live(2, off: false), Live(3, off: false) }, DateTime.UtcNow);
+        first.Flush();
+
+        // segundo arranque: ya no migra, respeta lo guardado
+        var second = new ScRadioRadioMemorySession(File1, TimeSpan.FromSeconds(2));
+        Assert.IsFalse(second.IsDirty);
+        Assert.IsTrue(second.Get(1).Off);
+        Assert.IsFalse(second.Get(2).Off);
+        Assert.IsFalse(ScRadioRadioMemory.Load(File1).Migrated);
+    }
+
+    [TestMethod]
+    public void A_file_with_the_current_version_is_not_migrated()
+    {
+        var file = new ScRadioRadioFile();
+        file.Radios.Add(ScRadioRadioMemory.Capture(Live(2, off: false), null));
+        Assert.IsTrue(ScRadioRadioMemory.Save(File1, file));
+
+        var loaded = ScRadioRadioMemory.Load(File1);
+
+        Assert.IsFalse(loaded.Migrated);
+        Assert.IsFalse(loaded.Radios.Single().Off); // la 2 encendida a proposito: se respeta
+        Assert.IsFalse(File.ReadAllText(File1).Contains("Migrated"));
+    }
+
+    [TestMethod]
+    public void The_file_version_is_two_and_an_unknown_one_is_ignored()
+    {
+        Assert.AreEqual(2, new ScRadioRadioFile().Version);
+
+        File.WriteAllText(File1, "{ \"Version\": 3, \"Radios\": [{\"Index\":2,\"Name\":\"Global\"}] }");
+        Assert.AreEqual(0, ScRadioRadioMemory.Load(File1).Radios.Count);
     }
 
     [TestMethod]
@@ -143,7 +192,44 @@ public class ScRadioRadioMemoryOffTests
         var saved = ScRadioRadioMemory.Capture(Live(2, off: false), null);
 
         Assert.IsFalse(ScRadioRadioMemory.PlanOff(saved, Live(2), 1, -1));
-        Assert.IsFalse(ScRadioRadioMemory.PlanOff(null, Live(2), 1, -1));
+    }
+
+    // ------------------------------------------------------- arranque por defecto: solo la radio 1 encendida
+
+    [TestMethod]
+    public void With_nothing_saved_only_radio_1_starts_on()
+    {
+        // instalacion nueva, archivo ausente o lista del servidor sin memoria: saved = null
+        Assert.IsFalse(ScRadioRadioMemory.PlanOff(null, Live(1), selectedId: 1, pinnedId: -1));
+        Assert.IsFalse(ScRadioRadioMemory.PlanOff(null, Live(1), selectedId: 4, pinnedId: -1)); // la 1 siempre encendida
+        for (var i = 2; i <= 8; i++)
+            Assert.IsTrue(ScRadioRadioMemory.PlanOff(null, Live(i), selectedId: 1, pinnedId: -1), "radio " + i);
+    }
+
+    [TestMethod]
+    public void A_radio_without_an_entry_is_off_even_if_the_file_knows_other_radios()
+    {
+        var saved = ScRadioRadioMemory.Capture(Live(2, off: false), null); // solo la 2 tiene entrada
+
+        Assert.IsFalse(ScRadioRadioMemory.PlanOff(saved, Live(2), 1, -1));  // la suya, encendida
+        Assert.IsTrue(ScRadioRadioMemory.PlanOff(saved, Live(3), 1, -1));   // otra radio con la entrada de la 2: no vale
+        Assert.IsTrue(ScRadioRadioMemory.PlanOff(null, Live(3), 1, -1));    // sin entrada: por defecto apagada
+    }
+
+    [TestMethod]
+    public void The_selected_or_pinned_radio_stays_on_even_if_it_is_not_radio_1()
+    {
+        Assert.IsFalse(ScRadioRadioMemory.PlanOff(null, Live(4), selectedId: 4, pinnedId: -1));
+        Assert.IsFalse(ScRadioRadioMemory.PlanOff(null, Live(4), selectedId: 1, pinnedId: 4));
+        Assert.IsTrue(ScRadioRadioMemory.PlanOff(null, Live(5), selectedId: 4, pinnedId: 4));
+    }
+
+    [TestMethod]
+    public void A_radio_saved_as_on_that_is_not_radio_1_is_respected()
+    {
+        var saved = ScRadioRadioMemory.Capture(Live(5, off: false), null);
+
+        Assert.IsFalse(ScRadioRadioMemory.PlanOff(saved, Live(5), 1, -1));
     }
 
     [TestMethod]
@@ -154,11 +240,15 @@ public class ScRadioRadioMemoryOffTests
     }
 
     [TestMethod]
-    public void A_radio_whose_definition_changed_is_not_restored_as_off()
+    public void A_radio_whose_definition_changed_gets_the_default_start_not_what_was_saved()
     {
         var other = new ScRadioDefinition("Global", (int)Modulation.FM, 101000000, 150000000, 1, 1);
 
-        Assert.IsFalse(ScRadioRadioMemory.PlanOff(SavedOff(), Live(2, def: other), 1, -1));
+        var savedOn = ScRadioRadioMemory.Capture(Live(2, off: false), null);
+
+        Assert.IsTrue(ScRadioRadioMemory.PlanOff(savedOn, Live(2, def: other), 1, -1));  // la 2 por defecto: apagada
+        Assert.IsTrue(ScRadioRadioMemory.PlanOff(SavedOff(), Live(2, def: other), 1, -1));
+        Assert.IsFalse(ScRadioRadioMemory.PlanOff(SavedOff(1), Live(1, def: other), 1, -1)); // la 1 por defecto: encendida
     }
 
     [TestMethod]
