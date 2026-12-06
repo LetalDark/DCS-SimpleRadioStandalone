@@ -1,10 +1,12 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.DCS.Models.DCSState;
@@ -314,6 +316,14 @@ public partial class RadioControlGroup : UserControl
 
     private void RadioFrequencyText_Click(object sender, MouseButtonEventArgs e)
     {
+        // SC-Radio: pulsar el contador de gente (final del texto de la modulacion) abre la lista de la frecuencia, no elige la radio
+        if (ReferenceEquals(sender, RadioMetaData) && e.ChangedButton == MouseButton.Left
+                                                   && ScRadioOverCounter(RadioMetaData, ScRadioMousePosition(e, RadioMetaData)))
+        {
+            ScCountDown(RadioMetaData, e);
+            return;
+        }
+
         RadioHelper.SelectRadio(RadioId);
     }
 
@@ -467,6 +477,7 @@ public partial class RadioControlGroup : UserControl
         // Radio, y las pestanas Cif. y Can. ponen sus textos
         ScRadioFixSelectedTab();
         ScRadioRefreshTab();
+        ScRadioRefreshCountList();
     }
 
     private void RepaintRadioStatusCore()
@@ -783,6 +794,8 @@ public partial class RadioControlGroup : UserControl
     {
         // las listas de dentro de las pestanas (instructor) tambien avisan por aqui
         if (!ReferenceEquals(e.OriginalSource, TabControl)) return;
+
+        ScRadioCloseCountList(); // el contador cambia de sitio con la pestana
 
         var host = ScCurrentTab switch
         {
@@ -1196,21 +1209,26 @@ public partial class RadioControlGroup : UserControl
     // (por arriba, la fila de nombres sueltos): la posicion y el alto los decide ScRadioPopupPlacement.
     private bool ScRadioChannelGridArea(out Rect target, out Rect area, out double scaleX, out double scaleY)
     {
+        return ScRadioPopupArea(ScDisplay, out target, out area, out scaleX, out scaleY);
+    }
+
+    private static bool ScRadioPopupArea(FrameworkElement element, out Rect target, out Rect area, out double scaleX, out double scaleY)
+    {
         target = area = Rect.Empty;
         scaleX = scaleY = 1;
         try
         {
-            var dpi = VisualTreeHelper.GetDpi(ScDisplay);
+            var dpi = VisualTreeHelper.GetDpi(element);
             scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1;
             scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1;
-            target = new Rect(ScDisplay.PointToScreen(new Point(0, 0)),
-                ScDisplay.PointToScreen(new Point(ScDisplay.ActualWidth, ScDisplay.ActualHeight)));
+            target = new Rect(element.PointToScreen(new Point(0, 0)),
+                element.PointToScreen(new Point(element.ActualWidth, element.ActualHeight)));
             var work = System.Windows.Forms.Screen.FromRectangle(new System.Drawing.Rectangle((int)target.Left, (int)target.Top,
                 Math.Max(1, (int)target.Width), Math.Max(1, (int)target.Height))).WorkingArea;
             area = new Rect(work.Left, work.Top, work.Width, work.Height);
             return true;
         }
-        catch (InvalidOperationException) // sin ventana a la que pertenezca (no deberia pasar con la rejilla abierta desde la tarjeta)
+        catch (InvalidOperationException) // sin ventana a la que pertenezca (no deberia pasar con la ventanita abierta desde la tarjeta)
         {
             return false;
         }
@@ -1241,6 +1259,219 @@ public partial class RadioControlGroup : UserControl
         var (x, y) = ScRadioPopupPlacement.Place(target.Left, target.Top, target.Bottom, popupSize.Width * scaleX,
             popupSize.Height * scaleY, area.Left, area.Top, area.Right, area.Bottom, ScChannelGridGap * scaleY);
         return new[] { new CustomPopupPlacement(new Point((x - target.Left) / scaleX, (y - target.Top) / scaleY), PopupPrimaryAxis.None) };
+    }
+
+    // ---- Lista de jugadores de la frecuencia (se abre al pulsar el contador de gente: icono de persona + N) ----
+    // Es la lista compacta de siempre (ScRadioClientList) pero solo con quien oye esa frecuencia, tu incluido: las filas salen de
+    // ClientStateSingleton.ScRadioTunedRows, la misma lista de la que sale el numero del contador, asi que coinciden siempre.
+    // Se abre al SOLTAR (igual que la rejilla de canales: un Popup con StaysOpen=False captura el raton y se cerraria al soltar)
+    // y se cierra al pulsar otra vez el contador o fuera. Solo hay una abierta a la vez. En la pestana Radio el contador es el
+    // final del texto de la modulacion ("AM G C3 E5 \U0001F464" + N): solo cuenta pulsar ahi, lo demas sigue siendo elegir la radio.
+    private Popup _scCountPopup;
+    private ScRadioClientList _scCountList;
+    private FrameworkElement _scCountTarget;
+    private FrameworkElement _scCountPressTarget;
+    private bool _scCountPressedWhileOpen;
+    private long _scCountClosedByPressTick; // 0: ninguna
+    private static RadioControlGroup _scCountOpenGroup;
+
+    private const string ScCountIcon = "\U0001F464";
+    private const double ScCountListGap = 2;
+
+    /// <summary>Posicion del raton respecto a un elemento; el arnes de pruebas la sustituye (un evento enrutado a mano no la lleva).</summary>
+    internal static Func<MouseEventArgs, IInputElement, Point> ScRadioMousePosition = (e, element) => e.GetPosition(element);
+
+    private bool ScCountClosedByPress =>
+        _scCountClosedByPressTick != 0 && Environment.TickCount64 - _scCountClosedByPressTick < 1500;
+
+    // El contador de la pestana actual: el final del texto de la modulacion (Radio) o su propio recuadro (Cif. y Can.).
+    private TextBlock ScCountCurrentTarget() => ScCurrentTab == ScTab.Radio ? RadioMetaData : ScCount;
+
+    // Hay contador a la vista y el punto cae encima: en Cif. y Can. todo el recuadro; en Radio, el icono y el numero del texto.
+    internal bool ScRadioOverCounter(TextBlock block, Point point)
+    {
+        if (!block.IsVisible || block.ActualWidth <= 0) return false;
+        if (point.X < 0 || point.Y < 0 || point.X > block.ActualWidth || point.Y > block.ActualHeight) return false;
+
+        var start = block.Text.IndexOf(ScCountIcon, StringComparison.Ordinal);
+        if (start < 0) return false;
+        if (ReferenceEquals(block, ScCount)) return true;
+
+        var position = block.GetPositionFromPoint(point, true);
+        if (position == null) return false;
+
+        return new TextRange(block.ContentStart, position).Text.Length >= start;
+    }
+
+    private void ScCountDown(FrameworkElement target, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        _scCountPressTarget = target;
+        _scCountPressedWhileOpen = _scCountPopup is { IsOpen: true } || ScCountClosedByPress;
+        _scCountClosedByPressTick = 0;
+    }
+
+    private void ScCountUp(TextBlock target, MouseButtonEventArgs e)
+    {
+        var pressedOn = _scCountPressTarget;
+        var wasOpen = _scCountPressedWhileOpen;
+        _scCountPressTarget = null;
+        _scCountPressedWhileOpen = false;
+        _scCountClosedByPressTick = 0;
+
+        if (!ReferenceEquals(pressedOn, target) || !ScRadioOverCounter(target, ScRadioMousePosition(e, target))) return;
+
+        e.Handled = true;
+        if (wasOpen)
+        {
+            ScRadioCloseCountList();
+            return;
+        }
+
+        ScRadioOpenCountList(target);
+    }
+
+    private void ScCount_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (ScRadioOverCounter(ScCount, ScRadioMousePosition(e, ScCount))) ScCountDown(ScCount, e);
+    }
+
+    private void ScCount_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        ScCountUp(ScCount, e);
+    }
+
+    private void ScCount_MouseLeave(object sender, MouseEventArgs e)
+    {
+        _scCountPressTarget = null;
+    }
+
+    private void RadioMetaData_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        ScCountUp(RadioMetaData, e);
+    }
+
+    private void RadioMetaData_MouseLeave(object sender, MouseEventArgs e)
+    {
+        _scCountPressTarget = null;
+    }
+
+    // La ventanita (se crea la primera vez; el arnes de pruebas la prepara antes de abrirla).
+    internal Popup ScRadioCountPopup()
+    {
+        if (_scCountPopup != null) return _scCountPopup;
+
+        _scCountList = new ScRadioClientList();
+        _scCountPopup = new Popup
+        {
+            Child = _scCountList,
+            Placement = PlacementMode.Custom,
+            CustomPopupPlacementCallback = ScRadioPlaceCountList,
+            StaysOpen = false,
+            AllowsTransparency = true,
+            PopupAnimation = PopupAnimation.None
+        };
+        DependencyPropertyDescriptor.FromProperty(Popup.IsOpenProperty, typeof(Popup))
+            .AddValueChanged(_scCountPopup, ScCountPopup_IsOpenChanged);
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) ScRadioCloseCountList();
+        };
+        return _scCountPopup;
+    }
+
+    internal ScRadioClientList ScRadioCountList => _scCountList;
+
+    private void ScCountPopup_IsOpenChanged(object sender, EventArgs e)
+    {
+        if (_scCountPopup.IsOpen) return;
+
+        if (ReferenceEquals(_scCountOpenGroup, this)) _scCountOpenGroup = null;
+
+        var target = _scCountTarget;
+        if (target is TextBlock block && Mouse.LeftButton == MouseButtonState.Pressed
+                                      && ScRadioOverCounter(block, Mouse.GetPosition(block)))
+            _scCountClosedByPressTick = Environment.TickCount64;
+    }
+
+    private void ScRadioOpenCountList(TextBlock target)
+    {
+        var rows = ScRadioCountRows();
+        if (rows.Count == 0) return; // sin contador a la vista: nada que abrir
+
+        // solo una abierta a la vez
+        if (_scCountOpenGroup != null && !ReferenceEquals(_scCountOpenGroup, this)) _scCountOpenGroup.ScRadioCloseCountList();
+
+        var popup = ScRadioCountPopup();
+        _scCountTarget = target;
+        popup.PlacementTarget = this;
+        ScRadioUpdateCountList(rows);
+        popup.IsOpen = true;
+        _scCountOpenGroup = this;
+    }
+
+    internal void ScRadioCloseCountList()
+    {
+        if (_scCountPopup is { IsOpen: true }) _scCountPopup.IsOpen = false;
+    }
+
+    private List<string> ScRadioCountRows()
+    {
+        return _clientStateSingleton.ScRadioTunedRows(RadioHelper.GetRadio(RadioId));
+    }
+
+    // Repinta la lista abierta con el resto (cada 80 ms): sigue al contador; si ya no hay contador (radio apagada, sin conexion,
+    // otra pestana, tarjeta oculta) se cierra.
+    private void ScRadioRefreshCountList()
+    {
+        if (_scCountPopup is not { IsOpen: true }) return;
+
+        var rows = ScRadioCountRows();
+        var target = ScCountCurrentTarget();
+        if (rows.Count == 0 || !ReferenceEquals(target, _scCountTarget) || !IsVisible
+            || target.Text.IndexOf(ScCountIcon, StringComparison.Ordinal) < 0)
+        {
+            ScRadioCloseCountList();
+            return;
+        }
+
+        ScRadioUpdateCountList(rows);
+    }
+
+    private void ScRadioUpdateCountList(List<string> rows)
+    {
+        // el panel puede estar escalado: la lista igual que la de jugadores conectados del overlay
+        var scale = (Window.GetWindow(this) as AwaRadioOverlayWindow)?.ScaleValue ?? 1;
+        if (!(scale > 0)) scale = 1;
+        if (_scCountList.LayoutTransform is not ScaleTransform transform || transform.ScaleX != scale)
+            _scCountList.LayoutTransform = new ScaleTransform(scale, scale);
+
+        _scCountList.Update(rows);
+
+        // si no cabe entera en el monitor (debajo ni encima del contador), el area con scroll se acorta
+        if (_scCountTarget != null && ScRadioPopupArea(_scCountTarget, out var target, out var area, out _, out var scaleY))
+        {
+            _scCountList.LimitHeight(double.PositiveInfinity);
+            _scCountList.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var desired = _scCountList.DesiredSize.Height;
+            var allowed = ScRadioPopupPlacement.FitHeight(desired * scaleY, target.Top, target.Bottom, area.Top, area.Bottom,
+                ScCountListGap * scaleY) / scaleY;
+            if (allowed < desired - 0.5) _scCountList.LimitHeight(allowed / scale);
+        }
+    }
+
+    private CustomPopupPlacement[] ScRadioPlaceCountList(Size popupSize, Size targetSize, Point offset)
+    {
+        if (_scCountTarget == null
+            || !ScRadioPopupArea(_scCountTarget, out var target, out var area, out var scaleX, out var scaleY))
+            return new[] { new CustomPopupPlacement(new Point(0, targetSize.Height), PopupPrimaryAxis.None) };
+
+        var (x, y) = ScRadioPopupPlacement.Place(target.Left, target.Top, target.Bottom, popupSize.Width * scaleX,
+            popupSize.Height * scaleY, area.Left, area.Top, area.Right, area.Bottom, ScCountListGap * scaleY);
+        // el destino del Popup es la tarjeta entera (no el texto del contador: la lista heredaria su alineacion centrada), asi que
+        // el desplazamiento se mide desde la esquina de la tarjeta
+        var origin = PointToScreen(new Point(0, 0));
+        return new[] { new CustomPopupPlacement(new Point((x - origin.X) / scaleX, (y - origin.Y) / scaleY), PopupPrimaryAxis.None) };
     }
 
     // La rejilla de canales (sin abrirla; el arnes de render la pinta con esto).

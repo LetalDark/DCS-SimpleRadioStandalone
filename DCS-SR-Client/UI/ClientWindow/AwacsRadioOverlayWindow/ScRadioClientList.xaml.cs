@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -14,6 +15,7 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.AwacsRadioOv
 // SC-Radio: lista de nicks conectados que sale bajo el estado del overlay AWACS (Popup de AwacsOverlay.xaml).
 // El overlay llama a Update() con su temporizador (80 ms) mientras el Popup esta abierto: Update repinta la lista solo
 // si cambia (jugadores, nombres u orden) y, si no, refresca en sitio el mute y el semaforo de "esta hablando".
+// El contador de gente de cada radio abre la misma lista solo con los de su frecuencia: Update(guids).
 public partial class ScRadioClientList : UserControl
 {
     private ScRadioClientEntry[] _current;
@@ -27,10 +29,34 @@ public partial class ScRadioClientList : UserControl
     public void Update()
     {
         var self = ClientStateSingleton.Instance.ShortGUID;
-        var entries = ScRadioClientListLayout.Order(
-                ConnectedClientsSingleton.Instance.Clients
-                    .Select(pair => new ScRadioClientEntry(pair.Key, pair.Value?.Name ?? "---", pair.Key == self)),
-                entry => entry.Name, entry => entry.IsSelf, entry => entry.Guid)
+        Apply(ConnectedClientsSingleton.Instance.Clients
+            .Select(pair => new ScRadioClientEntry(pair.Key, pair.Value?.Name ?? "---", pair.Key == self)));
+    }
+
+    /// <summary>
+    ///     Igual que <see cref="Update()" /> pero solo con los jugadores de <paramref name="guids" /> (la lista que abre el
+    ///     contador de una radio: tu y los de su frecuencia). Una fila por identificador, aunque ya no este en el servidor
+    ///     (nombre "---"), para que el numero de filas sea el del contador. El mute y el semaforo son los mismos de
+    ///     siempre (Muted del cliente compartido).
+    /// </summary>
+    public void Update(IReadOnlyCollection<string> guids)
+    {
+        var self = ClientStateSingleton.Instance.ShortGUID;
+        Apply(guids.Select(guid =>
+        {
+            var known = ConnectedClientsSingleton.Instance.TryGetValue(guid, out var client);
+            var name = known ? client?.Name : null;
+            if (string.IsNullOrEmpty(name) && guid == self) name = ClientStateSingleton.Instance.LastSeenName;
+            return new ScRadioClientEntry(guid, string.IsNullOrEmpty(name) ? "---" : name, guid == self);
+        }));
+    }
+
+    /// <summary>Filas que tiene ahora la lista.</summary>
+    public int RowCount => _current?.Length ?? 0;
+
+    private void Apply(IEnumerable<ScRadioClientEntry> source)
+    {
+        var entries = ScRadioClientListLayout.Order(source, entry => entry.Name, entry => entry.IsSelf, entry => entry.Guid)
             .ToArray();
 
         if (_current != null && entries.Select(e => e.Key).SequenceEqual(_current.Select(e => e.Key)))
@@ -44,6 +70,17 @@ public partial class ScRadioClientList : UserControl
         _current = entries;
         ClientItems.ItemsSource = entries;
         EmptyText.Visibility = entries.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Lista abierta junto a un contador: si no cabe entera dentro del monitor, el area con scroll se acorta (el resto de la lista
+    // no cambia). 'available' es el alto que se puede usar, ya en las unidades de la propia lista (sin la escala del panel).
+    private const double ChromeHeight = 30; // margenes de arriba y abajo (12) + pie "N mas abajo" (14 + 4)
+
+    internal void LimitHeight(double available)
+    {
+        var max = Math.Max(2 * ScRadioClientListLayout.RowHeight,
+            Math.Min(ScRadioClientListLayout.RowHeight * ScRadioClientListLayout.MaxVisibleRows, available - ChromeHeight));
+        if (Math.Abs(ListScroll.MaxHeight - max) > 0.01) ListScroll.MaxHeight = max;
     }
 
     // Pie "N mas abajo": cuantas filas quedan por debajo del area visible. Se recalcula con cada cambio del scroll (rueda,
