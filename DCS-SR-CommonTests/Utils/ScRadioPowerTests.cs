@@ -300,6 +300,50 @@ public class ScRadioPowerTests
         Assert.IsFalse(button.Contains("ToolTip"), "el unico texto visible es ON/OFF");
     }
 
+    // Contador de gente de cada radio del panel: los demas en la frecuencia mas tu.
+    [TestMethod]
+    public void Contador_Solo_MuestraUno()
+    {
+        Assert.AreEqual(1, ScRadioPower.TunedCountShown(false, true, true, 0));
+    }
+
+    [TestMethod]
+    public void Contador_ConOtro_MuestraDos()
+    {
+        Assert.AreEqual(2, ScRadioPower.TunedCountShown(false, true, true, 1));
+        Assert.AreEqual(5, ScRadioPower.TunedCountShown(false, true, true, 4));
+    }
+
+    [TestMethod]
+    public void Contador_RadioApagada_SinContador()
+    {
+        Assert.AreEqual(0, ScRadioPower.TunedCountShown(true, true, true, 0));
+        Assert.AreEqual(0, ScRadioPower.TunedCountShown(true, true, true, 3));
+    }
+
+    [TestMethod]
+    public void Contador_SinConexion_SinContador()
+    {
+        Assert.AreEqual(0, ScRadioPower.TunedCountShown(false, false, true, 0));
+        Assert.AreEqual(0, ScRadioPower.TunedCountShown(false, false, true, 3));
+    }
+
+    [TestMethod]
+    public void Contador_ServidorLoDesactiva_SinContador()
+    {
+        Assert.AreEqual(0, ScRadioPower.TunedCountShown(false, true, false, 3));
+    }
+
+    // Las tres pestanas leen el mismo numero: ninguna llama a ClientsOnFreq por su cuenta.
+    [TestMethod]
+    public void Contador_LasPestanasUsanElMismoCalculo()
+    {
+        var code = System.IO.File.ReadAllText(Find("DCS-SR-Client/UI/ClientWindow/AwacsRadioOverlayWindow/AwacsRadioControlGroup.xaml.cs"));
+        Assert.IsFalse(code.Contains("ClientsOnFreq"), "el panel no debe contar por su cuenta");
+        Assert.AreEqual(2, System.Text.RegularExpressions.Regex.Matches(code, "ScRadioTunedCountShown").Count,
+            "pestana Radio y pestanas Cif./Can.");
+    }
+
     private static string Find(string relative)
     {
         var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);

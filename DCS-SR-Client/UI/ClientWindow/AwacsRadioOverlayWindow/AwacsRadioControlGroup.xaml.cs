@@ -600,10 +600,8 @@ public partial class RadioControlGroup : UserControl
 
             RadioLabel.Text = dcsPlayerRadioInfo.radios[RadioId].name;
 
-            // SC-Radio: una radio apagada no muestra el contador de gente sintonizada
-            var count = currentRadio.scRadioOff
-                ? 0
-                : _clientStateSingleton.ClientsOnFreq(currentRadio.freq, currentRadio.modulation);
+            // SC-Radio: contador de gente en la frecuencia, contandote a ti; sin contador si la radio esta apagada o sin conexion
+            var count = _clientStateSingleton.ScRadioTunedCountShown(currentRadio);
 
             if (count > 0) RadioMetaData.Text += " 👤" + count;
 
@@ -854,9 +852,7 @@ public partial class RadioControlGroup : UserControl
         var radio = RadioHelper.GetRadio(RadioId);
         if (radio == null) return;
 
-        var count = radio.scRadioOff
-            ? 0
-            : _clientStateSingleton.ClientsOnFreq(radio.freq, radio.modulation);
+        var count = _clientStateSingleton.ScRadioTunedCountShown(radio); // el mismo numero que en la pestana Radio
         ScText(ScCount, count > 0 ? "\U0001F464" + count : "");
 
         string display;

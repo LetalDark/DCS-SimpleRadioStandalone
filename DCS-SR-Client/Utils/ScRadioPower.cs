@@ -19,6 +19,14 @@ public static class ScRadioPower
     /// <summary>Opacidad de la tarjeta de una radio apagada (la misma que una barra desactivada).</summary>
     public const double OffOpacity = 0.4;
 
+    /// <summary>
+    ///     Numero que muestra el contador de gente de una radio del panel: los demas en la frecuencia mas tu (el cliente local
+    ///     cuenta). 0 = sin contador: radio apagada, sin conexion al servidor o contador desactivado en el servidor.
+    ///     ClientStateSingleton.ClientsOnFreq no cuenta al cliente local y no cambia: se suma solo al mostrarlo.
+    /// </summary>
+    public static int TunedCountShown(bool off, bool connected, bool serverShowsCount, int othersOnFreq) =>
+        off || !connected || !serverShowsCount ? 0 : othersOnFreq + 1;
+
     /// <summary>Modulacion con la que el resto de clientes y el servidor ven una radio: DISABLED si esta apagada.</summary>
     public static Modulation ModulationSeenByOthers(Modulation modulation, bool off) =>
         off ? Modulation.DISABLED : modulation;

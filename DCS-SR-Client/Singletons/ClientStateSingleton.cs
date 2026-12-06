@@ -9,6 +9,7 @@ using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.DCS.Models.DCSState;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.Models;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.VAICOM.Models;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Settings.RadioChannels;
+using Ciribob.DCS.SimpleRadio.Standalone.Client.Utils;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.RadioOverlayWindow.PresetChannels;
 using Ciribob.DCS.SimpleRadio.Standalone.Common;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Helpers;
@@ -280,6 +281,18 @@ public sealed class ClientStateSingleton : PropertyChangedBaseClass, IHandle<TCP
                 }
 
         return count;
+    }
+
+    // SC-Radio: numero del contador de gente del panel = los demas en la frecuencia (ClientsOnFreq, que no cambia) mas tu.
+    // Sin contador (0) si la radio esta apagada, no hay conexion o el servidor desactiva el contador.
+    public int ScRadioTunedCountShown(DCSRadio radio)
+    {
+        if (radio == null) return 0;
+
+        var serverShowsCount = SyncedServerSettings.Instance.GetSettingAsBool(ServerSettingsKeys.SHOW_TUNED_COUNT);
+
+        return ScRadioPower.TunedCountShown(radio.scRadioOff, IsConnected, serverShowsCount,
+            radio.scRadioOff || !serverShowsCount ? 0 : ClientsOnFreq(radio.freq, radio.modulation));
     }
 
     // Holds the dynamic display name of the connected tool (e.g., "LotATC", "DCS Airspace").
