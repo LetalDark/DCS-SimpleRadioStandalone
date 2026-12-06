@@ -68,6 +68,37 @@ public static class ScRadioPower
         radioId > 0 && IsRealRadio(modulation) && (off || CanSwitchOff(radioId, modulation, onCount));
 
     /// <summary>
+    ///     Radio a la que pasa la seleccion al apagar la seleccionada <paramref name="offId" />: la radio encendida mas cercana
+    ///     en numero, contando en circulo las radios del panel (las reales, apagadas o no; el intercom no cuenta) y con empate la
+    ///     siguiente (apagar 3 con 2 y 4 encendidas -> 4). -1 si no queda ninguna encendida. Nunca devuelve el intercom.
+    ///     Se llama con la radio ya apagada (<c>scRadioOff</c> = true).
+    /// </summary>
+    public static int NextSelectionAfterOff(int offId, DCSRadio[] radios)
+    {
+        if (radios == null) return -1;
+
+        var panel = new List<int>();
+        for (var id = 1; id < radios.Length; id++)
+            if (radios[id] != null && IsRealRadio(radios[id].modulation))
+                panel.Add(id);
+
+        var start = panel.IndexOf(offId);
+        if (start < 0) return -1;
+
+        // de 1 en 1 hacia cada lado: el primer paso en que alguno esta encendido; a igual distancia gana la siguiente
+        for (var step = 1; step <= panel.Count / 2 + 1; step++)
+        {
+            var next = panel[(start + step) % panel.Count];
+            if (next != offId && !radios[next].scRadioOff) return next;
+
+            var previous = panel[((start - step) % panel.Count + panel.Count) % panel.Count];
+            if (previous != offId && !radios[previous].scRadioOff) return previous;
+        }
+
+        return -1;
+    }
+
+    /// <summary>
     ///     Quita de las radios por las que se transmite las que estan apagadas (la seleccionada, las de transmision
     ///     simultanea y el intercom). <paramref name="sendingOn" /> es la radio que se marca como "transmitiendo": si la
     ///     quitada era esa pasa a la primera que queda, y a -1 si no queda ninguna.
@@ -91,4 +122,31 @@ public static class ScRadioPower
 
         return kept;
     }
+}
+
+// SC-Radio: al apagar la radio seleccionada la seleccion salta a otra; si en ese momento se estaba hablando (PTT mantenido), la
+// transmision se corta y no vuelve a salir hasta soltar y volver a pulsar el PTT (no se sigue hablando por la radio nueva sin
+// querer). Logica pura: el cliente de audio avisa de si el PTT esta pulsado y pregunta si debe callar.
+public sealed class ScRadioPttCut
+{
+    private volatile bool _held;
+    private volatile bool _cut;
+
+    public static ScRadioPttCut Instance { get; } = new();
+
+    /// <summary>El cliente de audio avisa del estado del PTT en cada lectura de teclas. Soltarlo levanta el corte.</summary>
+    public void SetPttHeld(bool held)
+    {
+        _held = held;
+        if (!held) _cut = false;
+    }
+
+    /// <summary>La seleccion acaba de saltar por apagar la radio: si el PTT esta pulsado, se corta hasta soltarlo.</summary>
+    public void CutIfTransmitting()
+    {
+        if (_held) _cut = true;
+    }
+
+    /// <summary>La transmision esta cortada ahora (PTT pulsado desde antes del salto, sin soltar).</summary>
+    public bool IsCut => _cut;
 }

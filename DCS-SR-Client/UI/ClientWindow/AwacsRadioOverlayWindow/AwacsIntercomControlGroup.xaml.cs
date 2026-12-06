@@ -32,6 +32,14 @@ public partial class IntercomControlGroup : UserControl
         // usuario o el estado)
         RadioVolume.ValueChanged += RadioVolume_ValueChanged;
         ScRadioShowVolume(RadioVolume.Value);
+
+        // SC-Radio: parpadeo del nombre del intercom cuando esta fijado y una seleccion se rechaza (solo mientras esta en pantalla)
+        Loaded += (_, _) =>
+        {
+            ScRadioPinState.Instance.SelectionRejected -= ScRadioStartPinBlink;
+            ScRadioPinState.Instance.SelectionRejected += ScRadioStartPinBlink;
+        };
+        Unloaded += (_, _) => ScRadioPinState.Instance.SelectionRejected -= ScRadioStartPinBlink;
     }
 
     // SC-Radio: intercom silenciado con el altavoz (la barra no se mueve, queda atenuada, el porcentaje es 0 y el altavoz va
@@ -129,11 +137,23 @@ public partial class IntercomControlGroup : UserControl
     {
         var currentRadio = _clientStateSingleton.DcsPlayerRadioInfo.radios[RadioId];
 
-        // SC-Radio: con una radio fijada no se cambia la seleccionada
-        if (currentRadio.modulation != Modulation.DISABLED && ScRadioPinState.Instance.AllowsSelect(RadioId))
+        // SC-Radio: con una radio fijada no se cambia la seleccionada (y el nombre de la fijada parpadea)
+        if (currentRadio.modulation != Modulation.DISABLED && ScRadioPinState.Instance.TrySelect(RadioId))
             if (_clientStateSingleton.DcsPlayerRadioInfo.control ==
                 DCSPlayerRadioInfo.RadioSwitchControls.HOTAS)
                 _clientStateSingleton.DcsPlayerRadioInfo.selected = (short)RadioId;
+    }
+
+    // SC-Radio: una seleccion rechazada por la radio fijada (tecla, clic en el panel, intercom) hace parpadear el nombre de la
+    // fijada, si es la de este grupo. El aviso llega desde el hilo de la tecla: se pasa al de la interfaz.
+    private void ScRadioStartPinBlink(int pinnedId)
+    {
+        if (pinnedId != RadioId) return;
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (ScRadioPinState.Instance.IsPinnedRadio(RadioId)) ScRadioPinColor.Blink(RadioLabel);
+        }));
     }
 
     private void RadioVolume_DragStarted(object sender, RoutedEventArgs e)

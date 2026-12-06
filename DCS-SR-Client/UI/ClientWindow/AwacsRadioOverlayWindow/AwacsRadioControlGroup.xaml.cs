@@ -60,6 +60,14 @@ public partial class RadioControlGroup : UserControl
             if (ReferenceEquals(e.OriginalSource, this)) ScRadioEndKeyEdit(false, false); // no las de los elementos de dentro
         };
 
+        // SC-Radio: parpadeo del nombre de la radio fijada cuando una seleccion se rechaza (solo mientras el grupo esta en pantalla)
+        Loaded += (_, _) =>
+        {
+            ScRadioPinState.Instance.SelectionRejected -= ScRadioStartPinBlink;
+            ScRadioPinState.Instance.SelectionRejected += ScRadioStartPinBlink;
+        };
+        Unloaded += (_, _) => ScRadioPinState.Instance.SelectionRejected -= ScRadioStartPinBlink;
+
         // SC-Radio: altavoz y porcentaje en el hueco de RT; siguen a la barra (la mueva el usuario o el programa)
         RadioVolume.ValueChanged += RadioVolume_ValueChanged;
         ScRadioShowVolume(RadioVolume.Value);
@@ -361,6 +369,18 @@ public partial class RadioControlGroup : UserControl
     private void RadioSelectSwitch(object sender, RoutedEventArgs e)
     {
         RadioHelper.SelectRadio(RadioId);
+    }
+
+    // SC-Radio: una seleccion rechazada por la radio fijada (tecla, clic en el panel, intercom) hace parpadear el nombre de la
+    // fijada, si es la de este grupo. El aviso llega desde el hilo de la tecla: se pasa al de la interfaz.
+    private void ScRadioStartPinBlink(int pinnedId)
+    {
+        if (pinnedId != RadioId) return;
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (ScRadioPinState.Instance.IsPinnedRadio(RadioId)) ScRadioPinColor.Blink(RadioLabel);
+        }));
     }
 
     private void RadioFrequencyText_Click(object sender, MouseButtonEventArgs e)

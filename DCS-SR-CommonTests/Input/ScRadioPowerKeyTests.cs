@@ -189,7 +189,7 @@ public class ScRadioPowerKeyTests
 
         var helper = File.ReadAllText(Repo("DCS-SR-Client/Utils/RadioHelper.cs"));
         StringAssert.Contains(Between(helper, "public static bool ScRadioToggleSelectedPower()", "public static void ScRadioToggleMute"),
-            "ScRadioTogglePower(info.selected)");
+            "ScRadioTogglePower(target)"); // la radio objetivo de las teclas: la seleccionada; con compacto + fijada, la que se ve
     }
 
     private static string Between(string text, string from, string to)
