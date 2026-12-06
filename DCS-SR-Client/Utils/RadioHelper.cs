@@ -145,6 +145,32 @@ public static class RadioHelper
 
     public static bool SelectRadio(int radioId) => SelectRadio(radioId, true);
 
+    // SC-Radio: por id (0 = intercom), la radio existe, apagada o no (la vista compacta puede ver una apagada para encenderla).
+    private static bool[] ScRadioExisting(DCSPlayerRadioInfo info)
+    {
+        var exists = new bool[info.radios.Length];
+        for (var id = 0; id < exists.Length; id++)
+            exists[id] = info.radios[id] != null && info.radios[id].modulation != Modulation.DISABLED;
+        return exists;
+    }
+
+    // SC-Radio: tecla de radio N con el panel compacto y una radio fijada: cambia la radio que se VE, no la seleccionada (el PTT
+    // sigue saliendo por la fijada) y no avisa. Devuelve si la tecla se consumio (false = SelectRadio como siempre).
+    public static bool ScRadioViewSelect(int radioId)
+    {
+        var info = ClientStateSingleton.Instance.DcsPlayerRadioInfo;
+        if (!ScRadioPinView.Instance.Active || info == null || !info.IsCurrent()
+            || info.control != DCSPlayerRadioInfo.RadioSwitchControls.HOTAS) return false;
+
+        return ScRadioPinView.Instance.Show(radioId, ScRadioExisting(info));
+    }
+
+    // SC-Radio: siguiente / anterior con la vista compacta separada de la seleccionada (ver ScRadioViewSelect).
+    private static bool ScRadioViewStep(DCSPlayerRadioInfo info, int delta)
+    {
+        return ScRadioPinView.Instance.Active && ScRadioPinView.Instance.Step(info.selected, delta, ScRadioExisting(info));
+    }
+
     // SC-Radio: con notify, un rechazo por la radio fijada avisa al panel (parpadeo del nombre de la fijada); siguiente / anterior
     // prueban radio por radio sin avisar cada vez y avisan una sola vez al principio.
     private static bool SelectRadio(int radioId, bool notify)
@@ -229,6 +255,9 @@ public static class RadioHelper
         if (dcsPlayerRadioInfo != null && dcsPlayerRadioInfo.IsCurrent() &&
             dcsPlayerRadioInfo.control == DCSPlayerRadioInfo.RadioSwitchControls.HOTAS)
         {
+            // SC-Radio: panel compacto con radio fijada: cambia la radio que se ve, no la seleccionada, y no avisa
+            if (ScRadioViewStep(dcsPlayerRadioInfo, 1)) return;
+
             // SC-Radio: con la radio fijada seleccionada ninguna otra se puede elegir: se avisa una vez (parpadeo del nombre) y
             // no se prueba radio por radio
             if (ScRadioPinState.Instance.IsPinnedRadio(dcsPlayerRadioInfo.selected))
@@ -268,6 +297,8 @@ public static class RadioHelper
             dcsPlayerRadioInfo.control == DCSPlayerRadioInfo.RadioSwitchControls.HOTAS)
         {
             // SC-Radio: igual que en SelectNextRadio
+            if (ScRadioViewStep(dcsPlayerRadioInfo, -1)) return;
+
             if (ScRadioPinState.Instance.IsPinnedRadio(dcsPlayerRadioInfo.selected))
             {
                 ScRadioPinState.Instance.NotifyRejected();
@@ -487,11 +518,14 @@ public static class RadioHelper
         return true;
     }
 
-    // SC-Radio: tecla "Encender/apagar radio": conmuta la radio seleccionada (con las mismas reglas que el boton del panel).
+    // SC-Radio: tecla "Encender/apagar radio": conmuta la radio seleccionada (con las mismas reglas que el boton del panel). Con
+    // el panel compacto y una radio fijada, la que se VE (ScRadioPinView): apagar una que no es la seleccionada no mueve la seleccion.
     public static bool ScRadioToggleSelectedPower()
     {
         var info = ClientStateSingleton.Instance.DcsPlayerRadioInfo;
-        return info != null && info.IsCurrent() && ScRadioTogglePower(info.selected);
+        if (info == null || !info.IsCurrent()) return false;
+
+        return ScRadioTogglePower(ScRadioPinView.Instance.Viewed(info.selected, ScRadioExisting(info)));
     }
 
     // SC-Radio: el altavoz de la barra de volumen del panel silencia la radio (la barra no se mueve) o quita el silencio.

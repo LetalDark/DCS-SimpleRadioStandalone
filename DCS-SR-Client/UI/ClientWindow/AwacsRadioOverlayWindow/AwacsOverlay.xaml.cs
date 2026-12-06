@@ -71,6 +71,7 @@ public partial class AwaRadioOverlayWindow : Window
         // Si se cerro en vista compacta, se abre compacta (ajuste ScRadioCompactView).
         // Cada vista (completa / compacta) recuerda su posicion y su escala (ScRadioViewMemory).
         _scRadioCompact = _scRadioCompactMode.IsCompact;
+        ScRadioSyncPinView();
         _scRadioViews = ScRadioLoadViews();
         var start = _scRadioViews.Start(_scRadioCompact, Left, Top, ScRadioViewMemory.DefaultScale);
         if (_scRadioCompact) ScRadioUpdateShown();
@@ -119,6 +120,7 @@ public partial class AwaRadioOverlayWindow : Window
         // SC-Radio: sin conexion no hay radio que tener fijada
         if (!_clientStateSingleton.IsConnected && ScRadioPinState.Instance.IsPinned) ScRadioPinState.Instance.Release();
 
+        ScRadioSyncPinView();
         ScRadioRefreshTitleBar();
         ScRadioUpdateLayout();
         ScRadioRefreshTalkingLine();
@@ -341,8 +343,16 @@ public partial class AwaRadioOverlayWindow : Window
         var available = new bool[info.radios.Length];
         for (var id = 0; id < available.Length; id++)
             available[id] = info.radios[id] != null && info.radios[id].modulation != Modulation.DISABLED;
-        selected = info.selected;
+        // Compacto con una radio fijada: la que se ve puede no ser la seleccionada (ScRadioPinView); si no, es la seleccionada.
+        selected = ScRadioPinView.Instance.Viewed(info.selected, available);
         return available;
+    }
+
+    // Compacto, a la vista y con una radio fijada, las teclas de radio cambian la radio que se ve y no la seleccionada. Con el
+    // panel oculto o minimizado (o en vista completa) no hay vista aparte: se ve la seleccionada.
+    private void ScRadioSyncPinView()
+    {
+        ScRadioPinView.Instance.Compact = _scRadioCompact && IsVisible && WindowState != WindowState.Minimized;
     }
 
     private void ScRadioUpdateShown()
@@ -393,6 +403,7 @@ public partial class AwaRadioOverlayWindow : Window
         var scale = ScRadioCurrentScale();
 
         _scRadioCompact = _scRadioCompactMode.Toggle();
+        ScRadioSyncPinView();
         if (_scRadioCompact) ScRadioUpdateShown();
         var target = _scRadioViews.SwitchTo(_scRadioCompact, left, top, scale);
         // La posicion final va dentro del cambio de tamano (un solo SetWindowPos): Width/Height y Left/Top por separado
@@ -1066,6 +1077,7 @@ public partial class AwaRadioOverlayWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        ScRadioPinView.Instance.Compact = false; // SC-Radio: sin panel no hay vista aparte
         _scRadioForegroundHook?.Dispose();
         // SC-Radio: cerrar el panel cierra SC-Radio entero, salvo que lo cierre el propio programa para sustituirlo.
         var main = Application.Current.MainWindow as MainWindow;

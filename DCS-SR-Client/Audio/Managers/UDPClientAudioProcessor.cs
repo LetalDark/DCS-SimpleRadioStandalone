@@ -818,6 +818,10 @@ public class UDPClientAudioProcessor : IDisposable
 
                     if (radioId < _clientStateSingleton.DcsPlayerRadioInfo.radios.Length)
                     {
+                        // SC-Radio: panel compacto con radio fijada: la tecla cambia la radio que se ve y nada mas (ni la
+                        // selecciona, ni avisa, ni cuenta como PTT aunque "radio switch is PTT" este activo)
+                        if (RadioHelper.ScRadioViewSelect(radioId)) continue;
+
                         var clientRadio = _clientStateSingleton.DcsPlayerRadioInfo.radios[radioId];
 
                         if (RadioHelper.SelectRadio(radioId))
@@ -845,6 +849,7 @@ public class UDPClientAudioProcessor : IDisposable
                 {
                     _lastPTTPress = DateTime.Now.Ticks;
                     ptt = true;
+                    ScRadioPinView.Instance.Reset(); // SC-Radio: al hablar, el panel compacto vuelve a la radio fijada
                 }
                 else if (inputBindState.MainDevice.InputBind == InputBinding.IntercomPTT)
                 {
