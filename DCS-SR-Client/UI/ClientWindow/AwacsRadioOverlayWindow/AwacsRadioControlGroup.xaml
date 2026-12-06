@@ -198,6 +198,8 @@
                                    Background="Black"
                                    Foreground="#00FF00"
                                    MouseLeftButtonDown="ScDisplay_MouseLeftButtonDown"
+                                   MouseLeftButtonUp="ScDisplay_MouseLeftButtonUp"
+                                   MouseLeave="ScDisplay_MouseLeave"
                                    MouseWheel="ScCenter_MouseWheel"
                                    scr:ScRadioDragZone.NoDrag="True"
                                    Style="{StaticResource ScMfd.DisplayText}"

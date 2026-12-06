@@ -1,4 +1,6 @@
-﻿using System.Globalization;
+﻿using System;
+using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -958,27 +960,144 @@ public partial class RadioControlGroup : UserControl
     }
 
     // Pulsar el nombre del canal abre la rejilla (los nombres NOMBRE-N agrupados por NOMBRE, con botones de numero; si los nombres
-    // no siguen ese patron, la lista de siempre). Elegir un canal cierra la rejilla.
+    // no siguen ese patron, la lista de siempre). Elegir un canal, pulsar otra vez el nombre o pulsar fuera la cierra.
+    //
+    // La rejilla se abre al SOLTAR el boton, no al pulsarlo: un Popup con StaysOpen=False captura el raton y cierra con
+    // cualquier boton que llegue "fuera" de el, tambien con el que se suelta; abierta al pulsar, se cerraba al soltar.
+    // Con la rejilla abierta, pulsar el nombre la cierra al BAJAR el raton (clic "fuera") y la pulsacion no llega al nombre:
+    // el soltar siguiente no es una pulsacion suya y no la reabre (igual que la lista de jugadores del overlay).
     private Popup _scChannelPopup;
+    private bool _scDisplayPressed;
+    private bool _scDisplayPressedWhileOpen;
+    private long _scChannelClosedByPressTick; // 0: ninguna
+
+    private bool ScChannelClosedByPress =>
+        _scChannelClosedByPressTick != 0 && Environment.TickCount64 - _scChannelClosedByPressTick < 1500;
 
     private void ScDisplay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (ScCurrentTab != ScTab.Channel || !ScStepDown.IsEnabled) return;
 
         e.Handled = true;
+        _scDisplayPressed = true;
+        _scDisplayPressedWhileOpen = _scChannelPopup is { IsOpen: true } || ScChannelClosedByPress;
+        _scChannelClosedByPressTick = 0;
+    }
 
-        ScRadioReloadChannels();
-        if (ScChannelCount() == 0) return;
+    private void ScDisplay_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        var pressed = _scDisplayPressed;
+        var wasOpen = _scDisplayPressedWhileOpen;
+        _scDisplayPressed = false;
+        _scDisplayPressedWhileOpen = false;
+        _scChannelClosedByPressTick = 0;
 
-        _scChannelPopup ??= new Popup
+        if (!pressed || ScCurrentTab != ScTab.Channel || !ScStepDown.IsEnabled) return;
+
+        e.Handled = true;
+        if (wasOpen)
+        {
+            if (_scChannelPopup != null) _scChannelPopup.IsOpen = false;
+            return;
+        }
+
+        ScRadioOpenChannelGrid();
+    }
+
+    private void ScDisplay_MouseLeave(object sender, MouseEventArgs e)
+    {
+        _scDisplayPressed = false;
+    }
+
+    // La ventanita de la rejilla (se crea la primera vez; el arnes de pruebas la prepara antes de abrirla).
+    internal Popup ScRadioChannelPopup()
+    {
+        if (_scChannelPopup != null) return _scChannelPopup;
+
+        _scChannelPopup = new Popup
         {
             PlacementTarget = ScDisplay,
-            Placement = PlacementMode.Bottom,
+            Placement = PlacementMode.Custom,
+            CustomPopupPlacementCallback = ScRadioPlaceChannelGrid,
             StaysOpen = false,
             AllowsTransparency = true
         };
-        _scChannelPopup.Child = ScRadioBuildChannelGrid();
-        _scChannelPopup.IsOpen = true;
+        DependencyPropertyDescriptor.FromProperty(Popup.IsOpenProperty, typeof(Popup))
+            .AddValueChanged(_scChannelPopup, ScChannelPopup_IsOpenChanged);
+        return _scChannelPopup;
+    }
+
+    private void ScRadioOpenChannelGrid()
+    {
+        ScRadioReloadChannels();
+        if (ScChannelCount() == 0) return;
+
+        var popup = ScRadioChannelPopup();
+        var grid = ScRadioBuildChannelGrid();
+        ScRadioFitChannelGrid(grid);
+        popup.Child = grid;
+        popup.IsOpen = true;
+    }
+
+    private void ScChannelPopup_IsOpenChanged(object sender, EventArgs e)
+    {
+        if (_scChannelPopup.IsOpen) return;
+
+        var overDisplay = new Rect(0, 0, ScDisplay.ActualWidth, ScDisplay.ActualHeight)
+            .Contains(Mouse.GetPosition(ScDisplay));
+        if (overDisplay && Mouse.LeftButton == MouseButtonState.Pressed) _scChannelClosedByPressTick = Environment.TickCount64;
+    }
+
+    // Donde esta el nombre del canal en pantalla (pixeles), el area de trabajo de su monitor y los pixeles por unidad de WPF.
+    // El Popup de WPF solo prueba "debajo" y "encima" y, si no cabe en ninguno, deja que la rejilla se salga de la pantalla
+    // (por arriba, la fila de nombres sueltos): la posicion y el alto los decide ScRadioPopupPlacement.
+    private bool ScRadioChannelGridArea(out Rect target, out Rect area, out double scaleX, out double scaleY)
+    {
+        target = area = Rect.Empty;
+        scaleX = scaleY = 1;
+        try
+        {
+            var dpi = VisualTreeHelper.GetDpi(ScDisplay);
+            scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1;
+            scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1;
+            target = new Rect(ScDisplay.PointToScreen(new Point(0, 0)),
+                ScDisplay.PointToScreen(new Point(ScDisplay.ActualWidth, ScDisplay.ActualHeight)));
+            var work = System.Windows.Forms.Screen.FromRectangle(new System.Drawing.Rectangle((int)target.Left, (int)target.Top,
+                Math.Max(1, (int)target.Width), Math.Max(1, (int)target.Height))).WorkingArea;
+            area = new Rect(work.Left, work.Top, work.Width, work.Height);
+            return true;
+        }
+        catch (InvalidOperationException) // sin ventana a la que pertenezca (no deberia pasar con la rejilla abierta desde la tarjeta)
+        {
+            return false;
+        }
+    }
+
+    private const double ScChannelGridGap = 2;
+
+    // Si la rejilla entera no cabe en el monitor (debajo ni encima del nombre), se acorta y sale la barra de desplazamiento.
+    internal void ScRadioFitChannelGrid(Border grid)
+    {
+        if (!ScRadioChannelGridArea(out var target, out var area, out _, out var scaleY)) return;
+
+        grid.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var desired = grid.DesiredSize.Height;
+        var allowed = ScRadioPopupPlacement.FitHeight(desired * scaleY, target.Top, target.Bottom, area.Top, area.Bottom,
+            ScChannelGridGap * scaleY) / scaleY;
+        if (allowed >= desired - 0.5 || grid.Child is not ScrollViewer scroll) return;
+
+        var chrome = grid.Padding.Top + grid.Padding.Bottom + grid.BorderThickness.Top + grid.BorderThickness.Bottom;
+        scroll.MaxHeight = Math.Max(20, allowed - chrome);
+    }
+
+    private CustomPopupPlacement[] ScRadioPlaceChannelGrid(Size popupSize, Size targetSize, Point offset)
+    {
+        if (!ScRadioChannelGridArea(out var target, out var area, out var scaleX, out var scaleY))
+            return new[] { new CustomPopupPlacement(new Point(0, targetSize.Height), PopupPrimaryAxis.None) };
+
+        var (x, y) = ScRadioPopupPlacement.Place(target.Left, target.Top, target.Bottom, popupSize.Width * scaleX,
+            popupSize.Height * scaleY, area.Left, area.Top, area.Right, area.Bottom, ScChannelGridGap * scaleY);
+        return new[] { new CustomPopupPlacement(new Point((x - target.Left) / scaleX, (y - target.Top) / scaleY), PopupPrimaryAxis.None) };
     }
 
     // La rejilla de canales (sin abrirla; el arnes de render la pinta con esto).
