@@ -149,8 +149,9 @@
                              Text="000.000"
                              TextAlignment="Center"
                              TextWrapping="Wrap" />
+                    <!--  SC-Radio: 94 px (60 + 94 = 154, el ancho de la tarjeta): el recuadro llega hasta el borde derecho  -->
                     <TextBlock x:Name="RadioMetaData"
-                               Width="80"
+                               Width="94"
                                Height="15"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
@@ -163,8 +164,9 @@
                                Text="AM"
                                TextAlignment="Center"
                                TextWrapping="NoWrap" />
+                    <!--  SC-Radio: nicks de todos los que suenan por esta radio (ScRadioSpeakerQueue), a todo el ancho  -->
                     <TextBlock x:Name="TransmitterName"
-                               Width="140"
+                               Width="154"
                                Height="15"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
@@ -176,10 +178,10 @@
                                TextAlignment="Center"
                                TextWrapping="NoWrap" />
 
-                    <!--  SC-Radio: recuadro central de Cif. y Can. (sustituye a la frecuencia y la modulacion, 110 + 30 = 140 px como ellas):
+                    <!--  SC-Radio: recuadro central de Cif. y Can. (sustituye a la frecuencia y la modulacion, 154 px como ellas):
                           flecha izquierda, display negro con "Clave N" / "N: NOMBRE" y flecha derecha  -->
                     <Grid x:Name="ScCenter"
-                          Width="110"
+                          Width="154"
                           Height="15"
                           Visibility="Collapsed">
                         <Grid.ColumnDefinitions>

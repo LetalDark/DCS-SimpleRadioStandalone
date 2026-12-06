@@ -950,7 +950,7 @@ public partial class RadioControlGroup : UserControl
 
         var typeface = new Typeface(ScDisplay.FontFamily, ScDisplay.FontStyle, ScDisplay.FontWeight, ScDisplay.FontStretch);
         var dpi = VisualTreeHelper.GetDpi(ScDisplay).PixelsPerDip;
-        const double maxWidth = 80;
+        const double maxWidth = 124; // el display mide 126 (154 de recuadro menos las dos flechas de 13 y los 2 px de margen)
         var size = 12.0;
         for (; size > 9; size--)
         {
@@ -1560,15 +1560,32 @@ public partial class RadioControlGroup : UserControl
     }
 
     // SC-Radio: los textos de estado ("No conectado", "Sin radio") no caben en los 60 px de la frecuencia;
-    // mientras se muestran, la frecuencia ocupa tambien el hueco de la modulacion (60 + 80 px).
+    // mientras se muestran, la frecuencia ocupa tambien el hueco de la modulacion (60 + 94 px).
     private void ScRadioWideStatusText(bool wide)
     {
-        RadioFrequency.Width = wide ? 140 : 60;
-        RadioMetaData.Width = wide ? 0 : 80;
+        RadioFrequency.Width = wide ? 154 : 60;
+        RadioMetaData.Width = wide ? 0 : 94;
+    }
+
+    // SC-Radio: cola de nicks de esta radio (cada radio la suya) y medida del texto con la fuente del display.
+    private ScRadioSpeakerQueue _scSpeakers;
+
+    // el ancho del recuadro menos 2 px de holgura
+    private double ScRadioNamesWidth => TransmitterName.Width - 2;
+
+    private double ScRadioMeasureName(string text)
+    {
+        var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(TransmitterName.FontFamily, TransmitterName.FontStyle, TransmitterName.FontWeight,
+                TransmitterName.FontStretch),
+            TransmitterName.FontSize, Brushes.Black, 1.0);
+        return formatted.WidthIncludingTrailingWhitespace;
     }
 
     internal void RepaintRadioReceive()
     {
+        _scSpeakers ??= new ScRadioSpeakerQueue(() => Environment.TickCount64, ScRadioMeasureName);
+
         TransmitterName.Visibility = Visibility.Collapsed;
         RadioFrequency.Visibility = Visibility.Visible;
         RadioMetaData.Visibility = Visibility.Visible;
@@ -1576,6 +1593,7 @@ public partial class RadioControlGroup : UserControl
         var dcsPlayerRadioInfo = _clientStateSingleton.DcsPlayerRadioInfo;
         if (dcsPlayerRadioInfo == null)
         {
+            _scSpeakers.Reset();
             RadioFrequency.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00FF00"));
             RadioMetaData.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00FF00"));
         }
@@ -1583,6 +1601,19 @@ public partial class RadioControlGroup : UserControl
         {
             var receiveState = _clientStateSingleton.RadioReceivingState[RadioId];
             //check if current
+
+            // SC-Radio: los nicks de TODOS los que suenan por esta radio (no solo el ultimo paquete) en lugar de frecuencia y
+            // modulacion; siguen en pantalla 1,5 s como minimo aunque ya no suenen (ScRadioSpeakerQueue)
+            var names = _scSpeakers.Update(ScRadioSpeakingTracker.Speaking(RadioId), ScRadioNamesWidth);
+            if (names.Length > 0)
+            {
+                TransmitterName.Text = names;
+                TransmitterName.Foreground = new SolidColorBrush(_scSpeakers.Secondary ? Colors.Red : Colors.White);
+
+                TransmitterName.Visibility = Visibility.Visible;
+                RadioFrequency.Visibility = Visibility.Collapsed;
+                RadioMetaData.Visibility = Visibility.Collapsed;
+            }
 
             if (receiveState == null || !receiveState.IsReceiving)
             {
@@ -1592,24 +1623,13 @@ public partial class RadioControlGroup : UserControl
             }
             else if (receiveState != null && receiveState.IsReceiving)
             {
-                if (receiveState.SentBy.Length > 0)
-                {
-                    TransmitterName.Text = receiveState.SentBy;
-
-                    TransmitterName.Visibility = Visibility.Visible;
-                    RadioFrequency.Visibility = Visibility.Collapsed;
-                    RadioMetaData.Visibility = Visibility.Collapsed;
-                }
-
                 if (receiveState.IsSecondary)
                 {
-                    TransmitterName.Foreground = new SolidColorBrush(Colors.Red);
                     RadioFrequency.Foreground = new SolidColorBrush(Colors.Red);
                     RadioMetaData.Foreground = new SolidColorBrush(Colors.Red);
                 }
                 else
                 {
-                    TransmitterName.Foreground = new SolidColorBrush(Colors.White);
                     RadioFrequency.Foreground = new SolidColorBrush(Colors.White);
                     RadioMetaData.Foreground = new SolidColorBrush(Colors.White);
                 }

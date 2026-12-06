@@ -92,6 +92,8 @@
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioClientListLayout.cs" Link="Utils\ScRadioClientListLayout.cs" />
         <!-- SC-Radio: quien esta en la frecuencia de una radio: contador de gente y lista que abre (puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioTunedList.cs" Link="Utils\ScRadioTunedList.cs" />
+        <!-- SC-Radio: nicks de todos los que suenan a la vez por una radio, en el display de su tarjeta (puro, sin WPF) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioSpeakerQueue.cs" Link="Utils\ScRadioSpeakerQueue.cs" />
         <Compile Include="..\DCS-SR-Client\Network\DCS\Models\DCSState\DCSRadio.cs" Link="Utils\Client\DCSRadio.cs" />
         <Compile Include="..\DCS-SR-Client\Network\DCS\Models\DCSState\DCSPlayerRadioInfo.cs" Link="Utils\Client\DCSPlayerRadioInfo.cs" />
         <Compile Include="..\DCS-SR-Client\Network\DCS\Models\DCSState\DCSAircraftCapabilities.cs" Link="Utils\Client\DCSAircraftCapabilities.cs" />

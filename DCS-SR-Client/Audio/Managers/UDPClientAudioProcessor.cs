@@ -681,6 +681,11 @@ public class UDPClientAudioProcessor : IDisposable
                                         // SC-Radio: semaforo "esta hablando" de la lista de jugadores del overlay
                                         ScRadioSpeakingTracker.Mark(udpVoicePacket.Guid);
 
+                                        // SC-Radio: y su nick por la radio que lo recibe (el display de esa tarjeta enseña a todos los
+                                        // que suenan a la vez; sin nick, por los ajustes de nombre del transmisor, no se anota)
+                                        ScRadioSpeakingTracker.MarkRadio(audio.ReceivedRadio, udpVoicePacket.Guid, transmitterName,
+                                            destinationRadio.ReceivingState.IsSecondary);
+
 
                                         //we now WANT to duplicate through multiple pipelines ONLY if AM blocking is on
                                         //this is a nice optimisation to save duplicated audio on servers without that setting 
