@@ -341,6 +341,105 @@ public class ScRadioPinViewTests
         Assert.AreEqual(pinned.Selected, pinned.Viewed);
     }
 
+    // ---------------------------------------------------------------- teclas de ajuste sobre la visible
+
+    // Teclas de ajuste de InputDeviceManager y la llamada de RadioHelper que hace cada una (todas con la radio objetivo).
+    private static readonly (string Binding, string Call)[] AdjustKeys =
+    {
+        ("Up100", "RadioHelper.UpdateRadioFrequency(100, target)"), ("Up10", "RadioHelper.UpdateRadioFrequency(10, target)"),
+        ("Up1", "RadioHelper.UpdateRadioFrequency(1, target)"), ("Up01", "RadioHelper.UpdateRadioFrequency(0.1, target)"),
+        ("Up001", "RadioHelper.UpdateRadioFrequency(0.01, target)"), ("Up0001", "RadioHelper.UpdateRadioFrequency(0.001, target)"),
+        ("Down100", "RadioHelper.UpdateRadioFrequency(-100, target)"), ("Down10", "RadioHelper.UpdateRadioFrequency(-10, target)"),
+        ("Down1", "RadioHelper.UpdateRadioFrequency(-1, target)"), ("Down01", "RadioHelper.UpdateRadioFrequency(-0.1, target)"),
+        ("Down001", "RadioHelper.UpdateRadioFrequency(-0.01, target)"), ("Down0001", "RadioHelper.UpdateRadioFrequency(-0.001, target)"),
+        ("ToggleGuard", "RadioHelper.ToggleGuard(target)"), ("ToggleEncryption", "RadioHelper.ToggleEncryption(target)"),
+        ("EncryptionKeyIncrease", "RadioHelper.IncreaseEncryptionKey(target)"), ("EncryptionKeyDecrease", "RadioHelper.DecreaseEncryptionKey(target)"),
+        ("RadioChannelUp", "RadioHelper.RadioChannelUp(target)"), ("RadioChannelDown", "RadioHelper.RadioChannelDown(target)"),
+        ("RadioVolumeUp", "RadioHelper.RadioVolumeUp((short)target)"), ("RadioVolumeDown", "RadioHelper.RadioVolumeDown((short)target)"),
+    };
+
+    [TestMethod]
+    public void With_a_separate_view_every_adjust_key_targets_the_viewed_radio()
+    {
+        // frecuencia, cifrado (clave y on/off), canal, volumen y guardia: todas leen la misma radio objetivo
+        var rig = new Rig();
+        rig.PressRadio(3);
+
+        Assert.IsTrue(rig.View.Active);
+        Assert.AreEqual(3, rig.Viewed);
+        Assert.AreEqual(1, rig.Selected);
+        Assert.AreEqual(1, rig.Pin.PinnedId); // ajustar no mueve ni la seleccion ni la fijada
+    }
+
+    [TestMethod]
+    public void Without_a_separate_view_every_adjust_key_targets_the_selected_radio()
+    {
+        // compacto + fijada pero sin haber cambiado de vista; fijada en vista completa; compacto sin fijar
+        Assert.AreEqual(1, new Rig().Viewed);
+
+        var full = new Rig(compact: false);
+        full.PressRadio(3);
+        Assert.IsFalse(full.View.Active);
+        Assert.AreEqual(full.Selected, full.Viewed);
+
+        var unpinned = new Rig(pinned: false);
+        unpinned.PressRadio(3);
+        Assert.IsFalse(unpinned.View.Active);
+        Assert.AreEqual(3, unpinned.Selected); // la tecla de radio N seleccionada de siempre
+        Assert.AreEqual(unpinned.Selected, unpinned.Viewed);
+    }
+
+    [TestMethod]
+    public void The_adjust_target_follows_the_view_until_ptt_brings_it_back_and_the_pinned_radio_still_transmits()
+    {
+        var rig = new Rig();
+        rig.PressRadio(2);
+        Assert.AreEqual(2, rig.Viewed);
+
+        rig.PressPtt();
+        Assert.AreEqual(1, rig.Viewed); // el PTT devuelve la vista, y con ella el objetivo de las teclas
+        Assert.AreEqual(1, rig.Selected); // el PTT sale por la fijada (la seleccionada)
+    }
+
+    [TestMethod]
+    public void Every_adjust_key_in_the_real_code_uses_the_one_key_target_function()
+    {
+        var manager = File.ReadAllText(Repo("DCS-SR-Client/Singletons/InputDeviceManager.cs"));
+        var switchText = Between(manager, "var target = RadioHelper.ScRadioKeyTarget();", "if (_scRadioOverlayEdge.Update(overlayActive))");
+
+        foreach (var (binding, call) in AdjustKeys)
+        {
+            var from = "case InputBinding." + binding + ":";
+            var at = switchText.IndexOf(from, StringComparison.Ordinal);
+            Assert.IsTrue(at >= 0, binding);
+            var line = switchText.Substring(at, switchText.IndexOf("break;", at, StringComparison.Ordinal) - at);
+            StringAssert.Contains(line, call, binding);
+            Assert.IsFalse(line.Contains(".selected"), binding + " sigue sobre la seleccionada");
+        }
+
+        Assert.IsFalse(switchText.Contains(".selected"), "ninguna tecla del bloque lee la seleccionada");
+        Assert.AreEqual(1, manager.Split("RadioHelper.ScRadioKeyTarget()").Length - 1, "la funcion se llama una vez, no se repite la condicion");
+
+        // siguiente / anterior y las teclas de radio N conservan su propia regla (no pasan por el objetivo)
+        StringAssert.Contains(switchText, "RadioHelper.SelectNextRadio();");
+        StringAssert.Contains(switchText, "RadioHelper.SelectPreviousRadio();");
+    }
+
+    [TestMethod]
+    public void The_key_target_is_the_viewed_radio_and_the_power_key_uses_the_same_function()
+    {
+        var helper = File.ReadAllText(Repo("DCS-SR-Client/Utils/RadioHelper.cs"));
+
+        var target = Between(helper, "public static int ScRadioKeyTarget()", "public static bool ScRadioTogglePower(int radioId)");
+        StringAssert.Contains(target, "return ScRadioPinView.Instance.Viewed(info.selected, ScRadioExisting(info));");
+        StringAssert.Contains(target, "return -1;");
+
+        // la condicion de la vista aparte vive solo ahi: la tecla de encender / apagar ya no la repite
+        var power = Between(helper, "public static bool ScRadioToggleSelectedPower()", "public static void ScRadioToggleMute");
+        Assert.IsFalse(power.Contains("ScRadioPinView"));
+        Assert.AreEqual(1, helper.Split("ScRadioPinView.Instance.Viewed(").Length - 1, "solo ScRadioKeyTarget la consulta");
+    }
+
     // ---------------------------------------------------------------- cableado del codigo real
 
     [TestMethod]
@@ -362,7 +461,8 @@ public class ScRadioPinViewTests
 
         // la tecla de encender / apagar actua sobre la que se ve
         var power = Between(helper, "public static bool ScRadioToggleSelectedPower()", "public static void ScRadioToggleMute");
-        StringAssert.Contains(power, "ScRadioTogglePower(ScRadioPinView.Instance.Viewed(info.selected,");
+        StringAssert.Contains(power, "ScRadioTogglePower(target)");
+        StringAssert.Contains(power, "ScRadioKeyTarget()");
 
         // y apagar solo salta la seleccion si era la seleccionada (la visible no fijada no la mueve)
         var toggle = Between(helper, "public static bool ScRadioTogglePower(int radioId)", "public static bool ScRadioToggleSelectedPower");

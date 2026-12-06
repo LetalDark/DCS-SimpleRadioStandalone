@@ -485,6 +485,17 @@ public static class RadioHelper
             ScRadioSetVolume(currentRadio, volume);
     }
 
+    // SC-Radio: radio sobre la que actuan las teclas de ajuste (volumen, frecuencia, cifrado, canal, guardia y encender/apagar):
+    // la seleccionada; con el panel compacto y una radio fijada (vista aparte), la que se VE (ScRadioPinView). -1 = sin datos.
+    // El PTT y las teclas de radio N / siguiente / anterior NO pasan por aqui: tienen su propia regla.
+    public static int ScRadioKeyTarget()
+    {
+        var info = ClientStateSingleton.Instance.DcsPlayerRadioInfo;
+        if (info == null || !info.IsCurrent()) return -1;
+
+        return ScRadioPinView.Instance.Viewed(info.selected, ScRadioExisting(info));
+    }
+
     // SC-Radio: boton ON/OFF del panel y tecla "Encender/apagar radio". Apaga la radio o la enciende; apagar vale para la
     // seleccionada (la seleccion salta a la encendida contigua) y la fijada tambien, pero no para la ultima radio encendida (ScRadioPower.CanToggle). Devuelve si hizo
     // algo. El servidor se entera en la vuelta siguiente (LastSent = 0).
@@ -518,14 +529,12 @@ public static class RadioHelper
         return true;
     }
 
-    // SC-Radio: tecla "Encender/apagar radio": conmuta la radio seleccionada (con las mismas reglas que el boton del panel). Con
-    // el panel compacto y una radio fijada, la que se VE (ScRadioPinView): apagar una que no es la seleccionada no mueve la seleccion.
+    // SC-Radio: tecla "Encender/apagar radio": conmuta la radio objetivo de las teclas (con las mismas reglas que el boton del
+    // panel): apagar una que no es la seleccionada no mueve la seleccion.
     public static bool ScRadioToggleSelectedPower()
     {
-        var info = ClientStateSingleton.Instance.DcsPlayerRadioInfo;
-        if (info == null || !info.IsCurrent()) return false;
-
-        return ScRadioTogglePower(ScRadioPinView.Instance.Viewed(info.selected, ScRadioExisting(info)));
+        var target = ScRadioKeyTarget();
+        return target >= 0 && ScRadioTogglePower(target);
     }
 
     // SC-Radio: el altavoz de la barra de volumen del panel silencia la radio (la barra no se mueve) o quita el silencio.

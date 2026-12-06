@@ -611,49 +611,52 @@ public partial class InputDeviceManager : IDisposable
                             var dcsPlayerRadioInfo = ClientStateSingleton.Instance.DcsPlayerRadioInfo;
 
                             if (dcsPlayerRadioInfo != null && dcsPlayerRadioInfo.IsCurrent())
+                            {
+                                // SC-Radio: las teclas de ajuste actuan sobre la radio objetivo (la que se ve con vista aparte)
+                                var target = RadioHelper.ScRadioKeyTarget();
                                 switch (bindState.MainDevice.InputBind)
                                 {
                                     case InputBinding.Up100:
-                                        RadioHelper.UpdateRadioFrequency(100, dcsPlayerRadioInfo.selected);
+                                        RadioHelper.UpdateRadioFrequency(100, target);
                                         break;
                                     case InputBinding.Up10:
-                                        RadioHelper.UpdateRadioFrequency(10, dcsPlayerRadioInfo.selected);
+                                        RadioHelper.UpdateRadioFrequency(10, target);
                                         break;
                                     case InputBinding.Up1:
-                                        RadioHelper.UpdateRadioFrequency(1, dcsPlayerRadioInfo.selected);
+                                        RadioHelper.UpdateRadioFrequency(1, target);
                                         break;
                                     case InputBinding.Up01:
-                                        RadioHelper.UpdateRadioFrequency(0.1, dcsPlayerRadioInfo.selected);
+                                        RadioHelper.UpdateRadioFrequency(0.1, target);
                                         break;
                                     case InputBinding.Up001:
-                                        RadioHelper.UpdateRadioFrequency(0.01, dcsPlayerRadioInfo.selected);
+                                        RadioHelper.UpdateRadioFrequency(0.01, target);
                                         break;
                                     case InputBinding.Up0001:
-                                        RadioHelper.UpdateRadioFrequency(0.001, dcsPlayerRadioInfo.selected);
+                                        RadioHelper.UpdateRadioFrequency(0.001, target);
                                         break;
                                     case InputBinding.Down100:
-                                        RadioHelper.UpdateRadioFrequency(-100, dcsPlayerRadioInfo.selected);
+                                        RadioHelper.UpdateRadioFrequency(-100, target);
                                         break;
                                     case InputBinding.Down10:
-                                        RadioHelper.UpdateRadioFrequency(-10, dcsPlayerRadioInfo.selected);
+                                        RadioHelper.UpdateRadioFrequency(-10, target);
                                         break;
                                     case InputBinding.Down1:
-                                        RadioHelper.UpdateRadioFrequency(-1, dcsPlayerRadioInfo.selected);
+                                        RadioHelper.UpdateRadioFrequency(-1, target);
                                         break;
                                     case InputBinding.Down01:
-                                        RadioHelper.UpdateRadioFrequency(-0.1, dcsPlayerRadioInfo.selected);
+                                        RadioHelper.UpdateRadioFrequency(-0.1, target);
                                         break;
                                     case InputBinding.Down001:
-                                        RadioHelper.UpdateRadioFrequency(-0.01, dcsPlayerRadioInfo.selected);
+                                        RadioHelper.UpdateRadioFrequency(-0.01, target);
                                         break;
                                     case InputBinding.Down0001:
-                                        RadioHelper.UpdateRadioFrequency(-0.001, dcsPlayerRadioInfo.selected);
+                                        RadioHelper.UpdateRadioFrequency(-0.001, target);
                                         break;
                                     case InputBinding.ToggleGuard:
-                                        RadioHelper.ToggleGuard(dcsPlayerRadioInfo.selected);
+                                        RadioHelper.ToggleGuard(target);
                                         break;
                                     case InputBinding.ToggleEncryption:
-                                        RadioHelper.ToggleEncryption(dcsPlayerRadioInfo.selected);
+                                        RadioHelper.ToggleEncryption(target);
                                         break;
                                     case InputBinding.NextRadio:
                                         RadioHelper.SelectNextRadio();
@@ -662,16 +665,16 @@ public partial class InputDeviceManager : IDisposable
                                         RadioHelper.SelectPreviousRadio();
                                         break;
                                     case InputBinding.EncryptionKeyIncrease:
-                                        RadioHelper.IncreaseEncryptionKey(dcsPlayerRadioInfo.selected);
+                                        RadioHelper.IncreaseEncryptionKey(target);
                                         break;
                                     case InputBinding.EncryptionKeyDecrease:
-                                        RadioHelper.DecreaseEncryptionKey(dcsPlayerRadioInfo.selected);
+                                        RadioHelper.DecreaseEncryptionKey(target);
                                         break;
                                     case InputBinding.RadioChannelUp:
-                                        RadioHelper.RadioChannelUp(dcsPlayerRadioInfo.selected);
+                                        RadioHelper.RadioChannelUp(target);
                                         break;
                                     case InputBinding.RadioChannelDown:
-                                        RadioHelper.RadioChannelDown(dcsPlayerRadioInfo.selected);
+                                        RadioHelper.RadioChannelDown(target);
                                         break;
                                     case InputBinding.TransponderIDENT:
                                         TransponderHelper.ToggleIdent();
@@ -680,12 +683,13 @@ public partial class InputDeviceManager : IDisposable
                                         TransponderHelper.TogglePower();
                                         break;
                                     case InputBinding.RadioVolumeUp:
-                                        RadioHelper.RadioVolumeUp(dcsPlayerRadioInfo.selected);
+                                        RadioHelper.RadioVolumeUp((short)target);
                                         break;
                                     case InputBinding.RadioVolumeDown:
-                                        RadioHelper.RadioVolumeDown(dcsPlayerRadioInfo.selected);
+                                        RadioHelper.RadioVolumeDown((short)target);
                                         break;
                                 }
+                            }
 
 
                             break;
