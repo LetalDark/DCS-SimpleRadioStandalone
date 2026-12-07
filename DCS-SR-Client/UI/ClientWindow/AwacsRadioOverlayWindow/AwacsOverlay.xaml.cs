@@ -105,6 +105,9 @@ public partial class AwaRadioOverlayWindow : Window
         // SC-Radio: tras cada cambio de ventana en primer plano se vuelve a poner el panel encima de las demas ventanas
         // "siempre encima" (Lossless Scaling se recoloca con retraso); sin sondeo, sin activar. Se libera en OnClosed.
         _scRadioForegroundHook = new ScRadioForegroundHook(this);
+
+        // SC-Radio: Windows no acopla (Snap) ni maximiza el panel al llevarlo a un borde o esquina de pantalla (ver ScRadioNoSnap).
+        ScRadioNoSnap.Attach(this);
     }
 
     private ScRadioForegroundHook _scRadioForegroundHook;
