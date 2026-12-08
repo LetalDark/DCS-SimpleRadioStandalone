@@ -35,6 +35,18 @@ public class SRSClientSession : TcpSession
 
     public ConcurrentDictionary<string, string> GatewayClients { get; set; } = new();
 
+    /// <summary>
+    ///     Where the client's TCP connection comes from. Virtual so the tests can stand in for a client on another
+    ///     machine without opening sockets.
+    /// </summary>
+    public virtual IPEndPoint RemoteEndPoint => Socket?.RemoteEndPoint as IPEndPoint;
+
+    /// <summary>
+    ///     The side an External AWACS Mode password gave this client (0 for a wrong one); null when the client has not
+    ///     used the password or has left EAM. While set, the client cannot pick its own side.
+    /// </summary>
+    public int? EamCoalition { get; set; }
+
     public SRSClientSession(ServerSync server,
         BannedIpList bannedIps) : base(server)
     {

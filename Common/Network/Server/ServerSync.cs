@@ -198,6 +198,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         {
             Logger.Debug($"Received:  Msg - {message.MsgType} from {state.SRSGuid}");
 
+            LimitClaims(state, message);
+
             if (message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE &&
                 message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE)
             {
@@ -251,6 +253,35 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         }
 
         UpdateConnectionLog(state);
+    }
+
+    /// <summary>
+    ///     What a client says about itself is not taken at its word where it decides who hears whom: "Gateway" (every
+    ///     transmission is sent to it) only from this machine, and, once an External AWACS Mode password has put it on
+    ///     a side, that side stays whatever the later updates say. Done on the message itself, before anything
+    ///     reads it, so the stored client, the answers and the broadcasts all carry the checked values.
+    /// </summary>
+    private void LimitClaims(SRSClientSession state, NetworkMessage message)
+    {
+        var client = message.Client;
+        if (client == null) return;
+
+        if (client.Gateway && !GatewayPolicy.IsLoopback(state.RemoteEndPoint?.Address))
+        {
+            if (client.ClientGuid == null || !_clients.ContainsKey(client.ClientGuid))
+                Logger.Warn(
+                    $"Ignoring Gateway flag from a client that is not on this machine - IP {state.RemoteEndPoint?.Address}");
+
+            client.Gateway = false;
+        }
+
+        // gateway messages describe the units a gateway program carries, not the session's own client
+        var isGatewayMessage = message.MsgType is NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE
+            or NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE
+            or NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT;
+
+        if (!isGatewayMessage && state.EamCoalition.HasValue)
+            client.Coalition = state.EamCoalition.Value;
     }
 
     private void HandleGatewayClientDisconnect(SRSClientSession state, SRClientBase disconnectedClient)
@@ -359,7 +390,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         var srClient = message.Client;
         if (!_clients.ContainsKey(srClient.ClientGuid))
         {
-            var clientIp = (IPEndPoint)state.Socket.RemoteEndPoint;
+            var clientIp = state.RemoteEndPoint;
             if (message.Version == null)
             {
                 Logger.Warn("Disconnecting Unversioned Client -  " + clientIp.Address + " " +
@@ -615,6 +646,10 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                          .StringValue == password) clientCoalition = 1;
         }
 
+        // from here on the password decides the side (see LimitClaims); with EAM off nothing is pinned
+        if (_serverSettings.GetGeneralSetting(ServerSettingsKeys.EXTERNAL_AWACS_MODE).BoolValue)
+            session.EamCoalition = clientCoalition;
+
         if (_clients.ContainsKey(client.ClientGuid))
         {
             _clients[client.ClientGuid].Coalition = clientCoalition;
@@ -656,6 +691,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     private void HandleExternalAWACSModeDisconnect(SRSClientSession session, SRClientBase client)
     {
+        session.EamCoalition = null;
+
         if (_clients.ContainsKey(client.ClientGuid))
         {
             _clients[client.ClientGuid].Coalition = 0;
