@@ -47,6 +47,9 @@ public class SRSClientSession : TcpSession
     /// </summary>
     public int? EamCoalition { get; set; }
 
+    /// <summary>Set once the log has said that this session sent gateway messages from another machine.</summary>
+    internal bool GatewayMessageWarningGiven { get; set; }
+
     public SRSClientSession(ServerSync server,
         BannedIpList bannedIps) : base(server)
     {

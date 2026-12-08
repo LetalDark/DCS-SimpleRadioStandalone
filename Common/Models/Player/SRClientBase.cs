@@ -59,6 +59,12 @@ public class SRClientBase : PropertyChangedBaseClass
 
     [JsonIgnore] public IPEndPoint VoipPort { get; set; }
 
+    /// <summary>
+    ///     Server only: the address the client's TCP connection came from (for a gateway entity, its gateway program's).
+    ///     UDP packets are only taken for this client when they come from this address.
+    /// </summary>
+    [JsonIgnore] public IPAddress ConnectionAddress { get; set; }
+
 
     [JsonIgnore]
     public float LineOfSightLoss

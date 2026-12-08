@@ -96,6 +96,9 @@ public class GatewayAndCoalitionTests
         public FakeSession Session;
         public string Guid;
         public IPEndPoint Voip;
+
+        /// <summary>Where its UDP packets come from: the address of its TCP connection (what NAT gives a player), any port.</summary>
+        public IPEndPoint Udp;
     }
 
     private static string GuidOf(string name) => name.PadRight(22, '_').Substring(0, 22);
@@ -128,6 +131,7 @@ public class GatewayAndCoalitionTests
             Guid = GuidOf(name),
             Voip = new IPEndPoint(IPAddress.Loopback, _nextVoicePort++)
         };
+        peer.Udp = new IPEndPoint(IPAddress.Parse(address), peer.Voip.Port);
 
         _server.HandleMessage(peer.Session, new NetworkMessage
         {
@@ -176,13 +180,12 @@ public class GatewayAndCoalitionTests
         });
     }
 
-    /// <summary>Does the server send what <paramref name="speaker" /> transmits on <paramref name="freq" /> to <paramref name="listener" />?</summary>
-    private bool Hears(Peer listener, Peer speaker, double freq)
+    private static UDPVoicePacket VoicePacket(string guid, double freq)
     {
-        var packet = new UDPVoicePacket
+        return new UDPVoicePacket
         {
-            GuidBytes = Encoding.ASCII.GetBytes(speaker.Guid),
-            OriginalClientGuidBytes = Encoding.ASCII.GetBytes(speaker.Guid),
+            GuidBytes = Encoding.ASCII.GetBytes(guid),
+            OriginalClientGuidBytes = Encoding.ASCII.GetBytes(guid),
             AudioPart1Bytes = new byte[] { 1, 2, 3 },
             AudioPart1Length = 3,
             Frequencies = new[] { freq },
@@ -192,13 +195,24 @@ public class GatewayAndCoalitionTests
             PacketNumber = 1,
             RetransmissionCount = 0
         };
+    }
 
+    /// <summary>Where the server sends what <paramref name="speaker" /> transmits on <paramref name="freq" /> (the speaker's address is its stored one).</summary>
+    private System.Collections.Generic.List<IPEndPoint> Outgoing(Peer speaker, double freq)
+    {
+        var packet = VoicePacket(speaker.Guid, freq);
         var raw = packet.EncodePacket();
         var outgoing = _router.GenerateOutgoingPacket(packet,
             new PendingPacket { RawBytes = raw, ReceivedFrom = speaker.Voip },
             speaker.Guid, _clients[speaker.Guid].Coalition);
 
-        return outgoing != null && outgoing.OutgoingEndPoints.Contains(listener.Voip);
+        return outgoing?.OutgoingEndPoints ?? new System.Collections.Generic.List<IPEndPoint>();
+    }
+
+    /// <summary>Does the server send what <paramref name="speaker" /> transmits on <paramref name="freq" /> to <paramref name="listener" />?</summary>
+    private bool Hears(Peer listener, Peer speaker, double freq)
+    {
+        return Outgoing(speaker, freq).Contains(listener.Voip);
     }
 
     // ---- who is who in these tests ----
@@ -271,8 +285,8 @@ public class GatewayAndCoalitionTests
             Client = entity
         });
 
-        Assert.IsTrue(_clients.TryGetValue(entity.ClientGuid, out var stored));
-        Assert.IsFalse(stored.Gateway, "Gateway accepted from another machine through a gateway entity message");
+        Assert.IsFalse(_clients.TryGetValue(entity.ClientGuid, out var stored) && stored.Gateway,
+            "Gateway accepted from another machine through a gateway entity message");
     }
 
     [TestMethod]
@@ -563,5 +577,266 @@ public class GatewayAndCoalitionTests
         Assert.AreEqual(2, _clients[outsider.Guid].Coalition);
         Report(outsider, NetworkMessage.MessageType.RADIO_UPDATE, "Outsider", 1, false, BlueFreq);
         Assert.AreEqual(1, _clients[outsider.Guid].Coalition);
+    }
+
+    // ---- (c) UDP: a packet is only taken for a client if it comes from that client's address ----
+
+    private static byte[] GuidBytesOf(Peer peer) => Encoding.ASCII.GetBytes(peer.Guid);
+
+    /// <summary>The client's first UDP packet (just its GUID): the server learns where to send its audio.</summary>
+    private void Announce(Peer peer)
+    {
+        Assert.IsTrue(_router.HandlePing(GuidBytesOf(peer), peer.Udp), "the server did not take the client's own ping");
+        peer.Voip = peer.Udp;
+    }
+
+    private PendingPacket VoiceFrom(string guid, double freq, IPEndPoint from)
+    {
+        return new PendingPacket { RawBytes = VoicePacket(guid, freq).EncodePacket(), ReceivedFrom = from };
+    }
+
+    [TestMethod]
+    public void PingWithSomeoneElsesGuidFromAnotherAddressDoesNotMoveTheirAudio()
+    {
+        var speaker = Connect("198.51.100.4", "Speaker", RedFreq);
+        var victim = Connect("192.0.2.77", "Victim", RedFreq);
+        var attacker = Connect(OtherMachine, "Attacker", 300.0e6);
+        Announce(speaker);
+        Announce(victim);
+        Announce(attacker);
+
+        // baseline: the victim is who hears the speaker
+        CollectionAssert.Contains(Outgoing(speaker, RedFreq), victim.Udp);
+
+        // the attacker sends the victim's GUID from its own address
+        _router.HandlePing(GuidBytesOf(victim), attacker.Udp);
+
+        var sentTo = Outgoing(speaker, RedFreq);
+        Assert.IsFalse(sentTo.Contains(attacker.Udp), "the victim's audio now goes to the attacker");
+        CollectionAssert.Contains(sentTo, victim.Udp, "the victim no longer gets its own audio");
+    }
+
+    [TestMethod]
+    public void VoiceWithSomeoneElsesGuidFromAnotherAddressIsNotTakenAsThem()
+    {
+        var victim = Connect("192.0.2.77", "Victim", RedFreq);
+        var attacker = Connect(OtherMachine, "Attacker", 300.0e6);
+        Announce(victim);
+        Announce(attacker);
+
+        var sender = _router.ResolveSender(VoiceFrom(victim.Guid, RedFreq, attacker.Udp));
+
+        Assert.IsNull(sender, "the attacker's packet was taken as the victim speaking");
+        Assert.AreEqual(victim.Udp, _clients[victim.Guid].VoipPort, "the victim's audio endpoint was changed by another address");
+    }
+
+    [TestMethod]
+    public void VoiceFromTheClientsOwnAddressStillCountsAndFollowsAPortChange()
+    {
+        var player = Connect("192.0.2.77", "Player", RedFreq);
+        Announce(player);
+
+        var newPort = new IPEndPoint(player.Udp.Address, 61999); // the NAT mapping changed
+        var sender = _router.ResolveSender(VoiceFrom(player.Guid, RedFreq, newPort));
+
+        Assert.IsNotNull(sender);
+        Assert.AreEqual(player.Guid, sender.ClientGuid);
+        Assert.AreEqual(newPort, _clients[player.Guid].VoipPort);
+
+        Assert.IsTrue(_router.HandlePing(GuidBytesOf(player), player.Udp));
+        Assert.AreEqual(player.Udp, _clients[player.Guid].VoipPort);
+    }
+
+    [TestMethod]
+    public void TwoPlayersBehindTheSameAddressBothKeepWorking()
+    {
+        var one = Connect(OtherMachine, "PlayerOne", RedFreq);
+        var two = Connect(OtherMachine, "PlayerTwo", RedFreq);
+        Announce(one);
+        Announce(two);
+
+        Assert.AreNotEqual(one.Udp, two.Udp);
+        Assert.AreEqual(one.Udp, _clients[one.Guid].VoipPort);
+        Assert.AreEqual(two.Udp, _clients[two.Guid].VoipPort);
+
+        Assert.IsNotNull(_router.ResolveSender(VoiceFrom(one.Guid, RedFreq, one.Udp)));
+        Assert.IsNotNull(_router.ResolveSender(VoiceFrom(two.Guid, RedFreq, two.Udp)));
+        CollectionAssert.Contains(Outgoing(one, RedFreq), two.Udp);
+        CollectionAssert.Contains(Outgoing(two, RedFreq), one.Udp);
+    }
+
+    [TestMethod]
+    public void AddressesAreComparedWithIpv4MappedIpv6Normalised()
+    {
+        var mappedTcp = Connect("::ffff:203.0.113.20", "MappedTcp", RedFreq);
+        var plainTcp = Connect("203.0.113.21", "PlainTcp", RedFreq);
+
+        // TCP seen as ::ffff:a.b.c.d, UDP as a.b.c.d
+        Assert.IsTrue(_router.HandlePing(GuidBytesOf(mappedTcp), new IPEndPoint(IPAddress.Parse("203.0.113.20"), 61100)));
+        // and the other way round
+        Assert.IsTrue(_router.HandlePing(GuidBytesOf(plainTcp), new IPEndPoint(IPAddress.Parse("::ffff:203.0.113.21"), 61101)));
+        // a different address in either form is still refused
+        Assert.IsFalse(_router.HandlePing(GuidBytesOf(mappedTcp), new IPEndPoint(IPAddress.Parse("::ffff:203.0.113.99"), 61102)));
+        Assert.IsFalse(_router.HandlePing(GuidBytesOf(plainTcp), new IPEndPoint(IPAddress.Parse("203.0.113.99"), 61103)));
+    }
+
+    [TestMethod]
+    public void AClientOnThisMachineIsTheSameAddressOverAnyLoopbackForm()
+    {
+        var local = Connect("127.0.0.1", "LocalPlayer", RedFreq);
+
+        Assert.IsTrue(_router.HandlePing(GuidBytesOf(local), new IPEndPoint(IPAddress.Loopback, 61200)));
+        Assert.IsTrue(_router.HandlePing(GuidBytesOf(local), new IPEndPoint(IPAddress.IPv6Loopback, 61201)));
+        Assert.IsFalse(_router.HandlePing(GuidBytesOf(local), new IPEndPoint(IPAddress.Parse("192.0.2.5"), 61202)));
+    }
+
+    [TestMethod]
+    public void TheRealClientOrderStillHearsAndIsHeardWithUdpFromItsOwnAddress()
+    {
+        CoalitionFromPasswordOnly(true);
+        var blue = BlueOperator();
+        Announce(blue);
+
+        // SYNC and the updates first, then the UDP ping/voice, the password, the radio loop
+        var me = Connect(OtherMachine, "Me", BlueFreq, claimedCoalition: 1);
+        Announce(me);
+        Report(me, NetworkMessage.MessageType.RADIO_UPDATE, "Me", 1, false, BlueFreq);
+        SendEamPassword(me, BluePassword);
+        Report(me, NetworkMessage.MessageType.UPDATE, "Me", 2, false, BlueFreq);
+
+        Assert.IsNotNull(_router.ResolveSender(VoiceFrom(me.Guid, BlueFreq, me.Udp)), "its own voice is not taken");
+        Assert.IsTrue(Hears(me, blue, BlueFreq), "does not hear the blue operator");
+        Assert.IsTrue(Hears(blue, me, BlueFreq), "the blue operator does not hear it");
+    }
+
+    [TestMethod]
+    public void AGatewayProgramOnThisMachineSpeaksForItsEntitiesAndOthersCannot()
+    {
+        var tool = Connect("127.0.0.1", "LocalTool", 300.0e6, claimsGateway: true);
+        var listener = Connect("192.0.2.77", "Listener", RedFreq);
+        Announce(listener);
+
+        var entity = Description(GuidOf("Entity"), "Entity", 0, false, RedFreq);
+        entity.GatewayClient = true;
+        _server.HandleMessage(tool.Session, new NetworkMessage
+        {
+            MsgType = NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE,
+            Version = UpdaterChecker.MINIMUM_PROTOCOL_VERSION,
+            Client = entity
+        });
+        Assert.IsTrue(_clients.ContainsKey(entity.ClientGuid));
+
+        var fromTool = new IPEndPoint(IPAddress.Loopback, 61300);
+        Assert.IsNotNull(_router.ResolveSender(VoiceFrom(entity.ClientGuid, RedFreq, fromTool)),
+            "the gateway program on this machine cannot speak for its entity");
+
+        var fromElsewhere = new IPEndPoint(IPAddress.Parse(OtherMachine), 61301);
+        Assert.IsNull(_router.ResolveSender(VoiceFrom(entity.ClientGuid, RedFreq, fromElsewhere)),
+            "another machine speaks for a gateway entity");
+        Assert.IsFalse(_router.HandlePing(Encoding.ASCII.GetBytes(entity.ClientGuid), fromElsewhere));
+    }
+
+    // ---- (d) GATEWAY_CLIENT_* messages only from this machine ----
+
+    private void SendGateway(Peer from, NetworkMessage.MessageType type, SRClientBase client)
+    {
+        _server.HandleMessage(from.Session, new NetworkMessage
+        {
+            MsgType = type,
+            Version = UpdaterChecker.MINIMUM_PROTOCOL_VERSION,
+            Client = client
+        });
+    }
+
+    [TestMethod]
+    public void GatewayMessagesFromAnotherMachineChangeNothing()
+    {
+        var victim = Connect("192.0.2.77", "Victim", RedFreq);
+        var attacker = Connect(OtherMachine, "Attacker", 300.0e6);
+
+        // make an entity of a legitimate gateway program to try to overwrite or remove
+        var tool = Connect("127.0.0.1", "LocalTool", 300.0e6, claimsGateway: true);
+        var entity = Description(GuidOf("Entity"), "Entity", 0, false, RedFreq);
+        entity.GatewayClient = true;
+        SendGateway(tool, NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE, entity);
+        Assert.IsTrue(_clients.ContainsKey(entity.ClientGuid));
+
+        // new entity
+        SendGateway(attacker, NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE,
+            Description(GuidOf("Fake"), "Fake", 1, false, RedFreq));
+        SendGateway(attacker, NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE,
+            Description(GuidOf("Fake2"), "Fake2", 1, false, RedFreq));
+        Assert.IsFalse(_clients.ContainsKey(GuidOf("Fake")), "full update from another machine created an entity");
+        Assert.IsFalse(_clients.ContainsKey(GuidOf("Fake2")), "metadata update from another machine created an entity");
+
+        // change an existing entity and a real client
+        SendGateway(attacker, NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE,
+            Description(entity.ClientGuid, "Renamed", 2, false, RedFreq));
+        SendGateway(attacker, NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE,
+            Description(victim.Guid, "Renamed", 2, false, RedFreq));
+        Assert.AreEqual("Entity", _clients[entity.ClientGuid].Name);
+        Assert.AreEqual("Victim", _clients[victim.Guid].Name);
+        Assert.AreEqual(0, _clients[victim.Guid].Coalition);
+
+        // remove them
+        SendGateway(attacker, NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT, Description(entity.ClientGuid, "Entity", 0, false, RedFreq));
+        SendGateway(attacker, NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT, Description(victim.Guid, "Victim", 0, false, RedFreq));
+        Assert.IsTrue(_clients.ContainsKey(entity.ClientGuid), "a gateway disconnect from another machine removed an entity");
+        Assert.IsTrue(_clients.ContainsKey(victim.Guid), "a gateway disconnect from another machine removed a real client");
+    }
+
+    [TestMethod]
+    public void GatewayMessagesFromThisMachineStillCreateUpdateAndRemoveEntities()
+    {
+        var tool = Connect("127.0.0.1", "LocalTool", 300.0e6, claimsGateway: true);
+        var entity = Description(GuidOf("Entity"), "Entity", 1, false, RedFreq);
+        entity.GatewayClient = true;
+
+        SendGateway(tool, NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE, entity);
+        Assert.AreEqual("Entity", _clients[entity.ClientGuid].Name);
+        Assert.IsTrue(_clients[entity.ClientGuid].GatewayClient);
+
+        var renamed = Description(entity.ClientGuid, "Renamed", 2, false, RedFreq);
+        renamed.GatewayClient = true;
+        SendGateway(tool, NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE, renamed);
+        Assert.AreEqual("Renamed", _clients[entity.ClientGuid].Name);
+        Assert.AreEqual(2, _clients[entity.ClientGuid].Coalition);
+
+        SendGateway(tool, NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT, renamed);
+        Assert.IsFalse(_clients.ContainsKey(entity.ClientGuid));
+    }
+
+    [TestMethod]
+    public void TheWarningForGatewayMessagesFromAnotherMachineComesOncePerSession()
+    {
+        var attacker = Connect(OtherMachine, "Attacker", 300.0e6);
+        var other = Connect("203.0.113.50", "Other", 300.0e6);
+
+        var target = new NLog.Targets.MemoryTarget { Layout = "${level}|${message}" };
+        var config = new NLog.Config.LoggingConfiguration();
+        config.AddRuleForAllLevels(target);
+        var previous = NLog.LogManager.Configuration;
+        NLog.LogManager.Configuration = config;
+        try
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                SendGateway(attacker, NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE,
+                    Description(GuidOf("Fake" + i), "Fake", 1, false, RedFreq));
+                SendGateway(attacker, NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT,
+                    Description(GuidOf("Fake" + i), "Fake", 1, false, RedFreq));
+            }
+
+            var afterFirstSession = target.Logs.Count(l => l.Contains("gateway messages") && l.StartsWith("Warn"));
+            Assert.AreEqual(1, afterFirstSession, string.Join("\n", target.Logs));
+
+            SendGateway(other, NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE,
+                Description(GuidOf("FakeOther"), "Fake", 1, false, RedFreq));
+            Assert.AreEqual(2, target.Logs.Count(l => l.Contains("gateway messages") && l.StartsWith("Warn")), string.Join("\n", target.Logs));
+        }
+        finally
+        {
+            NLog.LogManager.Configuration = previous;
+        }
     }
 }

@@ -18,4 +18,21 @@ internal static class GatewayPolicy
 
         return IPAddress.IsLoopback(address);
     }
+
+    /// <summary>
+    ///     Is the UDP packet from the same machine as the TCP connection? Same address once IPv4-mapped IPv6 is
+    ///     unwrapped (the port is not compared: NAT gives TCP and UDP different ones), and any two loopback addresses
+    ///     count as the same machine.
+    /// </summary>
+    public static bool SameMachine(IPAddress connection, IPAddress packet)
+    {
+        if (connection == null || packet == null) return false;
+
+        if (connection.IsIPv4MappedToIPv6) connection = connection.MapToIPv4();
+        if (packet.IsIPv4MappedToIPv6) packet = packet.MapToIPv4();
+
+        if (IPAddress.IsLoopback(connection) && IPAddress.IsLoopback(packet)) return true;
+
+        return connection.Equals(packet);
+    }
 }
