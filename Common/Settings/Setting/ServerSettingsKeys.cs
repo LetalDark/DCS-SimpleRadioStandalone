@@ -47,6 +47,7 @@ public enum ServerSettingsKeys
     HTTP_SERVER_ADDRESS = 38,
     CONNECTION_LOG_ENABLED = 39,
     CONNECTION_LOG_RETENTION = 40,
+    EAM_COALITION_FROM_PASSWORD_ONLY = 41,
 }
 
 public class DefaultServerSettings
@@ -92,5 +93,6 @@ public class DefaultServerSettings
         { ServerSettingsKeys.HTTP_SERVER_ADDRESS.ToString(), "localhost" },
         { ServerSettingsKeys.CONNECTION_LOG_ENABLED.ToString(), "false" },
         { ServerSettingsKeys.CONNECTION_LOG_RETENTION.ToString(), "2" },
+        { ServerSettingsKeys.EAM_COALITION_FROM_PASSWORD_ONLY.ToString(), "false" },
     };
 }

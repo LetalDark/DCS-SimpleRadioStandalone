@@ -260,6 +260,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
     ///     transmission is sent to it) only from this machine, and, once an External AWACS Mode password has put it on
     ///     a side, that side stays whatever the later updates say. Done on the message itself, before anything
     ///     reads it, so the stored client, the answers and the broadcasts all carry the checked values.
+    ///     With EAM_COALITION_FROM_PASSWORD_ONLY the side is the password's from the very first message: a client that
+    ///     has not given a valid password is on no side (0), whatever it says.
     /// </summary>
     private void LimitClaims(SRSClientSession state, NetworkMessage message)
     {
@@ -280,8 +282,19 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             or NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE
             or NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT;
 
-        if (!isGatewayMessage && state.EamCoalition.HasValue)
+        if (isGatewayMessage) return;
+
+        if (state.EamCoalition.HasValue)
             client.Coalition = state.EamCoalition.Value;
+        else if (CoalitionFromPasswordOnly())
+            client.Coalition = 0;
+    }
+
+    /// <summary>EAM_COALITION_FROM_PASSWORD_ONLY, which only means something while External AWACS Mode is on.</summary>
+    private bool CoalitionFromPasswordOnly()
+    {
+        return _serverSettings.GetGeneralSetting(ServerSettingsKeys.EXTERNAL_AWACS_MODE).BoolValue
+               && _serverSettings.GetGeneralSetting(ServerSettingsKeys.EAM_COALITION_FROM_PASSWORD_ONLY).BoolValue;
     }
 
     private void HandleGatewayClientDisconnect(SRSClientSession state, SRClientBase disconnectedClient)

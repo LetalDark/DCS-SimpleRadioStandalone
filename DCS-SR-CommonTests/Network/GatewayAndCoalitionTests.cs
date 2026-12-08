@@ -415,4 +415,153 @@ public class GatewayAndCoalitionTests
         Report(player, NetworkMessage.MessageType.UPDATE, "Pilot", 1, false, RedFreq);
         Assert.AreEqual(1, _clients[player.Guid].Coalition);
     }
+
+    // ---- (c) EAM_COALITION_FROM_PASSWORD_ONLY: the side is the password's from the first message ----
+
+    private void CoalitionFromPasswordOnly(bool on)
+    {
+        var settings = ServerSettingsStore.Instance;
+        settings.SetGeneralSetting(ServerSettingsKeys.EAM_COALITION_FROM_PASSWORD_ONLY, on);
+        settings.SetGeneralSetting(ServerSettingsKeys.COALITION_AUDIO_SECURITY, true);
+        settings.SetGeneralSetting(ServerSettingsKeys.SPECTATORS_AUDIO_DISABLED, true);
+    }
+
+    [TestMethod]
+    public void TheKeyIsOffByDefault()
+    {
+        Assert.AreEqual("false", DefaultServerSettings.Defaults[ServerSettingsKeys.EAM_COALITION_FROM_PASSWORD_ONLY.ToString()]);
+        Assert.IsFalse(ServerSettingsStore.Instance.GetGeneralSetting(ServerSettingsKeys.EAM_COALITION_FROM_PASSWORD_ONLY).BoolValue);
+    }
+
+    [TestMethod]
+    public void WithoutThePasswordAClientThatSaysBlueIsOnNoSideAndHearsNothingBlue()
+    {
+        CoalitionFromPasswordOnly(true);
+        var blue = BlueOperator();
+        var outsider = Connect(OtherMachine, "Outsider", BlueFreq, claimedCoalition: 2);
+
+        Assert.AreEqual(0, _clients[outsider.Guid].Coalition, "the side it declared was taken as its own");
+        Assert.IsFalse(Hears(outsider, blue, BlueFreq), "heard blue audio without the blue password");
+        Assert.IsFalse(Hears(blue, outsider, BlueFreq), "blue hears a client that has no side");
+
+        Report(outsider, NetworkMessage.MessageType.UPDATE, "Outsider", 2, false, BlueFreq);
+        Assert.AreEqual(0, _clients[outsider.Guid].Coalition, "UPDATE moved it");
+        Report(outsider, NetworkMessage.MessageType.RADIO_UPDATE, "Outsider", 2, false, BlueFreq);
+        Assert.AreEqual(0, _clients[outsider.Guid].Coalition, "RADIO_UPDATE moved it");
+        _server.HandleMessage(outsider.Session, new NetworkMessage
+        {
+            MsgType = NetworkMessage.MessageType.SYNC,
+            Version = UpdaterChecker.MINIMUM_PROTOCOL_VERSION,
+            Client = Description(outsider.Guid, "Outsider", 2, false, BlueFreq)
+        });
+        Assert.AreEqual(0, _clients[outsider.Guid].Coalition, "SYNC moved it");
+        Assert.IsFalse(Hears(outsider, blue, BlueFreq));
+    }
+
+    [TestMethod]
+    public void WrongPasswordWithTheKeyLeavesTheClientOnNoSide()
+    {
+        CoalitionFromPasswordOnly(true);
+        var blue = BlueOperator();
+        var guesser = Connect(OtherMachine, "Guesser", BlueFreq, claimedCoalition: 2);
+        SendEamPassword(guesser, "not-the-password");
+        Report(guesser, NetworkMessage.MessageType.RADIO_UPDATE, "Guesser", 2, false, BlueFreq);
+
+        Assert.AreEqual(0, _clients[guesser.Guid].Coalition);
+        Assert.IsFalse(Hears(guesser, blue, BlueFreq));
+    }
+
+    [TestMethod]
+    public void TheRealClientOrderEndsOnBlueAndHearsAndIsHeard()
+    {
+        CoalitionFromPasswordOnly(true);
+        var blue = BlueOperator();
+
+        // what SC-Radio's own client does with -eam: connect with the SYNC (carrying whatever side it had last time),
+        // metadata and radio updates before the user's password goes out, the password, then the radio loop every 200 ms
+        var me = Connect(OtherMachine, "Me", BlueFreq, claimedCoalition: 1);
+        Assert.AreEqual(0, _clients[me.Guid].Coalition, "SYNC");
+        Report(me, NetworkMessage.MessageType.UPDATE, "Me", 1, false, BlueFreq);
+        Assert.AreEqual(0, _clients[me.Guid].Coalition, "UPDATE before the password");
+        Report(me, NetworkMessage.MessageType.RADIO_UPDATE, "Me", 1, false, BlueFreq);
+        Assert.AreEqual(0, _clients[me.Guid].Coalition, "RADIO_UPDATE before the password");
+        Assert.IsFalse(Hears(me, blue, BlueFreq));
+
+        SendEamPassword(me, BluePassword);
+        Assert.AreEqual(2, _clients[me.Guid].Coalition, "the password");
+
+        for (var i = 0; i < 3; i++)
+        {
+            Report(me, NetworkMessage.MessageType.RADIO_UPDATE, "Me", 2, false, BlueFreq);
+            Report(me, NetworkMessage.MessageType.UPDATE, "Me", 2, false, BlueFreq);
+            Assert.AreEqual(2, _clients[me.Guid].Coalition, "the radio loop");
+        }
+
+        Assert.IsTrue(Hears(me, blue, BlueFreq), "does not hear the blue operator");
+        Assert.IsTrue(Hears(blue, me, BlueFreq), "the blue operator does not hear it");
+    }
+
+    [TestMethod]
+    public void ReconnectingStartsOnNoSideAgainUntilThePasswordIsGivenAgain()
+    {
+        CoalitionFromPasswordOnly(true);
+        var blue = BlueOperator();
+        var first = Connect(OtherMachine, "Me", BlueFreq);
+        SendEamPassword(first, BluePassword);
+        Assert.IsTrue(Hears(first, blue, BlueFreq));
+
+        // the connection drops (the server forgets the client) and the client comes back still saying blue
+        _server.HandleDisconnect(first.Session);
+        Assert.IsFalse(_clients.ContainsKey(first.Guid));
+
+        var again = Connect(OtherMachine, "Me", BlueFreq, claimedCoalition: 2);
+        Assert.AreEqual(0, _clients[again.Guid].Coalition, "the side from the earlier connection came back");
+        Assert.IsFalse(Hears(again, blue, BlueFreq));
+        Report(again, NetworkMessage.MessageType.RADIO_UPDATE, "Me", 2, false, BlueFreq);
+        Assert.AreEqual(0, _clients[again.Guid].Coalition);
+
+        SendEamPassword(again, BluePassword);
+        Report(again, NetworkMessage.MessageType.RADIO_UPDATE, "Me", 2, false, BlueFreq);
+        Assert.AreEqual(2, _clients[again.Guid].Coalition);
+        Assert.IsTrue(Hears(again, blue, BlueFreq));
+        Assert.IsTrue(Hears(blue, again, BlueFreq));
+    }
+
+    [TestMethod]
+    public void LeavingEamWithTheKeyGoesBackToNoSideEvenIfTheClientKeepsClaiming()
+    {
+        CoalitionFromPasswordOnly(true);
+        var blue = BlueOperator();
+        var client = Connect(OtherMachine, "Visitor", BlueFreq);
+        SendEamPassword(client, BluePassword);
+        Assert.IsTrue(Hears(client, blue, BlueFreq));
+
+        SendEamDisconnect(client);
+        Report(client, NetworkMessage.MessageType.RADIO_UPDATE, "Visitor", 2, false, BlueFreq);
+
+        Assert.AreEqual(0, _clients[client.Guid].Coalition);
+        Assert.IsFalse(Hears(client, blue, BlueFreq));
+    }
+
+    [TestMethod]
+    public void TheKeyDoesNothingWithEamOff()
+    {
+        CoalitionFromPasswordOnly(true);
+        ServerSettingsStore.Instance.SetGeneralSetting(ServerSettingsKeys.EXTERNAL_AWACS_MODE, false);
+
+        var player = Connect("127.0.0.1", "Pilot", RedFreq, claimedCoalition: 2);
+        Assert.AreEqual(2, _clients[player.Guid].Coalition);
+        Report(player, NetworkMessage.MessageType.UPDATE, "Pilot", 1, false, RedFreq);
+        Assert.AreEqual(1, _clients[player.Guid].Coalition);
+    }
+
+    [TestMethod]
+    public void WithTheKeyOffAClientWithoutThePasswordStillKeepsItsDeclaredSide()
+    {
+        CoalitionFromPasswordOnly(false);
+        var outsider = Connect(OtherMachine, "Outsider", BlueFreq, claimedCoalition: 2);
+        Assert.AreEqual(2, _clients[outsider.Guid].Coalition);
+        Report(outsider, NetworkMessage.MessageType.RADIO_UPDATE, "Outsider", 1, false, BlueFreq);
+        Assert.AreEqual(1, _clients[outsider.Guid].Coalition);
+    }
 }
