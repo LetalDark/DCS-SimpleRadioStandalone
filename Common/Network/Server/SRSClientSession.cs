@@ -35,6 +35,30 @@ public class SRSClientSession : TcpSession
 
     public ConcurrentDictionary<string, string> GatewayClients { get; set; } = new();
 
+    /// <summary>
+    ///     Where the client's TCP connection comes from. Virtual so the tests can stand in for a client on another
+    ///     machine without opening sockets.
+    /// </summary>
+    public virtual IPEndPoint RemoteEndPoint => Socket?.RemoteEndPoint as IPEndPoint;
+
+    /// <summary>
+    ///     The side an External AWACS Mode password gave this client (0 for a wrong one); null when the client has not
+    ///     used the password or has left EAM. While set, the client cannot pick its own side.
+    /// </summary>
+    public int? EamCoalition { get; set; }
+
+    /// <summary>Set once the log has said that this session sent gateway messages from another machine.</summary>
+    internal bool GatewayMessageWarningGiven { get; set; }
+
+    /// <summary>
+    ///     The GUID of the first message this session sent (SC-Radio: a session speaks for one client): whatever it
+    ///     sends later about any other GUID is ignored. Null until then.
+    /// </summary>
+    internal string BoundGuid { get; set; }
+
+    /// <summary>Set once the log has said that this session spoke for a GUID that is not its own.</summary>
+    internal bool GuidWarningGiven { get; set; }
+
     public SRSClientSession(ServerSync server,
         BannedIpList bannedIps) : base(server)
     {
@@ -270,10 +294,7 @@ public class SRSClientSession : TcpSession
 
         foreach (var s in GetNetworkMessage())
         {
-            if (s.MsgType is NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE or NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE)
-            {
-                GatewayClients[s.Client.ClientGuid] = s.Client.ClientGuid;
-            }
+            // (the gateway entities this session carries are noted by ServerSync, once it knows the message is allowed)
             ((ServerSync)Server).HandleMessage(this, s);
         }
            

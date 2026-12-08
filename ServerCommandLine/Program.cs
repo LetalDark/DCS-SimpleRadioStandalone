@@ -206,6 +206,9 @@ internal class Program : IHandle<SRSClientStatus>
         if (options.AllowInstructorMode != null && options.AllowInstructorMode.HasValue)
             ServerSettingsStore.Instance.SetGeneralSetting(ServerSettingsKeys.ALLOW_INSTRUCTOR_MODE,
                 options.AllowInstructorMode.Value);
+        if (options.EamCoalitionFromPasswordOnly != null && options.EamCoalitionFromPasswordOnly.HasValue)
+            ServerSettingsStore.Instance.SetGeneralSetting(ServerSettingsKeys.EAM_COALITION_FROM_PASSWORD_ONLY,
+                options.EamCoalitionFromPasswordOnly.Value);
         if (options.HttpServerEnabled != null && options.HttpServerEnabled.HasValue)
             ServerSettingsStore.Instance.SetServerSetting(ServerSettingsKeys.HTTP_SERVER_ENABLED,
                 options.HttpServerEnabled.Value);
@@ -445,6 +448,12 @@ public class Options
         Required = false)]
     public bool? AllowInstructorMode { get; set; }
 
+    [Option("eamCoalitionFromPasswordOnly",
+        HelpText =
+            "With External AWACS Mode on, a client is on the side its EAM password gives and on no side (0) until then, whatever it says about itself. Clients that do not use the EAM password (e.g. game clients) end up on no side. Default is false.",
+        Required = false)]
+    public bool? EamCoalitionFromPasswordOnly { get; set; }
+
     private static string MaskSecret(string value)
     {
         return string.IsNullOrEmpty(value) ? value : ServerSettingsStore.SecretMask;
@@ -481,6 +490,7 @@ public class Options
             $"{nameof(ServerPresetChannelsEnabled)}: {ServerPresetChannelsEnabled}, \n" +
             $"{nameof(ServerEAMRadioPresetEnabled)}: {ServerEAMRadioPresetEnabled}, \n" +
             $"{nameof(AllowInstructorMode)}: {AllowInstructorMode}, \n" +
+            $"{nameof(EamCoalitionFromPasswordOnly)}: {EamCoalitionFromPasswordOnly}, \n" +
             $"{nameof(HttpServerEnabled)}: {HttpServerEnabled}, \n" +
             $"{nameof(HttpServerPort)}: {HttpServerPort}, \n" +
             $"{nameof(ServerBindIP)}: {ServerBindIP}";

@@ -198,6 +198,33 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         {
             Logger.Debug($"Received:  Msg - {message.MsgType} from {state.SRSGuid}");
 
+            if (IsGatewayMessage(message.MsgType) && !GatewayPolicy.IsLoopback(state.RemoteEndPoint?.Address))
+            {
+                // gateway messages create, change and remove other GUIDs' entries: only the program on this machine
+                if (!state.GatewayMessageWarningGiven)
+                {
+                    state.GatewayMessageWarningGiven = true;
+                    Logger.Warn(
+                        $"Ignoring gateway messages from a client that is not on this machine - IP {state.RemoteEndPoint?.Address}");
+                }
+
+                return;
+            }
+
+            if (IsGatewayMessage(message.MsgType))
+            {
+                // the entities a gateway program carries are removed when its session closes
+                if (message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT &&
+                    message.Client?.ClientGuid != null)
+                    state.GatewayClients[message.Client.ClientGuid] = message.Client.ClientGuid;
+            }
+            else if (!SpeaksForItsOwnGuid(state, message))
+            {
+                return;
+            }
+
+            LimitClaims(state, message);
+
             if (message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE &&
                 message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE)
             {
@@ -235,7 +262,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 case NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE:
                 case NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE:
                     //Update Metadata data and send metadata update
-                    HandleGatewayClientUpdate(message);
+                    HandleGatewayClientUpdate(state, message);
                     break;
                 case NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT:
                     HandleGatewayClientDisconnect(state, message.Client);
@@ -251,6 +278,84 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         }
 
         UpdateConnectionLog(state);
+    }
+
+    /// <summary>
+    ///     SC-Radio: a session speaks for one client, the one whose GUID is in its first message. Everything the
+    ///     handlers do (password, leaving EAM, updates, sync, registering the client) goes by the GUID inside the
+    ///     message, so a session that names another GUID would be acting on someone else's entry: such a message is
+    ///     ignored. The same for a first message naming a GUID that another client already holds from another address
+    ///     (a client coming back from its own address while the server has not noticed the old connection die is
+    ///     still let through, as before; once the old session closes the entry is simply registered again).
+    ///     Gateway messages are not about the session's own client: they are left to GatewayPolicy.
+    /// </summary>
+    private bool SpeaksForItsOwnGuid(SRSClientSession state, NetworkMessage message)
+    {
+        var guid = message.Client?.ClientGuid;
+        if (string.IsNullOrEmpty(guid)) return true;
+
+        state.BoundGuid ??= guid;
+
+        var own = string.Equals(state.BoundGuid, guid, StringComparison.Ordinal);
+        if (own && _clients.TryGetValue(guid, out var held) && held.ClientSession != state.Id &&
+            !GatewayPolicy.SameMachine(held.ConnectionAddress, state.RemoteEndPoint?.Address))
+            own = false;
+
+        if (own) return true;
+
+        if (!state.GuidWarningGiven)
+        {
+            state.GuidWarningGiven = true;
+            Logger.Warn(
+                $"Ignoring messages about another client's GUID - IP {state.RemoteEndPoint?.Address}, own {state.BoundGuid}");
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     What a client says about itself is not taken at its word where it decides who hears whom: "Gateway" (every
+    ///     transmission is sent to it) only from this machine, and, once an External AWACS Mode password has put it on
+    ///     a side, that side stays whatever the later updates say. Done on the message itself, before anything
+    ///     reads it, so the stored client, the answers and the broadcasts all carry the checked values.
+    ///     With EAM_COALITION_FROM_PASSWORD_ONLY the side is the password's from the very first message: a client that
+    ///     has not given a valid password is on no side (0), whatever it says.
+    /// </summary>
+    private void LimitClaims(SRSClientSession state, NetworkMessage message)
+    {
+        var client = message.Client;
+        if (client == null) return;
+
+        if (client.Gateway && !GatewayPolicy.IsLoopback(state.RemoteEndPoint?.Address))
+        {
+            if (client.ClientGuid == null || !_clients.ContainsKey(client.ClientGuid))
+                Logger.Warn(
+                    $"Ignoring Gateway flag from a client that is not on this machine - IP {state.RemoteEndPoint?.Address}");
+
+            client.Gateway = false;
+        }
+
+        // gateway messages describe the units a gateway program carries, not the session's own client
+        if (IsGatewayMessage(message.MsgType)) return;
+
+        if (state.EamCoalition.HasValue)
+            client.Coalition = state.EamCoalition.Value;
+        else if (CoalitionFromPasswordOnly())
+            client.Coalition = 0;
+    }
+
+    private static bool IsGatewayMessage(NetworkMessage.MessageType type)
+    {
+        return type is NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE
+            or NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE
+            or NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT;
+    }
+
+    /// <summary>EAM_COALITION_FROM_PASSWORD_ONLY, which only means something while External AWACS Mode is on.</summary>
+    private bool CoalitionFromPasswordOnly()
+    {
+        return _serverSettings.GetGeneralSetting(ServerSettingsKeys.EXTERNAL_AWACS_MODE).BoolValue
+               && _serverSettings.GetGeneralSetting(ServerSettingsKeys.EAM_COALITION_FROM_PASSWORD_ONLY).BoolValue;
     }
 
     private void HandleGatewayClientDisconnect(SRSClientSession state, SRClientBase disconnectedClient)
@@ -280,12 +385,13 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         }
     }
 
-    private void HandleGatewayClientUpdate(NetworkMessage message)
+    private void HandleGatewayClientUpdate(SRSClientSession state, NetworkMessage message)
     {
         SRClientBase client;
         if (!_clients.TryGetValue(message.Client.ClientGuid, out client))
         {
             client = message.Client.DeepClone();
+            client.ConnectionAddress = state.RemoteEndPoint?.Address;
             _clients[message.Client.ClientGuid] = client;
         }
 
@@ -359,7 +465,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         var srClient = message.Client;
         if (!_clients.ContainsKey(srClient.ClientGuid))
         {
-            var clientIp = (IPEndPoint)state.Socket.RemoteEndPoint;
+            var clientIp = state.RemoteEndPoint;
             if (message.Version == null)
             {
                 Logger.Warn("Disconnecting Unversioned Client -  " + clientIp.Address + " " +
@@ -384,6 +490,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             }
 
             //add to proper list
+            srClient.ConnectionAddress = clientIp?.Address;
             _clients[srClient.ClientGuid] = srClient;
 
             state.SRSGuid = srClient.ClientGuid;
@@ -615,6 +722,10 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                          .StringValue == password) clientCoalition = 1;
         }
 
+        // from here on the password decides the side (see LimitClaims); with EAM off nothing is pinned
+        if (_serverSettings.GetGeneralSetting(ServerSettingsKeys.EXTERNAL_AWACS_MODE).BoolValue)
+            session.EamCoalition = clientCoalition;
+
         if (_clients.ContainsKey(client.ClientGuid))
         {
             _clients[client.ClientGuid].Coalition = clientCoalition;
@@ -656,6 +767,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     private void HandleExternalAWACSModeDisconnect(SRSClientSession session, SRClientBase client)
     {
+        session.EamCoalition = null;
+
         if (_clients.ContainsKey(client.ClientGuid))
         {
             _clients[client.ClientGuid].Coalition = 0;
