@@ -211,6 +211,18 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 return;
             }
 
+            if (IsGatewayMessage(message.MsgType))
+            {
+                // the entities a gateway program carries are removed when its session closes
+                if (message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT &&
+                    message.Client?.ClientGuid != null)
+                    state.GatewayClients[message.Client.ClientGuid] = message.Client.ClientGuid;
+            }
+            else if (!SpeaksForItsOwnGuid(state, message))
+            {
+                return;
+            }
+
             LimitClaims(state, message);
 
             if (message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE &&
@@ -266,6 +278,39 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         }
 
         UpdateConnectionLog(state);
+    }
+
+    /// <summary>
+    ///     SC-Radio: a session speaks for one client, the one whose GUID is in its first message. Everything the
+    ///     handlers do (password, leaving EAM, updates, sync, registering the client) goes by the GUID inside the
+    ///     message, so a session that names another GUID would be acting on someone else's entry: such a message is
+    ///     ignored. The same for a first message naming a GUID that another client already holds from another address
+    ///     (a client coming back from its own address while the server has not noticed the old connection die is
+    ///     still let through, as before; once the old session closes the entry is simply registered again).
+    ///     Gateway messages are not about the session's own client: they are left to GatewayPolicy.
+    /// </summary>
+    private bool SpeaksForItsOwnGuid(SRSClientSession state, NetworkMessage message)
+    {
+        var guid = message.Client?.ClientGuid;
+        if (string.IsNullOrEmpty(guid)) return true;
+
+        state.BoundGuid ??= guid;
+
+        var own = string.Equals(state.BoundGuid, guid, StringComparison.Ordinal);
+        if (own && _clients.TryGetValue(guid, out var held) && held.ClientSession != state.Id &&
+            !GatewayPolicy.SameMachine(held.ConnectionAddress, state.RemoteEndPoint?.Address))
+            own = false;
+
+        if (own) return true;
+
+        if (!state.GuidWarningGiven)
+        {
+            state.GuidWarningGiven = true;
+            Logger.Warn(
+                $"Ignoring messages about another client's GUID - IP {state.RemoteEndPoint?.Address}, own {state.BoundGuid}");
+        }
+
+        return false;
     }
 
     /// <summary>

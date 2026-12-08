@@ -50,6 +50,15 @@ public class SRSClientSession : TcpSession
     /// <summary>Set once the log has said that this session sent gateway messages from another machine.</summary>
     internal bool GatewayMessageWarningGiven { get; set; }
 
+    /// <summary>
+    ///     The GUID of the first message this session sent (SC-Radio: a session speaks for one client): whatever it
+    ///     sends later about any other GUID is ignored. Null until then.
+    /// </summary>
+    internal string BoundGuid { get; set; }
+
+    /// <summary>Set once the log has said that this session spoke for a GUID that is not its own.</summary>
+    internal bool GuidWarningGiven { get; set; }
+
     public SRSClientSession(ServerSync server,
         BannedIpList bannedIps) : base(server)
     {
@@ -285,10 +294,7 @@ public class SRSClientSession : TcpSession
 
         foreach (var s in GetNetworkMessage())
         {
-            if (s.MsgType is NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE or NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE)
-            {
-                GatewayClients[s.Client.ClientGuid] = s.Client.ClientGuid;
-            }
+            // (the gateway entities this session carries are noted by ServerSync, once it knows the message is allowed)
             ((ServerSync)Server).HandleMessage(this, s);
         }
            

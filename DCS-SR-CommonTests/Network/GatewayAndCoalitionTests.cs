@@ -89,6 +89,13 @@ public class GatewayAndCoalitionTests
         }
 
         public override IPEndPoint RemoteEndPoint => _remote;
+
+        /// <summary>The message arrives the way it does from a socket: encoded, split into lines and handed to the session.</summary>
+        public void Receive(NetworkMessage message)
+        {
+            var bytes = Encoding.UTF8.GetBytes(message.Encode());
+            OnReceived(bytes, 0, bytes.Length);
+        }
     }
 
     private sealed class Peer
@@ -838,5 +845,224 @@ public class GatewayAndCoalitionTests
         {
             NLog.LogManager.Configuration = previous;
         }
+    }
+
+    // ---- (e) a session only speaks for the GUID of its first message ----
+
+    private static SRClientBase Said(string guid, string name, int coalition = 0)
+    {
+        return new SRClientBase { ClientGuid = guid, Name = name, Coalition = coalition, LatLngPosition = new LatLngPosition() };
+    }
+
+    private void SendAs(Peer from, NetworkMessage.MessageType type, SRClientBase client, string password = null)
+    {
+        _server.HandleMessage(from.Session, new NetworkMessage
+        {
+            MsgType = type,
+            Version = UpdaterChecker.MINIMUM_PROTOCOL_VERSION,
+            ExternalAWACSModePassword = password,
+            Client = client
+        });
+    }
+
+    [TestMethod]
+    public void EamPasswordForSomeoneElsesGuidFromAnotherSessionChangesNothing()
+    {
+        var victim = RedOperator();
+        var name = _clients[victim.Guid].Name;
+        var attacker = Connect(OtherMachine, "Attacker", 300.0e6);
+
+        SendAs(attacker, NetworkMessage.MessageType.EXTERNAL_AWACS_MODE_PASSWORD, Said(victim.Guid, "Pwned"), BluePassword);
+
+        Assert.AreEqual(name, _clients[victim.Guid].Name, "the victim's name was changed from another session");
+        Assert.AreEqual(1, _clients[victim.Guid].Coalition, "the victim's side was changed from another session");
+    }
+
+    [TestMethod]
+    public void EamPasswordWithAWrongPasswordForSomeoneElsesGuidDoesNotThrowThemOffTheirSide()
+    {
+        var victim = RedOperator();
+        var attacker = Connect(OtherMachine, "Attacker", 300.0e6);
+
+        SendAs(attacker, NetworkMessage.MessageType.EXTERNAL_AWACS_MODE_PASSWORD, Said(victim.Guid, "Pwned"), "wrong");
+
+        Assert.AreEqual(1, _clients[victim.Guid].Coalition, "the victim lost its side to a wrong password sent by someone else");
+        Assert.AreNotEqual("Pwned", _clients[victim.Guid].Name);
+    }
+
+    [TestMethod]
+    public void EamDisconnectForSomeoneElsesGuidFromAnotherSessionChangesNothing()
+    {
+        var victim = RedOperator();
+        var name = _clients[victim.Guid].Name;
+        var attacker = Connect(OtherMachine, "Attacker", 300.0e6);
+
+        SendAs(attacker, NetworkMessage.MessageType.EXTERNAL_AWACS_MODE_DISCONNECT, Said(victim.Guid, "x"));
+
+        Assert.AreEqual(1, _clients[victim.Guid].Coalition, "the victim was taken out of EAM from another session");
+        Assert.AreEqual(name, _clients[victim.Guid].Name);
+    }
+
+    [TestMethod]
+    public void UpdateWithSomeoneElsesGuidFromAnotherSessionChangesNothing()
+    {
+        var victim = Connect("192.0.2.77", "Victim", RedFreq);
+        var attacker = Connect(OtherMachine, "Attacker", 300.0e6);
+
+        foreach (var type in new[] { NetworkMessage.MessageType.UPDATE, NetworkMessage.MessageType.RADIO_UPDATE, NetworkMessage.MessageType.SYNC })
+            SendAs(attacker, type, Said(victim.Guid, "Pwned", 2));
+
+        Assert.AreEqual("Victim", _clients[victim.Guid].Name);
+        Assert.AreEqual(0, _clients[victim.Guid].Coalition);
+        Assert.AreEqual("Attacker", _clients[attacker.Guid].Name, "the attacker's own entry took what it said about the victim");
+    }
+
+    [TestMethod]
+    public void ASessionCannotRegisterAnotherGuidAfterItsFirstMessage()
+    {
+        var attacker = Connect(OtherMachine, "Attacker", 300.0e6);
+
+        foreach (var type in new[] { NetworkMessage.MessageType.UPDATE, NetworkMessage.MessageType.RADIO_UPDATE, NetworkMessage.MessageType.SYNC })
+            SendAs(attacker, type, Said(GuidOf("Phantom"), "Phantom", 1));
+
+        Assert.IsFalse(_clients.ContainsKey(GuidOf("Phantom")), "a second GUID was registered from the same session");
+        Assert.AreEqual(attacker.Guid, attacker.Session.SRSGuid, "the session was moved to another GUID");
+    }
+
+    [TestMethod]
+    public void AFirstMessageWithSomeoneElsesGuidFromAnotherMachineChangesNothing()
+    {
+        var victim = RedOperator();
+        var name = _clients[victim.Guid].Name;
+        var attacker = new Peer { Session = new FakeSession(_server, OtherMachine), Guid = victim.Guid };
+
+        SendAs(attacker, NetworkMessage.MessageType.EXTERNAL_AWACS_MODE_PASSWORD, Said(victim.Guid, "Pwned"), BluePassword);
+        SendAs(attacker, NetworkMessage.MessageType.UPDATE, Said(victim.Guid, "Pwned", 2));
+        SendAs(attacker, NetworkMessage.MessageType.EXTERNAL_AWACS_MODE_DISCONNECT, Said(victim.Guid, "Pwned"));
+
+        Assert.AreEqual(name, _clients[victim.Guid].Name);
+        Assert.AreEqual(1, _clients[victim.Guid].Coalition);
+    }
+
+    [TestMethod]
+    public void AFirstMessageWithAGatewayEntitysGuidFromAnotherMachineChangesNothing()
+    {
+        var tool = Connect("127.0.0.1", "LocalTool", 300.0e6, claimsGateway: true);
+        var entity = Description(GuidOf("Entity"), "Entity", 0, false, RedFreq);
+        entity.GatewayClient = true;
+        SendGateway(tool, NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE, entity);
+
+        var attacker = new Peer { Session = new FakeSession(_server, OtherMachine), Guid = entity.ClientGuid };
+        SendAs(attacker, NetworkMessage.MessageType.EXTERNAL_AWACS_MODE_PASSWORD, Said(entity.ClientGuid, "Pwned"), BluePassword);
+
+        Assert.AreEqual("Entity", _clients[entity.ClientGuid].Name);
+        Assert.AreEqual(0, _clients[entity.ClientGuid].Coalition);
+    }
+
+    [TestMethod]
+    public void TheOwnGuidKeepsWorkingInEveryMessageType()
+    {
+        var me = Connect(OtherMachine, "Me", BlueFreq);
+
+        SendAs(me, NetworkMessage.MessageType.UPDATE, Said(me.Guid, "Renamed"));
+        Assert.AreEqual("Renamed", _clients[me.Guid].Name);
+
+        SendEamPassword(me, BluePassword);
+        Assert.AreEqual(2, _clients[me.Guid].Coalition);
+        Assert.AreEqual("EAM Me", _clients[me.Guid].Name);
+
+        SendEamDisconnect(me);
+        Assert.AreEqual(0, _clients[me.Guid].Coalition);
+    }
+
+    [TestMethod]
+    public void ReconnectingFromTheSameAddressWhileTheOldSessionIsStillThereKeepsWorking()
+    {
+        var blue = BlueOperator();
+        var old = Connect(OtherMachine, "Me", BlueFreq);
+
+        // the old connection has not been noticed as dead yet when the client comes back
+        var again = new Peer { Session = new FakeSession(_server, OtherMachine), Guid = old.Guid };
+        SendAs(again, NetworkMessage.MessageType.SYNC, Description(old.Guid, "Me", 0, false, BlueFreq));
+        SendEamPassword(again, BluePassword);
+        Assert.AreEqual(2, _clients[old.Guid].Coalition, "the password from the new session of the same client did not work");
+
+        _server.HandleDisconnect(old.Session);
+        SendAs(again, NetworkMessage.MessageType.UPDATE, Said(old.Guid, "Me", 2));
+        Assert.IsTrue(_clients.ContainsKey(old.Guid), "the client did not come back once the old session was gone");
+        Assert.AreEqual(2, _clients[old.Guid].Coalition);
+    }
+
+    [TestMethod]
+    public void TheWarningForAnotherGuidComesOncePerSession()
+    {
+        var victim = Connect("192.0.2.77", "Victim", RedFreq);
+        var attacker = Connect(OtherMachine, "Attacker", 300.0e6);
+        var other = Connect("203.0.113.50", "Other", 300.0e6);
+
+        var target = new NLog.Targets.MemoryTarget { Layout = "${level}|${message}" };
+        var config = new NLog.Config.LoggingConfiguration();
+        config.AddRuleForAllLevels(target);
+        var previous = NLog.LogManager.Configuration;
+        NLog.LogManager.Configuration = config;
+        try
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                SendAs(attacker, NetworkMessage.MessageType.UPDATE, Said(victim.Guid, "Pwned"));
+                SendAs(attacker, NetworkMessage.MessageType.EXTERNAL_AWACS_MODE_PASSWORD, Said(victim.Guid, "Pwned"), BluePassword);
+            }
+
+            Assert.AreEqual(1, target.Logs.Count(l => l.Contains("another client's GUID") && l.StartsWith("Warn")), string.Join("\n", target.Logs));
+
+            SendAs(other, NetworkMessage.MessageType.UPDATE, Said(victim.Guid, "Pwned"));
+            Assert.AreEqual(2, target.Logs.Count(l => l.Contains("another client's GUID") && l.StartsWith("Warn")), string.Join("\n", target.Logs));
+        }
+        finally
+        {
+            NLog.LogManager.Configuration = previous;
+        }
+    }
+
+    [TestMethod]
+    public void GatewayMessagesFromAnotherMachineCannotMakeTheSessionRemoveAClientWhenItCloses()
+    {
+        var victim = Connect("192.0.2.77", "Victim", RedFreq);
+        var attacker = Connect(OtherMachine, "Attacker", 300.0e6);
+
+        // through the socket path, where the session notes which GUIDs its gateway messages were about
+        attacker.Session.Receive(new NetworkMessage
+        {
+            MsgType = NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE,
+            Client = Description(victim.Guid, "Victim", 0, false, RedFreq)
+        });
+        _server.HandleDisconnect(attacker.Session);
+
+        Assert.IsTrue(_clients.ContainsKey(victim.Guid), "closing a session removed a client it never owned");
+    }
+
+    [TestMethod]
+    public void AGatewayProgramsEntitiesAreStillRemovedWhenItsSessionCloses()
+    {
+        var tool = Connect("127.0.0.1", "LocalTool", 300.0e6, claimsGateway: true);
+        var entity = Description(GuidOf("Entity"), "Entity", 0, false, RedFreq);
+        entity.GatewayClient = true;
+
+        tool.Session.Receive(new NetworkMessage { MsgType = NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE, Client = entity });
+        Assert.IsTrue(_clients.ContainsKey(entity.ClientGuid));
+
+        _server.HandleDisconnect(tool.Session);
+        Assert.IsFalse(_clients.ContainsKey(entity.ClientGuid));
+        Assert.IsFalse(_clients.ContainsKey(tool.Guid));
+    }
+
+    [TestMethod]
+    public void AGatewayMessageWithoutAClientDoesNotBreakTheSession()
+    {
+        var attacker = Connect(OtherMachine, "Attacker", 300.0e6);
+        var tool = Connect("127.0.0.1", "LocalTool", 300.0e6, claimsGateway: true);
+
+        foreach (var session in new[] { attacker.Session, tool.Session })
+            session.Receive(new NetworkMessage { MsgType = NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE, Client = null });
     }
 }
