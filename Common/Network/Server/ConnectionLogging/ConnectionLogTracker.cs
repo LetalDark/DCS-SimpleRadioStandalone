@@ -42,6 +42,7 @@ public sealed class ConnectionLogSession
     internal bool ConnectLogged;
     internal string Guid;
     internal string Ip;
+    internal string ClientVersion; // the one the client had in its first message, null if it sent none
     internal string Name; // last real name seen, null while the client has not sent one
     internal DateTime OpenedUtc;
 }
@@ -53,7 +54,7 @@ public sealed class ConnectionLogSession
 ///
 ///     Line contract (after the date that NLog writes, "yyyy-MM-dd HH:mm:ss.ffff"):
 ///     <code>
-///     CONNECT, guid, name, ip
+///     CONNECT, guid, name, ip[, client version]
 ///     DISCONNECT, guid, name, ip, seconds connected, reason
 ///     RENAME, guid, new name, ip, previous name
 ///     EVENT, text
@@ -61,6 +62,9 @@ public sealed class ConnectionLogSession
 ///     The reason is the last field of DISCONNECT and was added later: lines written before it have one field
 ///     less, so a reader must accept both. Values: expulsado, baneado, baneo-ip, rechazado-baneado, cierre,
 ///     timeout, servidor (see <see cref="ConnectionCloseReason" />).
+///     The client version ("2.4.1.0-sc.19") was added later at the end of CONNECT, and only when the client told
+///     it: a CONNECT of an older client, or of an older server, has no such field. A reader that takes the ip as
+///     the last field of CONNECT reads it wrong with this one.
 ///     The name arrives after the connection is opened (in the SYNC or later), so CONNECT is written when the client
 ///     has a name. A client that leaves without ever sending one gets its CONNECT and DISCONNECT together, at the
 ///     moment it leaves, with an empty name. Sessions that never identify themselves (no GUID: a banned IP, a wrong
@@ -89,9 +93,10 @@ public sealed class ConnectionLogTracker
 
     /// <summary>
     ///     Call after every message from the session, with the GUID and the name the server holds for it right now
-    ///     (null if there is none yet). Cheap when nothing changed.
+    ///     (null if there is none yet). Cheap when nothing changed. <c>clientVersion</c> is what the server holds about
+    ///     the client's version (null if none): only the first one given is kept.
     /// </summary>
-    public void Update(ConnectionLogSession session, string guid, string name)
+    public void Update(ConnectionLogSession session, string guid, string name, string clientVersion = null)
     {
         if (session == null || guid == null) return;
 
@@ -99,6 +104,7 @@ public sealed class ConnectionLogTracker
         {
             if (session.Closed) return;
             session.Guid ??= guid;
+            if (!string.IsNullOrEmpty(clientVersion)) session.ClientVersion ??= clientVersion;
 
             if (!IsRealName(name)) return;
 
@@ -171,7 +177,9 @@ public sealed class ConnectionLogTracker
     private void WriteConnect(ConnectionLogSession session)
     {
         session.ConnectLogged = true;
-        _writeLine($"CONNECT, {Field(session.Guid)}, {Field(session.Name)}, {Field(session.Ip)}");
+        var version = Field(session.ClientVersion);
+        _writeLine($"CONNECT, {Field(session.Guid)}, {Field(session.Name)}, {Field(session.Ip)}" +
+                   (version.Length > 0 ? ", " + version : ""));
     }
 
     private static bool IsRealName(string name)

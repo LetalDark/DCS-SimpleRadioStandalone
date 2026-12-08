@@ -94,7 +94,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             if (guid == null) return;
 
             _clients.TryGetValue(guid, out var client);
-            _connectionLog.Tracker.Update(state.ConnectionLog, guid, client?.Name);
+            _connectionLog.Tracker.Update(state.ConnectionLog, guid, client?.Name, client?.ClientVersion);
         }
         catch (Exception ex)
         {
@@ -197,6 +197,10 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         try
         {
             Logger.Debug($"Received:  Msg - {message.MsgType} from {state.SRSGuid}");
+
+            // The client version is only taken from the message itself, once, when the client is registered: what
+            // a client writes about itself inside its own description is not kept.
+            if (message.Client != null) message.Client.ClientVersion = null;
 
             if (IsGatewayMessage(message.MsgType) && !GatewayPolicy.IsLoopback(state.RemoteEndPoint?.Address))
             {
@@ -491,6 +495,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
             //add to proper list
             srClient.ConnectionAddress = clientIp?.Address;
+            srClient.ClientVersion = CleanClientVersion(message.ClientVersion);
             _clients[srClient.ClientGuid] = srClient;
 
             state.SRSGuid = srClient.ClientGuid;
@@ -502,6 +507,15 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         }
 
         return true;
+    }
+
+    private static string CleanClientVersion(string sent)
+    {
+        var clean = ClientVersionInfo.Sanitize(sent);
+        // only the size, never the text: it is not trusted and the log is not the place for it
+        if (clean == null && !string.IsNullOrWhiteSpace(sent))
+            Logger.Warn($"Ignoring a client version that is not a version ({sent.Length} characters)");
+        return clean;
     }
 
     private void HandleServerSettingsMessage()

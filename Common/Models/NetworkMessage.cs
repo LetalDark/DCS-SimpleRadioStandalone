@@ -42,7 +42,7 @@ public class NetworkMessage
     {
         TypeInfoResolver = new DefaultJsonTypeInfoResolver()
         {
-            Modifiers = { JsonNetworkPropertiesResolver.StripNetworkIgnored } // strip out things not required for the TCP sync
+            Modifiers = { JsonNetworkPropertiesResolver.StripNetworkIgnored, JsonNetworkPropertiesResolver.StripClientVersion } // strip out things not required for the TCP sync
         },
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         IncludeFields = true,
@@ -59,6 +59,11 @@ public class NetworkMessage
     public string ExternalAWACSModePassword { get; set; }
 
     public string Version { get; set; }
+
+    // Informative full version of the client program (for SC-Radio, as in its About tab: "2.4.1.0-sc.19"). Sent by
+    // the client with its messages, never by the server; the server only keeps the one in the first message of a
+    // client and treats it as a label: it takes no decision from it. `Version` above is what the server checks.
+    public string ClientVersion { get; set; }
 
     // Only set on DISCONNECT_NOTICE.
     public DisconnectReasonCode? DisconnectReason { get; set; }

@@ -47,6 +47,14 @@ public class SRClientBase : PropertyChangedBaseClass
 
     public bool AllowRecord { get; set; }
 
+    /// <summary>
+    ///     Server side: the informative version the client said it had in its first message (null if it did not say, or
+    ///     said something that is not a version). A label for the connection log and the client list export, nothing
+    ///     else. Never taken from what a client writes in its own client description (the server overwrites it) and
+    ///     never sent on to other clients (see NetworkMessage).
+    /// </summary>
+    public string ClientVersion { get; set; }
+
     public int Seat { get; set; }
 
     public PlayerRadioInfoBase RadioInfo { get; set; }
@@ -147,7 +155,7 @@ public class SRClientBase : PropertyChangedBaseClass
             GatewayClient = GatewayClient,
             DISEntityId = DISEntityId,
             Gateway = Gateway,
-            
+            ClientVersion = ClientVersion,
         };
 
         return copy;
