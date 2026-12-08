@@ -216,15 +216,8 @@ public static class ScRadio
     /// </summary>
     public static string Version(string numericVersion)
     {
-        var info = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-            ?.InformationalVersion;
-        if (!string.IsNullOrWhiteSpace(info))
-        {
-            var plus = info.IndexOf('+'); // quita el hash de git si el SDK lo anade
-            if (plus >= 0) info = info.Substring(0, plus);
-        }
-
-        return string.IsNullOrWhiteSpace(info) ? numericVersion : info;
+        // el mismo texto que el cliente le dice al servidor (NetworkMessage.ClientVersion); quita el hash de git si el SDK lo anade
+        return Ciribob.DCS.SimpleRadio.Standalone.Common.Helpers.ClientVersionInfo.Informational(numericVersion);
     }
 
     /// <summary>Titulo de las ventanas: "SC-Radio" a secas (la version va en la pestana "Acerca de").</summary>

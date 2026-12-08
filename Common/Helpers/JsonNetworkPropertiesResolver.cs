@@ -6,6 +6,22 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Helpers;
 
 internal class JsonNetworkPropertiesResolver
 {
+    /// <summary>
+    ///     For what goes over the TCP connection between client and server: SRClientBase.ClientVersion is something the
+    ///     server keeps about a client (it is shown in the client list and the connection log), not part of what clients
+    ///     tell each other. The client's own version travels in NetworkMessage.ClientVersion instead.
+    /// </summary>
+    public static void StripClientVersion(JsonTypeInfo jsonTypeInfo)
+    {
+        if (jsonTypeInfo.Kind != JsonTypeInfoKind.Object ||
+            !typeof(Models.Player.SRClientBase).IsAssignableFrom(jsonTypeInfo.Type))
+            return;
+
+        for (var i = jsonTypeInfo.Properties.Count - 1; i >= 0; i--)
+            if (jsonTypeInfo.Properties[i].Name == nameof(Models.Player.SRClientBase.ClientVersion))
+                jsonTypeInfo.Properties.RemoveAt(i);
+    }
+
     public static void StripNetworkIgnored(JsonTypeInfo jsonTypeInfo)
     {
         if (jsonTypeInfo.Kind != JsonTypeInfoKind.Object)

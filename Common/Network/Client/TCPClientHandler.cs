@@ -546,6 +546,7 @@ public class TCPClientHandler : IHandle<DisconnectRequestMessage>, IHandle<UnitU
         {
             _lastSent = DateTime.Now.Ticks;
             message.Version = UpdaterChecker.VERSION;
+            message.ClientVersion = ClientVersionInfo.Local;
 
             var json = message.Encode();
 
