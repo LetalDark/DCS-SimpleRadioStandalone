@@ -97,6 +97,21 @@ public class ScRadioWireFormatTests
     }
 
     [TestMethod]
+    [DataRow("{\"MsgType\":3,\"Client\":{}}")]
+    [DataRow("{\"MsgType\":3,\"Client\":{\"RadioInfo\":{},\"LatLngPosition\":{}}}")]
+    [DataRow("{\"MsgType\":3,\"Client\":{\"RadioInfo\":{\"radios\":[{},null],\"iff\":{},\"ambient\":{}}}}")]
+    [DataRow("{\"MsgType\":2,\"Client\":null,\"Clients\":[null],\"ServerSettings\":{}}")]
+    public void DecodeKeepsTheSameDefaultsForWhatIsNotSent(string wire)
+    {
+        // the server acts on these values (side, radios, position): missing ones must not turn into something else
+        var reflection = new JsonSerializerOptions { IncludeFields = true };
+        var before = JsonSerializer.Deserialize<NetworkMessage>(wire, reflection);
+
+        Assert.AreEqual(JsonSerializer.Serialize(before, reflection),
+            JsonSerializer.Serialize(NetworkMessage.Decode(wire), reflection));
+    }
+
+    [TestMethod]
     [DataRow("")]
     [DataRow("not json")]
     [DataRow("{")]
