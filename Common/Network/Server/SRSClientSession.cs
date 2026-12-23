@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
 using System.Diagnostics;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
@@ -21,8 +20,8 @@ public class SRSClientSession : TcpSession
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private readonly BannedIpList _bannedIps;
 
-    // Received data string.
-    private readonly StringBuilder _receiveBuffer = new();
+    // What has been received and not yet made into messages
+    private readonly IncomingLineBuffer _receiveBuffer = new();
 
     private string _ip;
     private long _lastFullRadioSent;
@@ -238,23 +237,15 @@ public class SRSClientSession : TcpSession
             ClientIP = $"{_ip}:{_port}"
         });
 
-        _receiveBuffer.Clear();
+        _receiveBuffer.Reset();
         ((ServerSync)Server).HandleDisconnect(this);
     }
 
-    private List<NetworkMessage> GetNetworkMessage()
+    private static List<NetworkMessage> GetNetworkMessages(List<string> lines)
     {
         var messages = new List<NetworkMessage>();
-        //search for a \n, extract up to that \n and then remove from buffer
-        var content = _receiveBuffer.ToString();
-        while (content.Length > 2 && content.Contains("\n"))
+        foreach (var message in lines)
         {
-            //extract message
-            var message = content.Substring(0, content.IndexOf("\n", StringComparison.Ordinal) + 1);
-
-            //now clear from buffer
-            _receiveBuffer.Remove(0, message.Length);
-
             try
             {
                 var networkMessage = NetworkMessage.Decode(message.Trim());
@@ -269,12 +260,7 @@ public class SRSClientSession : TcpSession
                 {
                     Logger.Trace(ex, $"Unable to process JSON: \n {message}");
                 }
-                
             }
-
-
-            //load in next part
-            content = _receiveBuffer.ToString();
         }
 
         return messages;
@@ -284,16 +270,39 @@ public class SRSClientSession : TcpSession
     {
         if (_closing) return;
 
-        _receiveBuffer.Append(Encoding.UTF8.GetString(buffer, (int)offset, (int)size));
+        var lines = new List<string>();
+        if (!_receiveBuffer.TryRead(buffer.AsSpan((int)offset, (int)size), lines))
+        {
+            DisconnectOversizedMessage();
+            return;
+        }
 
         LastMessageReceived = DateTime.Now.Ticks;
 
-        foreach (var s in GetNetworkMessage())
+        foreach (var s in GetNetworkMessages(lines))
         {
             // (the gateway entities this session carries are noted by ServerSync, once it knows the message is allowed)
             ((ServerSync)Server).HandleMessage(this, s);
         }
-           
+    }
+
+    /// <summary>
+    ///     A line longer than the server accepts: nothing more is read from this client and the connection is closed.
+    ///     The warning has nothing the client sent in it.
+    /// </summary>
+    private void DisconnectOversizedMessage()
+    {
+        _closing = true;
+        _receiveBuffer.Reset();
+
+        if (((ServerSync)Server).OversizedMessageWarnings.TryTake(Environment.TickCount64, out var heldBack))
+            Logger.Warn(
+                $"Disconnecting client: message longer than {IncomingLineBuffer.MaxLineBytes} bytes - IP {_ip}" +
+                (heldBack > 0 ? $" ({heldBack} more since the last warning)" : ""));
+
+        // the same reason as a client that is cut off because too much is waiting to be sent to it
+        SetCloseReason(ConnectionCloseReason.Timeout);
+        Disconnect();
     }
 
     protected override void OnTrySendException(Exception ex)

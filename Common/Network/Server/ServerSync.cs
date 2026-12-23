@@ -36,6 +36,9 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     private readonly ServerSettingsStore _serverSettings;
 
+    /// <summary>One warning a minute for all the clients cut off for sending too long a message.</summary>
+    internal LogThrottle OversizedMessageWarnings { get; } = new(60_000);
+
     public ServerSync(ConcurrentDictionary<string, SRClientBase> connectedClients, BannedIpList _bannedIps,
         IEventAggregator eventAggregator) : base(IPAddress.Any,
         ServerSettingsStore.Instance.GetServerPort())

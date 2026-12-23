@@ -24,7 +24,10 @@ public enum ConnectionCloseReason
     /// <summary>The client closed the connection (it sent the end of the stream).</summary>
     ClientClosed,
 
-    /// <summary>The connection was cut or the client stopped answering (socket error, keep-alive, send buffer full).</summary>
+    /// <summary>
+    ///     The connection was cut or the client stopped answering (socket error, keep-alive, send buffer full, incoming
+    ///     message too long).
+    /// </summary>
     Timeout,
 
     /// <summary>The server stopped.</summary>
