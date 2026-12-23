@@ -5,7 +5,6 @@ using System.Net;
 using System.Net.Sockets;
 using System.Diagnostics;
 using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
@@ -258,10 +257,7 @@ public class SRSClientSession : TcpSession
 
             try
             {
-                var networkMessage = JsonSerializer.Deserialize<NetworkMessage>(message.Trim(), new JsonSerializerOptions()
-                {
-                    IncludeFields = true,
-                });
+                var networkMessage = NetworkMessage.Decode(message.Trim());
                 //trim the received part
                 messages.Add(networkMessage);
             }

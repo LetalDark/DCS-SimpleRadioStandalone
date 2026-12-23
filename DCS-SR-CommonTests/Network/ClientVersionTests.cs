@@ -27,7 +27,7 @@ public class ClientVersionTests
     private const string Guid = "AbCdEfGhIjKlMnOpQrStUv";
     private const string Ip = "203.0.113.5";
 
-    // What every client and server uses to read what arrives (SRSClientSession, TCPClientHandler).
+    // How a client or server from before NetworkMessage.Decode reads what arrives. Today's code uses Decode.
     private static readonly JsonSerializerOptions ReadOptions = new() { IncludeFields = true };
 
     // ---- the text itself ----
@@ -99,8 +99,8 @@ public class ClientVersionTests
 
         Assert.IsTrue(with.Contains("\"ClientVersion\":\"2.4.1.0-sc.19\""), with);
         Assert.IsFalse(without.Contains("ClientVersion"), without);
-        Assert.AreEqual("2.4.1.0-sc.19", JsonSerializer.Deserialize<NetworkMessage>(with.Trim(), ReadOptions).ClientVersion);
-        Assert.IsNull(JsonSerializer.Deserialize<NetworkMessage>(without.Trim(), ReadOptions).ClientVersion);
+        Assert.AreEqual("2.4.1.0-sc.19", NetworkMessage.Decode(with.Trim()).ClientVersion);
+        Assert.IsNull(NetworkMessage.Decode(without.Trim()).ClientVersion);
     }
 
     [TestMethod]
@@ -124,9 +124,8 @@ public class ClientVersionTests
     public void AClientWithoutTheFieldStillReads()
     {
         // An old client: the message has Version and no ClientVersion at all.
-        var read = JsonSerializer.Deserialize<NetworkMessage>(
-            "{\"Client\":{\"ClientGuid\":\"" + Guid + "\",\"Name\":\"Old\"},\"MsgType\":2,\"Version\":\"2.4.0.0\"}",
-            ReadOptions);
+        var read = NetworkMessage.Decode(
+            "{\"Client\":{\"ClientGuid\":\"" + Guid + "\",\"Name\":\"Old\"},\"MsgType\":2,\"Version\":\"2.4.0.0\"}");
 
         Assert.AreEqual("2.4.0.0", read.Version);
         Assert.IsNull(read.ClientVersion);

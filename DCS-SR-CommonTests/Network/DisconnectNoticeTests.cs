@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
+﻿using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Tests.Network;
@@ -7,9 +6,6 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Tests.Network;
 [TestClass]
 public class DisconnectNoticeTests
 {
-    // The options every client and server uses to read what arrives (TCPClientHandler, SRSClientSession).
-    private static readonly JsonSerializerOptions ReadOptions = new() { IncludeFields = true };
-
     [TestMethod]
     public void NoticeCarriesTheReason()
     {
@@ -19,7 +15,7 @@ public class DisconnectNoticeTests
             DisconnectReason = NetworkMessage.DisconnectReasonCode.BANNED_ON_CONNECT
         }.Encode();
 
-        var read = JsonSerializer.Deserialize<NetworkMessage>(json.Trim(), ReadOptions);
+        var read = NetworkMessage.Decode(json.Trim());
 
         Assert.AreEqual(NetworkMessage.MessageType.DISCONNECT_NOTICE, read.MsgType);
         Assert.AreEqual(NetworkMessage.DisconnectReasonCode.BANNED_ON_CONNECT, read.DisconnectReason);
@@ -31,7 +27,7 @@ public class DisconnectNoticeTests
         var json = new NetworkMessage { MsgType = NetworkMessage.MessageType.PING }.Encode();
 
         Assert.IsFalse(json.Contains("DisconnectReason"));
-        Assert.IsNull(JsonSerializer.Deserialize<NetworkMessage>(json.Trim(), ReadOptions).DisconnectReason);
+        Assert.IsNull(NetworkMessage.Decode(json.Trim()).DisconnectReason);
     }
 
     [TestMethod]
@@ -47,8 +43,8 @@ public class DisconnectNoticeTests
     public void UnknownTypeAndUnknownPropertyDoNotBreakTheReader()
     {
         // What a client or server older than the notice does with it: it is read, it is not one of the known types.
-        var read = JsonSerializer.Deserialize<NetworkMessage>(
-            "{\"MsgType\":99,\"Version\":\"2.4.1.0\",\"DisconnectReason\":0,\"SomethingNew\":true}", ReadOptions);
+        var read = NetworkMessage.Decode(
+            "{\"MsgType\":99,\"Version\":\"2.4.1.0\",\"DisconnectReason\":0,\"SomethingNew\":true}");
 
         Assert.IsNotNull(read);
         Assert.IsFalse(System.Enum.IsDefined(read.MsgType));
