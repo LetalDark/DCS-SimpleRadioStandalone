@@ -111,6 +111,12 @@ public class SRSClientSession : TcpSession
 
     public long LastMessageReceived { get; set; }
 
+    /// <summary>
+    ///     When data last arrived on this connection (Environment.TickCount64), or when it was opened. A clock that
+    ///     setting the time of the machine does not move.
+    /// </summary>
+    internal long LastDataAt { get; set; } = Environment.TickCount64;
+
     public string SRSGuid { get; set; }
 
     /// <summary>The connection log's record of this session, set when the socket opens.</summary>
@@ -338,6 +344,7 @@ public class SRSClientSession : TcpSession
         if (_closing) return;
 
         LastMessageReceived = DateTime.Now.Ticks;
+        LastDataAt = Environment.TickCount64;
 
         if (!_receiveBuffer.TryRead(buffer.AsSpan((int)offset, (int)size), HandleLine))
             DisconnectOversizedMessage();

@@ -30,6 +30,15 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     // one session at a time decides who holds a GUID
     private readonly object _registrationLock = new();
+
+    /// <summary>
+    ///     How long a connection has to be silent before the same client, coming back from another address, takes its
+    ///     place. A client sends a UDP ping every 15 seconds: this is three of them in a row lost.
+    /// </summary>
+    internal const int SilentAfterMs = 45_000;
+
+    /// <summary>Milliseconds that only go forward; the tests move it on.</summary>
+    internal Func<long> Clock { get; set; } = () => Environment.TickCount64;
     private readonly ConnectionLogger _connectionLog;
     private readonly IEventAggregator _eventAggregator;
     private readonly NatHandler _natHandler;
@@ -545,7 +554,9 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
     ///     Makes sure the session's client is in the list; false if its message must not be handled. A GUID that
     ///     another connection still holds goes to the newest connection when both come from the same address (a
     ///     client that came back before the server noticed that its old connection had died), and the older one is
-    ///     closed. From a different address the newcomer is closed: nobody can push a connected client out.
+    ///     closed. From a different address (the client's router got a new one) that happens only once the older
+    ///     connection has gone silent (see HasGoneSilent); until then the newcomer is closed: anybody connected can
+    ///     see the GUIDs, so one is not enough to push a client out.
     /// </summary>
     private bool HandleConnectedClient(SRSClientSession state, NetworkMessage message)
     {
@@ -559,20 +570,31 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
         lock (_registrationLock)
         {
+            var moved = false;
+
             if (_clients.TryGetValue(srClient.ClientGuid, out held))
             {
+                // a unit a gateway program carries has no connection of its own
+                var holder = held.ClientSession == Guid.Empty
+                    ? null
+                    : FindSession(held.ClientSession) as SRSClientSession;
+
                 if (!GatewayPolicy.SameMachine(held.ConnectionAddress, state.RemoteEndPoint?.Address))
                 {
-                    LogRepeated(LogKind.GuidInUse, Logger.Warn,
-                        $"Disconnecting client: its GUID is in use by a connection from another address - IP {state.RemoteEndPoint?.Address}");
-                    state.Drop();
-                    return false;
+                    if (held.ClientSession == Guid.Empty || !HasGoneSilent(held, holder))
+                    {
+                        LogRepeated(LogKind.GuidInUse, Logger.Warn,
+                            $"Disconnecting client: its GUID is in use by a connection from another address - IP {state.RemoteEndPoint?.Address}");
+                        state.Drop();
+                        return false;
+                    }
+
+                    moved = true;
                 }
+                // nothing to replace: the message is about the unit
+                else if (held.ClientSession == Guid.Empty) return true;
 
-                // a unit a gateway program carries: it has no connection of its own to replace
-                if (held.ClientSession == Guid.Empty) return true;
-
-                older = FindSession(held.ClientSession) as SRSClientSession;
+                older = holder;
                 if (older != null && older.Order > state.Order)
                 {
                     // late data from the connection that has already been replaced
@@ -581,7 +603,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 }
             }
 
-            if (!Register(state, message, held)) return false;
+            if (!Register(state, message, held, moved)) return false;
         }
 
         if (older != null) CloseReplaced(state, older, held);
@@ -621,8 +643,25 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         return true;
     }
 
-    /// <summary>Puts the client's entry in the list, over the one it replaces if there is one.</summary>
-    private bool Register(SRSClientSession state, NetworkMessage message, SRClientBase replaced)
+    /// <summary>
+    ///     True if nothing has come from the client for SilentAfterMs: no UDP packet and nothing on its TCP
+    ///     connection. A client the server has never heard on UDP (it cannot reach that port, or does not use it)
+    ///     keeps its place: its silence says nothing about whether it is still there.
+    /// </summary>
+    private bool HasGoneSilent(SRClientBase entry, SRSClientSession holder)
+    {
+        var heard = entry.LastUdpHeard;
+        if (heard == 0) return false;
+
+        var limit = Clock() - SilentAfterMs;
+        return heard < limit && (holder == null || holder.LastDataAt < limit);
+    }
+
+    /// <summary>
+    ///     Puts the client's entry in the list, over the one it replaces if there is one. <c>moved</c>: it replaces one
+    ///     that came from another address.
+    /// </summary>
+    private bool Register(SRSClientSession state, NetworkMessage message, SRClientBase replaced, bool moved)
     {
         //add to proper list
         var srClient = message.Client;
@@ -632,8 +671,9 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         srClient.ClientSession = state.Id;
         if (replaced != null)
         {
-            // until its next UDP ping the audio keeps going where it went, and a muted client stays muted
-            srClient.VoipPort = replaced.VoipPort;
+            // until its next UDP ping the audio keeps going where it went, unless the client is somewhere else now
+            // (the old address may be somebody else's by then), and a muted client stays muted
+            if (!moved) srClient.VoipPort = replaced.VoipPort;
             srClient.Muted = replaced.Muted;
         }
 
