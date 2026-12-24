@@ -60,6 +60,7 @@ internal enum LogKind
     InvalidClient,
     NoticeError,
     OversizedMessage,
+    Replaced,
     SendError,
     SlowClient,
     SocketError,

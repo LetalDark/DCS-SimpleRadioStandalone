@@ -43,6 +43,27 @@ public class SRSClientSession : TcpSession
 
     internal bool IsClosed => _closed;
 
+    // the order the connections were accepted in: of two sessions of one client, the higher one is the newer
+    private static long _lastOrder;
+
+    internal long Order { get; } = Interlocked.Increment(ref _lastOrder);
+
+    // Set when the server has decided this session no longer speaks for anybody (see Drop)
+    private volatile bool _dropped;
+
+    internal bool IsDropped => _dropped;
+
+    /// <summary>
+    ///     Closes a session that must not act on the client list again: an older connection of a client that has come
+    ///     back, or a connection refused because another one holds its GUID. Nothing it sends from now on is processed.
+    /// </summary>
+    internal void Drop()
+    {
+        _dropped = true;
+        _closing = true;
+        Disconnect();
+    }
+
     public ConcurrentDictionary<string, string> GatewayClients { get; set; } = new();
 
     /// <summary>
