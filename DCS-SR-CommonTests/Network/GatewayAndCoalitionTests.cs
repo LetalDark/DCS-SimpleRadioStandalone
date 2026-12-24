@@ -66,6 +66,8 @@ public class GatewayAndCoalitionTests
     [TestCleanup]
     public void Cleanup()
     {
+        // the store is shared by all the tests
+        ServerSettingsStore.Instance.SetGeneralSetting(ServerSettingsKeys.EAM_COALITION_FROM_PASSWORD_ONLY, false);
         ServerSettingsStore.CFG_FILE_NAME = _previousCfg;
         try
         {
@@ -328,6 +330,74 @@ public class GatewayAndCoalitionTests
             var peer = Connect(address, "Remote" + address.Length, 300.0e6, claimsGateway: true);
             Assert.IsFalse(_clients[peer.Guid].Gateway, address + " was taken as loopback");
         }
+    }
+
+    private void FromGateway(Peer gateway, NetworkMessage.MessageType type, string guid)
+    {
+        var unit = Description(guid, "Changed", 1, false, 300.0e6);
+        unit.GatewayClient = true;
+        _server.HandleMessage(gateway.Session, new NetworkMessage
+        {
+            MsgType = type,
+            Version = UpdaterChecker.MINIMUM_PROTOCOL_VERSION,
+            Client = unit
+        });
+    }
+
+    [TestMethod]
+    public void AGatewayCannotChangeOrRemoveAClientThatHasItsOwnConnection()
+    {
+        var blue = BlueOperator();
+        var tool = Connect("127.0.0.1", "LocalTool", 300.0e6, claimsGateway: true);
+
+        FromGateway(tool, NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE, blue.Guid);
+        FromGateway(tool, NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE, blue.Guid);
+        FromGateway(tool, NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT, blue.Guid);
+
+        Assert.IsTrue(_clients.ContainsKey(blue.Guid));
+        Assert.AreEqual(2, _clients[blue.Guid].Coalition);
+        Assert.AreNotEqual("Changed", _clients[blue.Guid].Name);
+        Assert.IsFalse(tool.Session.GatewayClients.ContainsKey(blue.Guid), "it would go when the gateway closes");
+    }
+
+    [TestMethod]
+    public void AClientCannotChangeOrRemoveItselfWithGatewayMessages()
+    {
+        CoalitionFromPasswordOnly(true);
+        var peer = Connect("127.0.0.1", "LocalTool", 300.0e6);
+
+        // gateway messages do not go through the coalition check: they must not be a way round it
+        FromGateway(peer, NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE, peer.Guid);
+        FromGateway(peer, NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE, peer.Guid);
+        FromGateway(peer, NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT, peer.Guid);
+
+        Assert.IsTrue(_clients.ContainsKey(peer.Guid));
+        Assert.AreEqual(0, _clients[peer.Guid].Coalition);
+        Assert.AreNotEqual("Changed", _clients[peer.Guid].Name);
+    }
+
+    [TestMethod]
+    public void AGatewayStillAddsAndRemovesItsOwnUnits()
+    {
+        var tool = Connect("127.0.0.1", "LocalTool", 300.0e6, claimsGateway: true);
+        var unit = GuidOf("Unit");
+
+        FromGateway(tool, NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE, unit);
+        Assert.IsTrue(_clients.ContainsKey(unit));
+
+        FromGateway(tool, NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT, unit);
+        Assert.IsFalse(_clients.ContainsKey(unit));
+    }
+
+    [TestMethod]
+    public void RemovingAnUnknownUnitDoesNotRegisterTheGatewayUnderItsGuid()
+    {
+        var tool = Connect("127.0.0.1", "LocalTool", 300.0e6, claimsGateway: true);
+
+        FromGateway(tool, NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT, GuidOf("Nobody"));
+
+        Assert.AreEqual(tool.Guid, tool.Session.SRSGuid);
+        Assert.AreEqual(1, _clients.Count);
     }
 
     // ---- (b) the side comes from the password ----

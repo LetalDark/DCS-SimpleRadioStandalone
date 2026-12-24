@@ -247,8 +247,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         {
             Logger.Debug($"Received:  Msg - {message.MsgType} from {state.SRSGuid}");
 
-            // Everything from here on goes by the GUID in the message, and what is stored under it is removed when
-            // the session closes: a message without one (or with an absurd one) is not about anybody.
+            // Everything from here on goes by the GUID in the message: one without it (or with an absurd one) is not
+            // about anybody.
             if (!ClientLimits.HasUsableGuid(message.Client))
             {
                 if (message.MsgType != NetworkMessage.MessageType.PING)
@@ -278,9 +278,16 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
             if (IsGatewayMessage(message.MsgType))
             {
+                // SC-Radio: a gateway speaks for the units it carries, never for a client with its own connection
+                if (_clients.TryGetValue(message.Client.ClientGuid, out var held) && held.ClientSession != Guid.Empty)
+                {
+                    LogRepeated(LogKind.ForeignGuid, Logger.Warn,
+                        $"Ignoring a gateway message about a connected client - IP {state.RemoteEndPoint?.Address}");
+                    return;
+                }
+
                 // the entities a gateway program carries are removed when its session closes
-                if (message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT &&
-                    message.Client?.ClientGuid != null)
+                if (message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT)
                     state.GatewayClients[message.Client.ClientGuid] = message.Client.ClientGuid;
             }
             else if (!SpeaksForItsOwnGuid(state, message))
@@ -290,8 +297,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
             LimitClaims(state, message);
 
-            if (message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE &&
-                message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE)
+            // SC-Radio: no gateway message registers the connection (a disconnect of a unit used to)
+            if (!IsGatewayMessage(message.MsgType))
             {
                 if (!HandleConnectedClient(state, message))
                 {
@@ -462,6 +469,14 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             client = message.Client.DeepClone();
             client.ConnectionAddress = state.RemoteEndPoint?.Address;
             _clients[message.Client.ClientGuid] = client;
+
+            // closed from another thread meanwhile: its units may have been removed before this one was there
+            Interlocked.MemoryBarrier();
+            if (state.IsClosed)
+            {
+                _clients.TryRemove(new KeyValuePair<string, SRClientBase>(message.Client.ClientGuid, client));
+                return;
+            }
         }
 
         if (message.Client.LatLngPosition == null) message.Client.LatLngPosition = new LatLngPosition();
@@ -560,10 +575,11 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             //add to proper list
             srClient.ConnectionAddress = clientIp?.Address;
             srClient.ClientVersion = CleanClientVersion(message.ClientVersion);
+            // set before anyone can see the entry: it is what says this client has a connection of its own
+            srClient.ClientSession = state.Id;
             _clients[srClient.ClientGuid] = srClient;
 
             state.SRSGuid = srClient.ClientGuid;
-            srClient.ClientSession = state.Id;
 
             // closed from another thread meanwhile: HandleDisconnect may have run before there was anything to remove
             Interlocked.MemoryBarrier();
