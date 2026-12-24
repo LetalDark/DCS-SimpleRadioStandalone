@@ -533,6 +533,9 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
     {
         lock (lockObj)
         {
+            // SC-Radio: la voz UDP se para lo primero: aunque falle el cierre de lo demas, no queda una conexion viva
+            _udpVoiceHandler?.RequestStop();
+
             //Stop input handler
             _udpClientAudioProcessor?.Stop();
             _udpClientAudioProcessor = null;
@@ -577,7 +580,6 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
             _encoder?.Dispose();
             _encoder = null;
 
-            _udpVoiceHandler?.RequestStop();
             _udpVoiceHandler = null;
 
             _speex?.Dispose();

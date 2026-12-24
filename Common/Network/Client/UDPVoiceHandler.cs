@@ -19,7 +19,9 @@ public class UDPVoiceHandler
 
     private readonly ConcurrentBag<byte[]> _outgoing = new ConcurrentBag<byte[]>();
     private readonly byte[] _guidAsciiBytes;
-    private CancellationTokenSource _stopRequest;
+    // SC-Radio: se crea con el objeto, para que una parada pedida antes de que arranque el hilo no se pierda. Parado ya
+    // no vuelve a arrancar.
+    private readonly CancellationTokenSource _stopRequest = new();
     private readonly IPEndPoint _serverEndpoint;
     private bool _started;
     private SemaphoreSlim _outgoingSemaphore = new SemaphoreSlim(0);
@@ -103,9 +105,10 @@ public class UDPVoiceHandler
 
     private async Task RunUDP()
     {
-        using (_stopRequest = new CancellationTokenSource())
+        // SC-Radio: enlazado al de parada, que puede llegar ya cancelado
+        using (var run = CancellationTokenSource.CreateLinkedTokenSource(_stopRequest.Token))
         {
-            var token = _stopRequest.Token;
+            var token = run.Token;
             UdpClient listener = null; // SC-Radio: se abre dentro del try; sin red, Connect lanza
 
             // Send a first ping to check connectivity.
@@ -226,7 +229,7 @@ public class UDPVoiceHandler
     {
         try
         {
-            _stopRequest?.Cancel();
+            _stopRequest.Cancel();
         }
         catch (Exception)
         {

@@ -69,6 +69,16 @@ public class ScRadioReconnectAudioTests
     }
 
     [TestMethod]
+    public void StoppingTheAudioStopsTheVoiceConnectionFirst()
+    {
+        var stop = Between(Read("DCS-SR-Client/Audio/Managers/AudioManager.cs"), "public void StopEncoding()",
+            "public void AddClientAudio(");
+        var first = Regex.Match(Between(stop, "lock (lockObj)", "_udpClientAudioProcessor?.Stop();"),
+            @"^\s*(?!//)(\S.*;)", RegexOptions.Multiline);
+        Assert.AreEqual("_udpVoiceHandler?.RequestStop();", first.Groups[1].Value.Split("//")[0].Trim());
+    }
+
+    [TestMethod]
     public void TheAudioNoticeExistsInBothLanguages()
     {
         foreach (var file in new[] { "ScRadio.resx", "ScRadio.es.resx" })

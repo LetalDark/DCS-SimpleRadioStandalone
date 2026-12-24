@@ -137,6 +137,33 @@ public class ScRadioVoiceThreadTests
         }
     }
 
+    [TestMethod]
+    public async Task AStopAskedForBeforeTheThreadStartsIsNotLost()
+    {
+        using var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var voice = new UDPVoiceHandler(Guid, (IPEndPoint)server.Client.LocalEndPoint);
+        voice.RequestStop(); // as StopEncoding can, right after Connect and before the new thread runs
+        voice.Connect();
+        try
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            try
+            {
+                await server.ReceiveAsync(limit.Token);
+                Assert.Fail("the voice connection started anyway");
+            }
+            catch (OperationCanceledException)
+            {
+            }
+
+            Assert.AreEqual(1, Lines(Stopped), "the thread is still there");
+        }
+        finally
+        {
+            voice.RequestStop();
+        }
+    }
+
     private static UDPVoicePacket Packet(ushort audio) => new()
     {
         AudioPart1Bytes = new byte[audio],
