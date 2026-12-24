@@ -36,6 +36,10 @@ public partial class ServerSync
     internal const int KeepAliveIdleSeconds = 15;
     internal const int KeepAliveEverySeconds = 5;
 
+    // the most Linux takes: asked for more, it keeps its own count, which with these intervals closes far too soon
+    private const int MostKeepAliveProbes = 127;
+    private const int LongestKeepAliveEverySeconds = 32767;
+
     private Timer _sweep;
     private int _sweeping;
 
@@ -69,13 +73,17 @@ public partial class ServerSync
     {
         if (DeadAfterSeconds == 0 || socket == null) return;
 
+        // the probes are further apart for a long time, so that there are never too many
+        var rest = DeadAfterSeconds - KeepAliveIdleSeconds;
+        var every = Math.Clamp((rest - 1) / MostKeepAliveProbes + 1, KeepAliveEverySeconds,
+            LongestKeepAliveEverySeconds);
+
         try
         {
             socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, KeepAliveIdleSeconds);
-            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval,
-                KeepAliveEverySeconds);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, every);
             socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount,
-                (DeadAfterSeconds - KeepAliveIdleSeconds) / KeepAliveEverySeconds);
+                Math.Min(rest / every, MostKeepAliveProbes));
         }
         catch (SocketException ex)
         {

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -527,6 +528,26 @@ public class ServerHardeningTests
     public void TheDefaultIsNinetySeconds()
     {
         Assert.AreEqual(90, _server.DeadAfterSeconds);
+    }
+
+    // a socket that is never connected nor listening: only its options are read back
+    [TestMethod]
+    [DataRow(90, 5, 15)]
+    [DataRow(650, 5, 127)]
+    [DataRow(651, 6, 106)]
+    [DataRow(3600, 29, 123)]
+    [DataRow(int.MaxValue, 32767, 127)]
+    public void KeepAliveNeverAsksForMoreProbesThanTheSystemTakes(int seconds, int every, int probes)
+    {
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        _server.DeadAfterSeconds = seconds;
+
+        _server.SetKeepAlive(socket);
+
+        Assert.AreEqual(every,
+            (int)socket.GetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval));
+        Assert.AreEqual(probes,
+            (int)socket.GetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount));
     }
 
     [TestMethod]
