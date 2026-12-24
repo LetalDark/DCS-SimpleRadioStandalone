@@ -437,6 +437,9 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
         {
             if (obj.Connected)
             {
+                // SC-Radio: el aviso de una conexion ya cancelada (Stop() quita _client) llega tarde: no arranca nada
+                if (_client == null) return;
+
                 ConnectIsEnabled = true;
                 //TODO dont let this trigger again
                 IsConnected = true;
@@ -455,7 +458,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
                 if (obj.Address != null)
                 {
-                    if (!StartAudio(obj.Address)) return; // SC-Radio: reconexion parada por el audio
+                    if (!StartAudio(obj.Address)) return; // SC-Radio: cancelada, o reconexion parada por el audio
                 }
                 else
                     Logger.Error("TCPClientStatusMessage - Connect sent without address and safely ignored.");
@@ -729,13 +732,22 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
         NotifyPropertyChanged(nameof(AudioSettingsEnabled));
     }
 
-    // SC-Radio: false = un intento de reconexion no ha podido abrir el audio y ya esta todo parado
+    // SC-Radio: false = no hay que seguir: conexion cancelada, o un intento de reconexion que no ha podido abrir el audio
+    // (ya esta todo parado)
     private bool StartAudio(IPEndPoint endPoint)
     {
         var scRadioStarted = true;
         //Must be main thread
         App.Current.Dispatcher.Invoke(delegate
         {
+            // SC-Radio: cancelada mientras se esperaba a este hilo. Cancelar quita tambien la marca de intento: sin
+            // esto, un fallo del audio contaria como conexion a mano (dialogo, o cierre del programa)
+            if (_client == null)
+            {
+                scRadioStarted = false;
+                return;
+            }
+
             var scRadioAutomatic = _scRadioAutoAttempt; // SC-Radio
             try
             {

@@ -57,6 +57,25 @@ public class ScRadioReconnectClientTests
     }
 
     [TestMethod]
+    public void AConnectionCancelledBeforeItsNoticeArrivesStartsNothing()
+    {
+        var viewModel = Read("DCS-SR-Client/UI/ClientWindow/MainWindowViewModel.cs");
+
+        // the notice itself: nothing is marked as connected
+        var connected = Between(viewModel, "if (obj.Connected)", "StartAudio(obj.Address)");
+        Assert.IsTrue(connected.IndexOf("if (_client == null) return;", StringComparison.Ordinal) >= 0);
+        Assert.IsTrue(connected.IndexOf("if (_client == null) return;", StringComparison.Ordinal) <
+                      connected.IndexOf("IsConnected = true;", StringComparison.Ordinal));
+
+        // and again on the interface thread, where the user cancels: before the audio and before any dialog
+        var startAudio = Between(viewModel, "private bool StartAudio(", "private void SingleRadioStackOverlay");
+        var check = startAudio.IndexOf("if (_client == null)", StringComparison.Ordinal);
+        Assert.IsTrue(check > startAudio.IndexOf("Dispatcher.Invoke", StringComparison.Ordinal));
+        Assert.IsTrue(check < startAudio.IndexOf("_scRadioAutoAttempt", StringComparison.Ordinal));
+        Assert.IsTrue(check < startAudio.IndexOf("StartEncoding(", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
     public void AnAutomaticAttemptLeavesTheMicrophoneMuteAsItIs()
     {
         var audio = Read("DCS-SR-Client/Audio/Managers/AudioManager.cs");
