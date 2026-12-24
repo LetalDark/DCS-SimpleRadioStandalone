@@ -100,6 +100,12 @@ public class ServerHardeningTests
             return true;
         }
 
+        /// <summary>What the socket layer calls once the connection is accepted.</summary>
+        public void Open()
+        {
+            OnConnected();
+        }
+
         public void Receive(string text)
         {
             var bytes = Encoding.UTF8.GetBytes(text);
@@ -275,6 +281,32 @@ public class ServerHardeningTests
     public void TheDefaultLimitIsOnAndRoomy()
     {
         Assert.AreEqual(50, _server.MaxMessagesPerSecond);
+    }
+
+    [TestMethod]
+    public void TheConnectionOverTheLimitIsRefused()
+    {
+        _server.MaxConnections = 2;
+
+        var first = new FakeSession(_server, "192.0.2.1");
+        first.Open();
+        var second = new FakeSession(_server, "192.0.2.2");
+        second.Open();
+        var third = new FakeSession(_server, "192.0.2.3");
+        third.Open();
+        var local = new FakeSession(_server, "127.0.0.1");
+        local.Open();
+
+        Assert.IsFalse(first.Closed);
+        Assert.IsFalse(second.Closed);
+        Assert.IsTrue(third.Closed);
+        Assert.IsFalse(local.Closed, "a program on the server's machine was kept out");
+    }
+
+    [TestMethod]
+    public void TheDefaultConnectionLimitIsOnAndRoomy()
+    {
+        Assert.AreEqual(1000, _server.MaxConnections);
     }
 
     [TestMethod]

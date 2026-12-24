@@ -160,7 +160,7 @@ public class SRSClientSession : TcpSession
 
     protected override void OnConnected()
     {
-        var clientIp = (IPEndPoint)Socket.RemoteEndPoint;
+        var clientIp = RemoteEndPoint;
 
         EventBus.Instance.PublishOnBackgroundThreadAsync(new SRSClientStatus
         {
@@ -180,6 +180,17 @@ public class SRSClientSession : TcpSession
                 "Disconnecting Banned Client -  " + clientIp.Address + " " + clientIp.Port);
 
             DisconnectWithNotice(NetworkMessage.DisconnectReasonCode.BANNED_ON_CONNECT, true);
+            return;
+        }
+
+        // this one is already counted. Never the programs on the server's own machine: a crowd must not keep them out
+        var server = (ServerSync)Server;
+        if (server.MaxConnections > 0 && server.ConnectedSessions > server.MaxConnections &&
+            !GatewayPolicy.IsLoopback(clientIp.Address))
+        {
+            server.LogRepeated(LogKind.TooManyConnections, Logger.Warn,
+                $"Refusing a connection: there are already {server.MaxConnections} - IP {clientIp.Address}");
+            Disconnect();
         }
     }
 

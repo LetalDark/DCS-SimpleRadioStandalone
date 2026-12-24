@@ -42,6 +42,9 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     /// <summary>MAX_MESSAGES_PER_SECOND, as it was when the server started; 0: no limit.</summary>
     internal int MaxMessagesPerSecond { get; set; }
+
+    /// <summary>MAX_CONNECTIONS, as it was when the server started; 0: no limit.</summary>
+    internal int MaxConnections { get; set; }
     private readonly ConnectionLogger _connectionLog;
     private readonly IEventAggregator _eventAggregator;
     private readonly NatHandler _natHandler;
@@ -102,6 +105,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         _serverSettings = ServerSettingsStore.Instance;
         _connectionLog = new ConnectionLogger(_serverSettings);
         MaxMessagesPerSecond = Limit(ServerSettingsKeys.MAX_MESSAGES_PER_SECOND);
+        MaxConnections = Limit(ServerSettingsKeys.MAX_CONNECTIONS);
 
         OptionKeepAlive = true;
         if (_serverSettings.GetServerSetting(ServerSettingsKeys.UPNP_ENABLED).BoolValue)
