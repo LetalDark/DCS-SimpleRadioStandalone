@@ -33,6 +33,11 @@ public class SRSClientSession : TcpSession
     private readonly MessageBudget _messages = new();
 
     private string _ip;
+
+    // Read once, when the connection opens: another thread may close the socket at any moment, and asking a closed
+    // socket for its address throws. False until it has been read, so a failure to read it never exempts anybody
+    private volatile bool _fromThisMachine;
+
     private long _lastFullRadioSent;
     private int _port;
 
@@ -186,9 +191,23 @@ public class SRSClientSession : TcpSession
             : ConnectionCloseReason.Timeout;
     }
 
+    // Called on the thread that accepts connections: an exception here would end the server
     protected override void OnConnected()
     {
+        try
+        {
+            Welcome();
+        }
+        catch (Exception ex)
+        {
+            CloseAfterFailure(ex);
+        }
+    }
+
+    private void Welcome()
+    {
         var clientIp = RemoteEndPoint;
+        _fromThisMachine = GatewayPolicy.IsLoopback(clientIp.Address);
 
         EventBus.Instance.PublishOnBackgroundThreadAsync(new SRSClientStatus
         {
@@ -214,8 +233,7 @@ public class SRSClientSession : TcpSession
 
         // this one is already counted. Never the programs on the server's own machine: a crowd must not keep them out
         var server = (ServerSync)Server;
-        if (server.MaxConnections > 0 && server.ConnectedSessions > server.MaxConnections &&
-            !GatewayPolicy.IsLoopback(clientIp.Address))
+        if (server.MaxConnections > 0 && server.ConnectedSessions > server.MaxConnections && !_fromThisMachine)
         {
             server.LogRepeated(LogKind.TooManyConnections, Logger.Warn,
                 $"Refusing a connection: there are already {server.MaxConnections} - IP {clientIp.Address}");
@@ -381,15 +399,41 @@ public class SRSClientSession : TcpSession
         }
     }
 
+    // Called by the network layer, where nothing catches: an exception here would end the server
     protected override void OnReceived(byte[] buffer, long offset, long size)
     {
         if (_closing) return;
 
-        LastMessageReceived = DateTime.Now.Ticks;
-        LastDataAt = Environment.TickCount64;
+        try
+        {
+            LastMessageReceived = DateTime.Now.Ticks;
+            LastDataAt = Environment.TickCount64;
 
-        if (!_receiveBuffer.TryRead(buffer.AsSpan((int)offset, (int)size), HandleLine))
-            DisconnectOversizedMessage();
+            if (!_receiveBuffer.TryRead(buffer.AsSpan((int)offset, (int)size), HandleLine))
+                DisconnectOversizedMessage();
+        }
+        catch (Exception ex)
+        {
+            CloseAfterFailure(ex);
+        }
+    }
+
+    /// <summary>Something failed that nobody expected: that connection is closed, the server goes on.</summary>
+    private void CloseAfterFailure(Exception failure)
+    {
+        _closing = true;
+
+        try
+        {
+            ((ServerSync)Server).LogRepeated(LogKind.SessionError, text => Logger.Error(failure, text),
+                $"Closing a connection after an error - IP {_ip}");
+            SetCloseReason(ConnectionCloseReason.Timeout);
+            Disconnect();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Error while closing a connection");
+        }
     }
 
     /// <summary>One message at a time; false once the connection is being closed.</summary>
@@ -417,8 +461,7 @@ public class SRSClientSession : TcpSession
         var server = (ServerSync)Server;
         var perSecond = server.MaxMessagesPerSecond;
 
-        return perSecond <= 0 || GatewayPolicy.IsLoopback(RemoteEndPoint?.Address) ||
-               _messages.TryTake(server.Clock(), perSecond);
+        return perSecond <= 0 || _fromThisMachine || _messages.TryTake(server.Clock(), perSecond);
     }
 
     private void DisconnectFloodingClient()

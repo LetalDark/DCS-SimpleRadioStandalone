@@ -88,7 +88,11 @@ public class ServerHardeningTests
             server.RegisterSession(this);
         }
 
-        public override IPEndPoint RemoteEndPoint => _remote;
+        /// <summary>As when another thread has closed the socket: asking it for its address throws.</summary>
+        public bool SocketGone { get; set; }
+
+        public override IPEndPoint RemoteEndPoint =>
+            SocketGone ? throw new ObjectDisposedException(nameof(Socket)) : _remote;
 
         protected override bool Enqueue(byte[] buffer, long offset, long size)
         {
@@ -280,10 +284,48 @@ public class ServerHardeningTests
         _server.Clock = () => 1_000_000L;
         _server.MaxMessagesPerSecond = perSecond;
         var session = new FakeSession(_server, address);
+        session.Open();
 
         session.Receive(Lines(2000));
 
         Assert.IsFalse(session.Closed);
+    }
+
+    [TestMethod]
+    public void LinesStillBeingReadWhenTheSocketHasBeenClosedDoNotThrow()
+    {
+        var session = new FakeSession(_server, Home);
+        session.Open();
+        session.SocketGone = true;
+
+        session.Receive(Lines(3));
+
+        Assert.IsFalse(session.Closed, "it was not the reading that had to close it");
+    }
+
+    [TestMethod]
+    public void AnErrorWhileReadingClosesThatConnectionOnly()
+    {
+        var other = Connect("192.0.2.20", new string('x', 22), "Xavi");
+        var session = new FakeSession(_server, Home);
+        _server.Clock = () => throw new InvalidOperationException("something nobody expected");
+
+        session.Receive(Lines(1));
+
+        Assert.IsTrue(session.Closed);
+        Assert.IsFalse(other.Closed);
+    }
+
+    [TestMethod]
+    [DataRow(Home)]
+    [DataRow("127.0.0.1")]
+    public void AConnectionWhoseAddressCannotBeReadIsClosedNotThrown(string address)
+    {
+        var session = new FakeSession(_server, address) { SocketGone = true };
+
+        session.Open();
+
+        Assert.IsTrue(session.Closed);
     }
 
     [TestMethod]

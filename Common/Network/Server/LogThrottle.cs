@@ -64,6 +64,7 @@ internal enum LogKind
     OversizedMessage,
     Replaced,
     SendError,
+    SessionError,
     SilentConnection,
     SlowClient,
     SocketError,
