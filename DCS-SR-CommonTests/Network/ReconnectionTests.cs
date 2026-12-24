@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
+using System.Threading.Tasks;
 using Caliburn.Micro;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Helpers;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
@@ -93,6 +94,15 @@ public class ReconnectionTests
 
         /// <summary>Another thread closes the connection right after its address has been read this many times.</summary>
         public int DiesAfterAddressReads { get; set; }
+
+        /// <summary>Another thread closes the connection while something is being sent to it.</summary>
+        public bool DiesOnSend { get; set; }
+
+        protected override bool Enqueue(byte[] buffer, long offset, long size)
+        {
+            if (DiesOnSend) Disconnect();
+            return true;
+        }
 
         public FakeSession(ServerSync server, string address) : base(server, new BannedIpList())
         {
@@ -469,6 +479,42 @@ public class ReconnectionTests
         }
 
         Assert.AreEqual(reads == 2, old.Closed, "the case this row is for did not happen");
+    }
+
+    [TestMethod]
+    public void ARegistrationWaitsUntilTheOthersHaveBeenToldThatAClientHasGone()
+    {
+        var old = Connect(Home, "Anna", 251e6);
+        Task<FakeSession> back = null;
+        var overtook = false;
+        _server.WhenSending = message =>
+        {
+            if (message.MsgType != NetworkMessage.MessageType.CLIENT_DISCONNECT || back != null) return;
+
+            // the client is back on another thread while the notice is being sent
+            back = Task.Run(() => Connect(Home, "Anna", 252e6));
+            overtook = back.Wait(500);
+        };
+
+        old.Disconnect();
+
+        Assert.IsNotNull(back, "nobody was told");
+        Assert.IsFalse(overtook, "the new connection got in before the notice had been sent");
+        Assert.IsTrue(back.Wait(10_000));
+        Assert.AreEqual(back.Result.Id, _clients[Me].ClientSession);
+        CollectionAssert.AreEqual(new[] { "RADIO_UPDATE", "CLIENT_DISCONNECT", "RADIO_UPDATE" }, _server.About(Me));
+    }
+
+    [TestMethod]
+    public void AConnectionThatClosesWhileItIsAnsweredIsNotAnnouncedAfterwards()
+    {
+        var session = new FakeSession(_server, Home) { DiesOnSend = true };
+
+        Send(session, NetworkMessage.MessageType.SYNC, "Anna", 251e6);
+
+        Assert.IsTrue(session.Closed);
+        Assert.IsFalse(_clients.ContainsKey(Me));
+        CollectionAssert.AreEqual(new[] { "CLIENT_DISCONNECT" }, _server.About(Me));
     }
 
     [TestMethod]

@@ -200,54 +200,68 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     public void HandleDisconnect(SRSClientSession state)
     {
-        if (state != null && state.SRSGuid != null)
-        {
-            Logger.Info("Disconnecting Client");
+        var registered = false;
 
-            // only its own entry: a newer connection of the same client may hold the GUID by now
-            SRClientBase client = null;
-            if (_clients.TryGetValue(state.SRSGuid, out var held) && held.ClientSession == state.Id &&
-                _clients.TryRemove(new KeyValuePair<string, SRClientBase>(state.SRSGuid, held)))
-                client = held;
-
-            try
+        // Removing the entry, logging it and telling the others are one step: a connection registering the same GUID
+        // waits, so it cannot be announced first and then removed from the others' lists by this notice. Looking for
+        // the GUID is inside too: the connection may be being registered right now.
+        if (state != null)
+            lock (_registrationLock)
             {
-                // what the server decided (kick, ban...), else the server stopping, else how the connection ended
-                var reason = state.GetCloseReason() ??
-                             (_stopping ? ConnectionCloseReason.ServerStopped : state.ClosedByClientOrNetwork());
-                _connectionLog.Tracker.Close(state.ConnectionLog, state.SRSGuid, client?.Name, reason);
-            }
-            catch (Exception ex)
-            {
-                Logger.Error(ex, "Exception in the connection log");
+                registered = state.SRSGuid != null;
+                if (registered) RemoveDisconnected(state);
             }
 
-            if (client != null) Logger.Info("Removed Disconnected Client " + state.SRSGuid);
-
-            // this runs on whichever thread closed the connection: nothing above would catch it
-            try
-            {
-                HandleClientDisconnect(state, client);
-            }
-            catch (Exception ex)
-            {
-                LogRepeated(LogKind.HandlingError, text => Logger.Error(ex, text),
-                    "Exception telling the others that a client has gone");
-            }
-
-            try
-            {
-                _eventAggregator.PublishOnUIThreadAsync(
-                    new ServerStateMessage(true, new List<SRClientBase>(_clients.Values), state.SRSGuid));
-            }
-            catch (Exception ex)
-            {
-                Logger.Info(ex, "Exception Publishing Client Update After Disconnect");
-            }
-        }
-        else
+        if (!registered)
         {
             LogRepeated(LogKind.UnknownClientGone, Logger.Info, "Removed Disconnected Unknown Client");
+            return;
+        }
+
+        try
+        {
+            _eventAggregator.PublishOnUIThreadAsync(
+                new ServerStateMessage(true, new List<SRClientBase>(_clients.Values), state.SRSGuid));
+        }
+        catch (Exception ex)
+        {
+            Logger.Info(ex, "Exception Publishing Client Update After Disconnect");
+        }
+    }
+
+    private void RemoveDisconnected(SRSClientSession state)
+    {
+        Logger.Info("Disconnecting Client");
+
+        // only its own entry: a newer connection of the same client may hold the GUID by now
+        SRClientBase client = null;
+        if (_clients.TryGetValue(state.SRSGuid, out var held) && held.ClientSession == state.Id &&
+            _clients.TryRemove(new KeyValuePair<string, SRClientBase>(state.SRSGuid, held)))
+            client = held;
+
+        try
+        {
+            // what the server decided (kick, ban...), else the server stopping, else how the connection ended
+            var reason = state.GetCloseReason() ??
+                         (_stopping ? ConnectionCloseReason.ServerStopped : state.ClosedByClientOrNetwork());
+            _connectionLog.Tracker.Close(state.ConnectionLog, state.SRSGuid, client?.Name, reason);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Exception in the connection log");
+        }
+
+        if (client != null) Logger.Info("Removed Disconnected Client " + state.SRSGuid);
+
+        // this runs on whichever thread closed the connection: nothing above would catch it
+        try
+        {
+            HandleClientDisconnect(state, client);
+        }
+        catch (Exception ex)
+        {
+            LogRepeated(LogKind.HandlingError, text => Logger.Error(ex, text),
+                "Exception telling the others that a client has gone");
         }
     }
 
@@ -959,7 +973,12 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             }
         };
 
-        Multicast(update.Encode());
+        // not after the CLIENT_DISCONNECT of a connection closed meanwhile (sending the reply can do that): the
+        // others would add the client again, for good
+        lock (_registrationLock)
+        {
+            if (!session.IsClosed) Multicast(update.Encode());
+        }
     }
 
     private void HandleExternalAWACSModePassword(SRSClientSession session, string password, SRClientBase client)
