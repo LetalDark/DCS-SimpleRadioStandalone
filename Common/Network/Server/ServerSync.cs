@@ -803,7 +803,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             {
                 if (message.Client.LatLngPosition == null) message.Client.LatLngPosition = new LatLngPosition();
 
-                changed = !client.MetaDataEquals(message.Client, true);
+                // an entry registered without a position has none to compare with
+                changed = client.LatLngPosition == null || !client.MetaDataEquals(message.Client, true);
 
                 //check timeout
                 if (changed || session.ShouldSendMetadataUpdate())
@@ -897,7 +898,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 }
                 else
                 {
-                    changed = !client.RadioInfo.Equals(message.Client.RadioInfo);
+                    // nor radios, after a SYNC without them: its first ones are a change
+                    changed = client.RadioInfo == null || !client.RadioInfo.Equals(message.Client.RadioInfo);
                 }
 
                 client.RadioInfo = message.Client.RadioInfo;
