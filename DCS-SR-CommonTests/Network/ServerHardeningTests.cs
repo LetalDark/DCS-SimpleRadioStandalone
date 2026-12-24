@@ -91,8 +91,19 @@ public class ServerHardeningTests
         /// <summary>As when another thread has closed the socket: asking it for its address throws.</summary>
         public bool SocketGone { get; set; }
 
-        public override IPEndPoint RemoteEndPoint =>
-            SocketGone ? throw new ObjectDisposedException(nameof(Socket)) : _remote;
+        /// <summary>Runs once, the next time the address is asked for.</summary>
+        public Action WhenAddressRead { get; set; }
+
+        public override IPEndPoint RemoteEndPoint
+        {
+            get
+            {
+                var then = WhenAddressRead;
+                WhenAddressRead = null;
+                then?.Invoke();
+                return SocketGone ? throw new ObjectDisposedException(nameof(Socket)) : _remote;
+            }
+        }
 
         protected override bool Enqueue(byte[] buffer, long offset, long size)
         {
@@ -358,6 +369,82 @@ public class ServerHardeningTests
     public void TheDefaultConnectionLimitIsOnAndRoomy()
     {
         Assert.AreEqual(1000, _server.MaxConnections);
+    }
+
+    private FakeSession Opened(string address)
+    {
+        var session = new FakeSession(_server, address);
+        session.Open();
+        return session;
+    }
+
+    private int CountedFrom(string address)
+    {
+        return _server.OpenByAddress.Count(IPAddress.Parse(address));
+    }
+
+    [TestMethod]
+    public void TheConnectionOverTheLimitFromOneAddressIsRefused()
+    {
+        _server.MaxConnectionsPerAddress = 2;
+
+        var first = Opened(Home);
+        // the same address, as an IPv6 socket would give it
+        var second = Opened("::ffff:" + Home);
+        var third = Opened(Home);
+        var elsewhere = Opened("192.0.2.11");
+
+        Assert.IsFalse(first.Closed);
+        Assert.IsFalse(second.Closed);
+        Assert.IsTrue(third.Closed);
+        Assert.IsFalse(elsewhere.Closed, "one address kept another out");
+        Assert.AreEqual(2, CountedFrom(Home), "the refused one kept its place");
+    }
+
+    [TestMethod]
+    public void AClosedConnectionGivesItsPlaceBack()
+    {
+        _server.MaxConnectionsPerAddress = 1;
+        var first = Opened(Home);
+        first.Disconnect();
+
+        var second = Opened(Home);
+        Assert.IsFalse(second.Closed);
+
+        second.Disconnect();
+        Assert.AreEqual(0, _server.OpenByAddress.Addresses);
+    }
+
+    [TestMethod]
+    public void AConnectionClosedWhileItIsBeingOpenedKeepsNoPlace()
+    {
+        var session = new FakeSession(_server, Home);
+        // as a send that fails on another thread before the connection has been counted
+        session.WhenAddressRead = () => session.Disconnect();
+
+        session.Open();
+
+        Assert.IsTrue(session.Closed);
+        Assert.AreEqual(0, _server.OpenByAddress.Addresses);
+    }
+
+    [TestMethod]
+    [DataRow("127.0.0.1", 1)]
+    [DataRow("::ffff:127.0.0.1", 1)]
+    [DataRow(Home, 0)]
+    public void NoLimitByAddressForTheServersOwnMachineNorWhenItIsOff(string address, int limit)
+    {
+        _server.MaxConnectionsPerAddress = limit;
+
+        var sessions = Enumerable.Range(0, 60).Select(_ => Opened(address)).ToList();
+
+        Assert.IsFalse(sessions.Any(session => session.Closed));
+    }
+
+    [TestMethod]
+    public void TheDefaultLimitByAddressIsFifty()
+    {
+        Assert.AreEqual(50, _server.MaxConnectionsPerAddress);
     }
 
     /// <summary>A client registered now; the sweep then looks <paramref name="seconds" /> later.</summary>

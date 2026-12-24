@@ -69,6 +69,7 @@ internal enum LogKind
     SlowClient,
     SocketError,
     TooManyConnections,
+    TooManyFromAddress,
     TooManyMessages,
     UnknownClientGone,
     UnknownType,

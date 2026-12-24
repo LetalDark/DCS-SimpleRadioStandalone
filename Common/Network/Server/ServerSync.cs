@@ -45,6 +45,12 @@ public partial class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessag
 
     /// <summary>MAX_CONNECTIONS, as it was when the server started; 0: no limit.</summary>
     internal int MaxConnections { get; set; }
+
+    /// <summary>MAX_CONNECTIONS_PER_ADDRESS, as it was when the server started; 0: no limit.</summary>
+    internal int MaxConnectionsPerAddress { get; set; }
+
+    /// <summary>The open connections that count towards it: not the ones from this machine, nor the banned ones.</summary>
+    internal ConnectionsByAddress OpenByAddress { get; } = new();
     private readonly ConnectionLogger _connectionLog;
     private readonly IEventAggregator _eventAggregator;
     private readonly NatHandler _natHandler;
@@ -106,6 +112,7 @@ public partial class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessag
         _connectionLog = new ConnectionLogger(_serverSettings);
         MaxMessagesPerSecond = Limit(ServerSettingsKeys.MAX_MESSAGES_PER_SECOND);
         MaxConnections = Limit(ServerSettingsKeys.MAX_CONNECTIONS);
+        MaxConnectionsPerAddress = Limit(ServerSettingsKeys.MAX_CONNECTIONS_PER_ADDRESS);
         ReadDeadConnectionSetting();
 
         OptionKeepAlive = true;

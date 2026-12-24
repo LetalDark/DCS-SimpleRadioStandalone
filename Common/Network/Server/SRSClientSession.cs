@@ -38,6 +38,9 @@ public class SRSClientSession : TcpSession
     // socket for its address throws. False until it has been read, so a failure to read it never exempts anybody
     private volatile bool _fromThisMachine;
 
+    // The address this connection is counted under in ServerSync.OpenByAddress, until it has been given back
+    private IPAddress _countedAs;
+
     private long _lastFullRadioSent;
     private int _port;
 
@@ -231,14 +234,44 @@ public class SRSClientSession : TcpSession
             return;
         }
 
-        // this one is already counted. Never the programs on the server's own machine: a crowd must not keep them out
+        // never the programs on the server's own machine: a crowd must not keep them out
+        if (_fromThisMachine) return;
+
         var server = (ServerSync)Server;
-        if (server.MaxConnections > 0 && server.ConnectedSessions > server.MaxConnections && !_fromThisMachine)
+        var fromThere = CountFrom(clientIp.Address);
+
+        if (server.MaxConnectionsPerAddress > 0 && fromThere > server.MaxConnectionsPerAddress)
+        {
+            server.LogRepeated(LogKind.TooManyFromAddress, Logger.Warn,
+                $"Refusing a connection: there are already {server.MaxConnectionsPerAddress} from that address - IP {clientIp.Address}");
+            Disconnect();
+        }
+        // this one is already counted
+        else if (server.MaxConnections > 0 && server.ConnectedSessions > server.MaxConnections)
         {
             server.LogRepeated(LogKind.TooManyConnections, Logger.Warn,
                 $"Refusing a connection: there are already {server.MaxConnections} - IP {clientIp.Address}");
             Disconnect();
         }
+    }
+
+    /// <summary>Counts this connection; returns how many there are from its address, this one included.</summary>
+    private int CountFrom(IPAddress address)
+    {
+        var count = ((ServerSync)Server).OpenByAddress.Add(address);
+        Interlocked.Exchange(ref _countedAs, address);
+
+        // closed from another thread meanwhile: OnDisconnected may have run before there was anything to give back
+        if (_closed) ReleaseAddress();
+
+        return count;
+    }
+
+    // whoever gets there first, and only once
+    private void ReleaseAddress()
+    {
+        var address = Interlocked.Exchange(ref _countedAs, null);
+        if (address != null) ((ServerSync)Server).OpenByAddress.Remove(address);
     }
 
     /// <summary>
@@ -375,6 +408,9 @@ public class SRSClientSession : TcpSession
         });
 
         _closed = true;
+        // a full fence after _closed, which CountFrom relies on
+        Interlocked.MemoryBarrier();
+        ReleaseAddress();
         _receiveBuffer.Reset();
         ((ServerSync)Server).HandleDisconnect(this);
     }
