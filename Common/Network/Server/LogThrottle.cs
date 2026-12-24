@@ -54,6 +54,7 @@ internal enum LogKind
     AcceptError,
     BannedClient,
     ClientVersion,
+    ForeignGuid,
     GatewayFlag,
     HandlingError,
     InvalidClient,

@@ -278,9 +278,17 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
             if (IsGatewayMessage(message.MsgType))
             {
+                // SC-Radio: a gateway speaks for the units it carries, never for a client with its own connection
+                if (_clients.TryGetValue(message.Client.ClientGuid, out var held) &&
+                    held.ClientSession != Guid.Empty && held.ClientSession != state.Id)
+                {
+                    LogRepeated(LogKind.ForeignGuid, Logger.Warn,
+                        $"Ignoring a gateway message about a connected client - IP {state.RemoteEndPoint?.Address}");
+                    return;
+                }
+
                 // the entities a gateway program carries are removed when its session closes
-                if (message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT &&
-                    message.Client?.ClientGuid != null)
+                if (message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT)
                     state.GatewayClients[message.Client.ClientGuid] = message.Client.ClientGuid;
             }
             else if (!SpeaksForItsOwnGuid(state, message))
@@ -290,8 +298,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
             LimitClaims(state, message);
 
-            if (message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE &&
-                message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE)
+            // SC-Radio: no gateway message registers the connection (a disconnect of a unit used to)
+            if (!IsGatewayMessage(message.MsgType))
             {
                 if (!HandleConnectedClient(state, message))
                 {
