@@ -852,32 +852,25 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     private void HandleClientDisconnect(SRSClientSession srsSession, SRClientBase client)
     {
+        // the units of a gateway program go with its connection, and before anybody is told: what the server holds is
+        // complete whatever happens while the notices are sent
+        var gone = new List<SRClientBase>();
         // null when the entry is no longer this session's: the client is still there
-        if (client != null)
+        if (client != null) gone.Add(client);
+
+        foreach (var gatewayClientGuid in srsSession.GatewayClients.Keys)
+            if (_clients.TryRemove(gatewayClientGuid, out var gatewayClient))
+            {
+                Logger.Info("Removed Gateway Client " + gatewayClient.ClientGuid);
+                gone.Add(gatewayClient);
+            }
+
+        foreach (var goneClient in gone)
             MulticastAllExeceptOne(new NetworkMessage
             {
-                Client = client,
+                Client = goneClient,
                 MsgType = NetworkMessage.MessageType.CLIENT_DISCONNECT
             }.Encode(), srsSession.Id);
-
-        if (!srsSession.GatewayClients.IsEmpty)
-        {
-            var gatewayClients = _clients.Values.Where(connectedClient => connectedClient.GatewayClient).ToList();
-            //find all gateway clients and remove - currently assume only one gateway per server
-
-            foreach (var gatewayClientGuid in srsSession.GatewayClients.Keys)
-            {
-                if (_clients.TryRemove(gatewayClientGuid, out var gatewayClient))
-                {
-                    Logger.Info("Removed Gateway Client " + gatewayClient.ClientGuid);
-                    MulticastAllExeceptOne(new NetworkMessage
-                    {
-                        Client = gatewayClient,
-                        MsgType = NetworkMessage.MessageType.CLIENT_DISCONNECT
-                    }.Encode(), srsSession.Id);
-                }
-            }
-        }
 
         try
         {
