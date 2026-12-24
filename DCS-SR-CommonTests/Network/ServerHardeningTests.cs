@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
+using System.Threading.Tasks;
 using Caliburn.Micro;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Helpers;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
@@ -200,5 +201,21 @@ public class ServerHardeningTests
 
         Assert.IsFalse(_clients.ContainsKey(unit));
         Assert.AreEqual(NetworkMessage.MessageType.CLIENT_DISCONNECT, _server.Sent.Single().MsgType);
+    }
+
+    [TestMethod]
+    public async Task AClientListThatCannotBeWrittenIsReportedNotThrown()
+    {
+        var path = Path.Combine(_dir, "clients-list.json");
+        var odd = Description(Me, "Anna", 251e6);
+        // JSON has no way to write it: the serializer throws
+        odd.LatLngPosition.lat = double.NaN;
+
+        Assert.IsNotNull(await ServerState.WriteClientList(new[] { odd }, path));
+        // a folder where the file should be
+        Assert.IsNotNull(await ServerState.WriteClientList(new[] { Description(Me, "Anna", 251e6) }, _dir));
+
+        Assert.IsNull(await ServerState.WriteClientList(new[] { Description(Me, "Anna", 251e6) }, path));
+        StringAssert.Contains(File.ReadAllText(path), "Anna");
     }
 }
