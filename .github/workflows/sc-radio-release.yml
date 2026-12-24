@@ -1,6 +1,6 @@
 name: SC-Radio Release
 
-# Compila SC-Radio y publica el ZIP como release de este fork.
+# Compila SC-Radio y publica el ZIP como release de este fork, con las descargas ligeras al lado.
 # Se lanza al subir un tag con la forma <version oficial>-sc.<N>, por ejemplo 2.4.1.0-sc.1.
 # La version del .exe (ProductVersion) queda igual que el tag: el launcher las compara.
 # Sin firma digital: la firma del SRS oficial (SignPath) es solo para el repo original.
@@ -46,6 +46,13 @@ jobs:
           if (-not (Test-Path $zip)) { throw "No se ha generado $zip" }
           "{0}: {1:N0} MB" -f $zip, ((Get-Item $zip).Length / 1MB)
 
+      # ZIP del cliente, ZIP del exe y lista de archivos, para actualizar sin bajar el ZIP completo.
+      # El script los genera a partir de install-build/Client y falla si no coinciden.
+      - name: Light downloads
+        shell: pwsh
+        run: |
+          ./ScRadioLightDownloads.ps1 -PackagePath install-build -Version "${{ github.ref_name }}"
+
       - name: Create release
         shell: pwsh
         env:
@@ -53,6 +60,9 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           gh release create $tag "install-build/DCS-SimpleRadioStandalone-$tag.zip" `
+            "install-build/SC-Radio-Client-$tag.zip" `
+            "install-build/SC-Radio-Exe-$tag.zip" `
+            "install-build/SC-Radio-Files-$tag.json" `
             --title "SC-Radio $tag" `
             --notes "SC-Radio: SRS con el panel de radios como ventana principal y conexion EAM automatica (-host=<servidor> -eam). Basado en DCS-SimpleRadioStandalone. Sin firma digital." `
             --latest
