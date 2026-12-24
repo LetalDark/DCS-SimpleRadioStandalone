@@ -462,6 +462,14 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             client = message.Client.DeepClone();
             client.ConnectionAddress = state.RemoteEndPoint?.Address;
             _clients[message.Client.ClientGuid] = client;
+
+            // closed from another thread meanwhile: its units may have been removed before this one was there
+            Interlocked.MemoryBarrier();
+            if (state.IsClosed)
+            {
+                _clients.TryRemove(new KeyValuePair<string, SRClientBase>(message.Client.ClientGuid, client));
+                return;
+            }
         }
 
         if (message.Client.LatLngPosition == null) message.Client.LatLngPosition = new LatLngPosition();
