@@ -20,7 +20,7 @@ using LogManager = NLog.LogManager;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Server;
 
-public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
+public partial class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
@@ -39,6 +39,18 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     /// <summary>Milliseconds that only go forward; the tests move it on.</summary>
     internal Func<long> Clock { get; set; } = () => Environment.TickCount64;
+
+    /// <summary>MAX_MESSAGES_PER_SECOND, as it was when the server started; 0: no limit.</summary>
+    internal int MaxMessagesPerSecond { get; set; }
+
+    /// <summary>MAX_CONNECTIONS, as it was when the server started; 0: no limit.</summary>
+    internal int MaxConnections { get; set; }
+
+    /// <summary>MAX_CONNECTIONS_PER_ADDRESS, as it was when the server started; 0: no limit.</summary>
+    internal int MaxConnectionsPerAddress { get; set; }
+
+    /// <summary>The open connections that count towards it: not the ones from this machine, nor the banned ones.</summary>
+    internal ConnectionsByAddress OpenByAddress { get; } = new();
     private readonly ConnectionLogger _connectionLog;
     private readonly IEventAggregator _eventAggregator;
     private readonly NatHandler _natHandler;
@@ -98,12 +110,25 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         _eventAggregator.SubscribeOnPublishedThread(this);
         _serverSettings = ServerSettingsStore.Instance;
         _connectionLog = new ConnectionLogger(_serverSettings);
+        MaxMessagesPerSecond = Limit(ServerSettingsKeys.MAX_MESSAGES_PER_SECOND);
+        MaxConnections = Limit(ServerSettingsKeys.MAX_CONNECTIONS);
+        MaxConnectionsPerAddress = Limit(ServerSettingsKeys.MAX_CONNECTIONS_PER_ADDRESS);
+        ReadDeadConnectionSetting();
 
         OptionKeepAlive = true;
         if (_serverSettings.GetServerSetting(ServerSettingsKeys.UPNP_ENABLED).BoolValue)
         {
             _natHandler = new(_serverSettings.GetServerPort());
         }
+    }
+
+    /// <summary>A limit from server.cfg: a number of 0 or more; anything else counts as the default.</summary>
+    private int Limit(ServerSettingsKeys key)
+    {
+        if (int.TryParse(_serverSettings.GetServerSetting(key).StringValue, out var value) && value >= 0) return value;
+
+        Logger.Warn($"{key} in server.cfg is not a number: using the default");
+        return int.Parse(DefaultServerSettings.Defaults[key.ToString()]);
     }
 
     public async Task HandleAsync(ServerSettingsChangedMessage message, CancellationToken token)
@@ -176,6 +201,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             }
             
             Start();
+            StartSweeping();
         }
         catch (Exception ex)
         {
@@ -457,17 +483,23 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
     private void HandleGatewayClientDisconnect(SRSClientSession state, SRClientBase disconnectedClient)
     {
         state.GatewayClients.TryRemove(disconnectedClient.ClientGuid, out _);
-        if (_clients.TryRemove(disconnectedClient.ClientGuid, out _))
+
+        bool removed;
+        // under the lock, as every departure: not between the list of a SYNC and its sending
+        lock (_registrationLock)
+        {
+            removed = _clients.TryRemove(disconnectedClient.ClientGuid, out _);
+            if (removed)
+                Multicast(new NetworkMessage
+                {
+                    Client = disconnectedClient.DeepClone(),
+                    MsgType = NetworkMessage.MessageType.CLIENT_DISCONNECT
+                }.Encode());
+        }
+
+        if (removed)
         {
             Logger.Info("Removed Disconnected Gateway Client " + disconnectedClient.ClientGuid);
-
-            var message = new NetworkMessage
-            {
-                Client = disconnectedClient.DeepClone(),
-                MsgType = NetworkMessage.MessageType.CLIENT_DISCONNECT
-            };
-
-            Multicast(message.Encode());
 
             try
             {
@@ -534,7 +566,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                     }
                 };
 
-                Multicast(replyMessage.Encode());
+                MulticastWhileOpen(state, replyMessage);
                 _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
                     new List<SRClientBase>(_clients.Values)));
             }
@@ -557,10 +589,28 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                     AllowRecord = client.AllowRecord
                 }
             };
-            Multicast(replyMessage.Encode());
+            MulticastWhileOpen(state, replyMessage);
 
             _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
                 new List<SRClientBase>(_clients.Values)));
+        }
+    }
+
+    /// <summary>
+    ///     What a connection says about a client in the list, to everybody: not once that connection is closed, or
+    ///     after the CLIENT_DISCONNECT the others would add the client again, for good. Both are sent under the same
+    ///     lock, so one is wholly before the other.
+    /// </summary>
+    private void MulticastWhileOpen(SRSClientSession session, NetworkMessage message, bool toSender = true)
+    {
+        var encoded = message.Encode();
+
+        lock (_registrationLock)
+        {
+            if (session.IsClosed || session.IsDropped) return;
+
+            if (toSender) Multicast(encoded);
+            else MulticastAllExeceptOne(encoded, session.Id);
         }
     }
 
@@ -696,9 +746,15 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         srClient.ClientSession = state.Id;
         if (replaced != null)
         {
-            // until its next UDP ping the audio keeps going where it went, unless the client is somewhere else now
-            // (the old address may be somebody else's by then), and a muted client stays muted
-            if (!moved) srClient.VoipPort = replaced.VoipPort;
+            // until its next UDP ping the audio keeps going where it went, and it still counts as heard there when it
+            // was, unless the client is somewhere else now (the old address may be somebody else's by then). A muted
+            // client stays muted
+            if (!moved)
+            {
+                srClient.VoipPort = replaced.VoipPort;
+                srClient.LastUdpHeard = replaced.LastUdpHeard;
+            }
+
             srClient.Muted = replaced.Muted;
         }
 
@@ -803,7 +859,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             {
                 if (message.Client.LatLngPosition == null) message.Client.LatLngPosition = new LatLngPosition();
 
-                changed = !client.MetaDataEquals(message.Client, true);
+                // an entry registered without a position has none to compare with
+                changed = client.LatLngPosition == null || !client.MetaDataEquals(message.Client, true);
 
                 //check timeout
                 if (changed || session.ShouldSendMetadataUpdate())
@@ -839,7 +896,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                     if (send)
                     {
                         //Client state updated
-                        Multicast(replyMessage.Encode());
+                        MulticastWhileOpen(session, replyMessage);
                         session.LastMetaDataSent = DateTime.Now.Ticks;
                         _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
                             new List<SRClientBase>(_clients.Values)));
@@ -852,32 +909,25 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     private void HandleClientDisconnect(SRSClientSession srsSession, SRClientBase client)
     {
+        // the units of a gateway program go with its connection, and before anybody is told: what the server holds is
+        // complete whatever happens while the notices are sent
+        var gone = new List<SRClientBase>();
         // null when the entry is no longer this session's: the client is still there
-        if (client != null)
+        if (client != null) gone.Add(client);
+
+        foreach (var gatewayClientGuid in srsSession.GatewayClients.Keys)
+            if (_clients.TryRemove(gatewayClientGuid, out var gatewayClient))
+            {
+                Logger.Info("Removed Gateway Client " + gatewayClient.ClientGuid);
+                gone.Add(gatewayClient);
+            }
+
+        foreach (var goneClient in gone)
             MulticastAllExeceptOne(new NetworkMessage
             {
-                Client = client,
+                Client = goneClient,
                 MsgType = NetworkMessage.MessageType.CLIENT_DISCONNECT
             }.Encode(), srsSession.Id);
-
-        if (!srsSession.GatewayClients.IsEmpty)
-        {
-            var gatewayClients = _clients.Values.Where(connectedClient => connectedClient.GatewayClient).ToList();
-            //find all gateway clients and remove - currently assume only one gateway per server
-
-            foreach (var gatewayClientGuid in srsSession.GatewayClients.Keys)
-            {
-                if (_clients.TryRemove(gatewayClientGuid, out var gatewayClient))
-                {
-                    Logger.Info("Removed Gateway Client " + gatewayClient.ClientGuid);
-                    MulticastAllExeceptOne(new NetworkMessage
-                    {
-                        Client = gatewayClient,
-                        MsgType = NetworkMessage.MessageType.CLIENT_DISCONNECT
-                    }.Encode(), srsSession.Id);
-                }
-            }
-        }
 
         try
         {
@@ -904,7 +954,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 }
                 else
                 {
-                    changed = !client.RadioInfo.Equals(message.Client.RadioInfo);
+                    // nor radios, after a SYNC without them: its first ones are a change
+                    changed = client.RadioInfo == null || !client.RadioInfo.Equals(message.Client.RadioInfo);
                 }
 
                 client.RadioInfo = message.Client.RadioInfo;
@@ -935,7 +986,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 AllowRecord = client.AllowRecord
             }
         };
-        Multicast(replyMessage.Encode());
+        MulticastWhileOpen(session, replyMessage);
         //marks both as metadata is included in full radio
         session.LastFullRadioSent = DateTime.Now.Ticks;
         _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
@@ -948,12 +999,17 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         var replyMessage = new NetworkMessage
         {
             MsgType = NetworkMessage.MessageType.SYNC,
-            Clients = new List<SRClientBase>(_clients.Values),
             ServerSettings = _serverSettings.ToDictionary(),
             Version = UpdaterChecker.VERSION
         };
 
-        session.SendAsync(replyMessage.Encode());
+        // the list is copied and queued in one step: a CLIENT_DISCONNECT sent in between would arrive before the list
+        // that still has that client, which would then stay in this client's list for good
+        lock (_registrationLock)
+        {
+            replyMessage.Clients = new List<SRClientBase>(_clients.Values);
+            session.SendAsync(replyMessage.Encode());
+        }
 
         //send update to everyone
         var update = new NetworkMessage
@@ -973,12 +1029,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             }
         };
 
-        // not after the CLIENT_DISCONNECT of a connection closed meanwhile (sending the reply can do that): the
-        // others would add the client again, for good
-        lock (_registrationLock)
-        {
-            if (!session.IsClosed) Multicast(update.Encode());
-        }
+        // sending the reply can close the connection
+        MulticastWhileOpen(session, update);
     }
 
     private void HandleExternalAWACSModePassword(SRSClientSession session, string password, SRClientBase client)
@@ -999,10 +1051,10 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         if (_serverSettings.GetGeneralSetting(ServerSettingsKeys.EXTERNAL_AWACS_MODE).BoolValue)
             session.EamCoalition = clientCoalition;
 
-        if (_clients.ContainsKey(client.ClientGuid))
+        if (_clients.TryGetValue(client.ClientGuid, out var entry))
         {
-            _clients[client.ClientGuid].Coalition = clientCoalition;
-            _clients[client.ClientGuid].Name = client.Name;
+            entry.Coalition = clientCoalition;
+            entry.Name = client.Name;
 
             _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
                 new List<SRClientBase>(_clients.Values)));
@@ -1035,17 +1087,17 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             }
         };
 
-        Multicast(message.Encode());
+        MulticastWhileOpen(session, message);
     }
 
     private void HandleExternalAWACSModeDisconnect(SRSClientSession session, SRClientBase client)
     {
         session.EamCoalition = null;
 
-        if (_clients.ContainsKey(client.ClientGuid))
+        if (_clients.TryGetValue(client.ClientGuid, out var entry))
         {
-            _clients[client.ClientGuid].Coalition = 0;
-            _clients[client.ClientGuid].Name = "";
+            entry.Coalition = 0;
+            entry.Name = "";
 
             _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
                 new List<SRClientBase>(_clients.Values)));
@@ -1067,13 +1119,14 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 }
             };
 
-            MulticastAllExeceptOne(message.Encode(), session.Id);
+            MulticastWhileOpen(session, message, false);
         }
     }
 
     public void RequestStop()
     {
         _stopping = true;
+        StopSweeping();
 
         try
         {

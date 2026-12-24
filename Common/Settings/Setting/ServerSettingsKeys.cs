@@ -48,6 +48,10 @@ public enum ServerSettingsKeys
     CONNECTION_LOG_ENABLED = 39,
     CONNECTION_LOG_RETENTION = 40,
     EAM_COALITION_FROM_PASSWORD_ONLY = 41,
+    MAX_MESSAGES_PER_SECOND = 42,
+    MAX_CONNECTIONS = 43,
+    DEAD_CONNECTION_SECONDS = 44,
+    MAX_CONNECTIONS_PER_ADDRESS = 45,
 }
 
 public class DefaultServerSettings
@@ -94,5 +98,13 @@ public class DefaultServerSettings
         { ServerSettingsKeys.CONNECTION_LOG_ENABLED.ToString(), "false" },
         { ServerSettingsKeys.CONNECTION_LOG_RETENTION.ToString(), "2" },
         { ServerSettingsKeys.EAM_COALITION_FROM_PASSWORD_ONLY.ToString(), "false" },
+        // per connection, ten seconds' worth at once; a client sends a few a second at most. 0: no limit
+        { ServerSettingsKeys.MAX_MESSAGES_PER_SECOND.ToString(), "50" },
+        // each open connection takes memory, whether it says anything or not. 0: no limit
+        { ServerSettingsKeys.MAX_CONNECTIONS.ToString(), "1000" },
+        // so that one address cannot take them all; players behind the same router share one. 0: no limit
+        { ServerSettingsKeys.MAX_CONNECTIONS_PER_ADDRESS.ToString(), "50" },
+        // a connection not heard from for this long is closed (see ServerSync.DeadConnections). 0: never; 60 at least
+        { ServerSettingsKeys.DEAD_CONNECTION_SECONDS.ToString(), "90" },
     };
 }

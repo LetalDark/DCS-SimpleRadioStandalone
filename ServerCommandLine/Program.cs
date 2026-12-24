@@ -27,6 +27,7 @@ internal class Program : IHandle<SRSClientStatus>
         // SC-Radio: sin telemetria; no se inicializa Sentry para no enviar informes de fallos al proyecto upstream.
         // SentrySdk.Init("https://0935ffeb7f9c46e28a420775a7f598f4@o414743.ingest.sentry.io/5315043");
         SetupLogging();
+        ProcessFailures.WriteToTheLog();
     }
 
     public bool ConsoleLogs { get; set; }
@@ -66,6 +67,9 @@ internal class Program : IHandle<SRSClientStatus>
 
     private static async Task ProcessArgsAsync(Options options)
     {
+        // first: from here on a failure is written to the server log
+        var p = new Program();
+
         if (options.ConfigFile != null && options.ConfigFile.Trim().Length > 0)
             ServerSettingsStore.CFG_FILE_NAME = options.ConfigFile.Trim();
 
@@ -77,11 +81,7 @@ internal class Program : IHandle<SRSClientStatus>
 
         Console.WriteLine($"Settings From Command Line: \n{options}");
 
-        var p = new Program();
-        // in the background, as the server's other threads: a start that hangs must not keep the process alive once
-        // it has been asked to stop
-        var serverThread = new Thread(() => { p.StartServer(options); }) { IsBackground = true };
-        serverThread.Start();
+        var serverThread = ProcessFailures.StartInBackground(() => p.StartServer(options));
 
         // Ctrl+C and SIGTERM (systemctl stop) only ask for the shutdown: this method does the stopping and returns,
         // so the process ends with code 0. The rest of the method must not run on the signal's thread, hence
