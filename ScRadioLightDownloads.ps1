@@ -1,9 +1,10 @@
 # SC-Radio: descargas ligeras de cada release, a partir de la carpeta que deja publish.ps1.
 # Ademas del ZIP completo genera, y despues comprueba:
-#   SC-Radio-Client-<version>.zip   toda la carpeta Client/
-#   SC-Radio-Exe-<version>.zip      solo Client/SR-ClientRadio.exe
-#   SC-Radio-Files-<version>.json   version y, por cada archivo de Client/, ruta, tamano y sha256
-# No toca Client/ ni el ZIP completo. Cualquier diferencia es un error (throw).
+#   SC-Radio-Client-<version>.zip   toda la carpeta Client/ y LICENSE
+#   SC-Radio-Exe-<version>.zip      Client/SR-ClientRadio.exe y LICENSE
+#   SC-Radio-Files-<version>.json   version y, por cada archivo del ZIP Client, ruta, tamano y sha256
+# LICENSE (GPL) va en la raiz, como en el ZIP completo, y sale de la carpeta publicada (los mismos bytes).
+# No toca Client/, LICENSE ni el ZIP completo. Cualquier diferencia es un error (throw).
 #
 # En local: .\ScRadioLightDownloads.ps1 -Version 2.5.0.0-sc.1 -PackagePath .\install-build
 # -CheckOnly comprueba los tres archivos ya generados sin rehacerlos.
@@ -20,11 +21,14 @@ Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 if ($Version -notmatch '^[0-9A-Za-z][0-9A-Za-z.\-]*$') { throw "Version no valida: '$Version'" }
 
 $exePath = 'Client/SR-ClientRadio.exe'
+$licensePath = 'LICENSE'
 $package = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($PackagePath)
 $client = Join-Path $package 'Client'
 if (-not (Test-Path -LiteralPath (Join-Path $client 'SR-ClientRadio.exe') -PathType Leaf)) {
     throw "No hay Client\SR-ClientRadio.exe en $package"
 }
+$license = Join-Path $package $licensePath
+if (-not (Test-Path -LiteralPath $license -PathType Leaf)) { throw "No hay LICENSE en $package" }
 if (-not $OutputPath) { $OutputPath = $package }
 $output = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($OutputPath)
 
@@ -38,18 +42,29 @@ function Get-ScRadioHash([System.IO.Stream]$stream) {
     finally { $sha.Dispose(); $stream.Dispose() }
 }
 
-# Lo que hay en Client/ ahora mismo: ruta con '/' -> archivo, tamano y sha256.
-function Get-ScRadioClientFiles {
+# SmallestSize no existe en Windows PowerShell 5.1 (pruebas en local); Actions usa PowerShell 7.
+$level = [System.IO.Compression.CompressionLevel]::Optimal
+if ([System.Enum]::IsDefined([System.IO.Compression.CompressionLevel], 'SmallestSize')) {
+    $level = [System.IO.Compression.CompressionLevel]'SmallestSize'
+}
+
+function Get-ScRadioEntry($file) {
+    return [pscustomobject]@{
+        FullName = $file.FullName
+        size     = $file.Length
+        sha256   = Get-ScRadioHash ([System.IO.File]::OpenRead($file.FullName))
+    }
+}
+
+# LICENSE y lo que hay en Client/ ahora mismo: ruta con '/' -> archivo, tamano y sha256.
+function Get-ScRadioPackageFiles {
     $files = New-Object 'System.Collections.Generic.SortedDictionary[string,object]' ([System.StringComparer]::Ordinal)
     $root = (Get-Item -LiteralPath $client).FullName.TrimEnd('\', '/')
     foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Force) {
         $path = 'Client/' + $file.FullName.Substring($root.Length + 1).Replace('\', '/')
-        $files[$path] = [pscustomobject]@{
-            FullName = $file.FullName
-            size     = $file.Length
-            sha256   = Get-ScRadioHash ([System.IO.File]::OpenRead($file.FullName))
-        }
+        $files[$path] = Get-ScRadioEntry $file
     }
+    $files[$licensePath] = Get-ScRadioEntry (Get-Item -LiteralPath $license)
     return , $files
 }
 
@@ -59,8 +74,7 @@ function New-ScRadioZip([string]$zipPath, $files, [string[]]$paths) {
     $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($path in $paths) {
-            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                $zip, $files[$path].FullName, $path, [System.IO.Compression.CompressionLevel]::Optimal)
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $files[$path].FullName, $path, $level)
         }
     }
     finally { $zip.Dispose() }
@@ -97,31 +111,34 @@ function Test-ScRadioDownloads {
 
     $listed = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
     foreach ($item in @($json.files)) {
+        if ($item.path -cne $licensePath -and $item.path -cnotlike 'Client/*') { throw "El json lista una ruta no valida: '$($item.path)'" }
         if ($listed.ContainsKey($item.path)) { throw "El json repite '$($item.path)'" }
         $listed[$item.path] = $item
     }
-    if (-not $listed.ContainsKey($exePath)) { throw "El json no lista $exePath" }
+    foreach ($required in $exePath, $licensePath) {
+        if (-not $listed.ContainsKey($required)) { throw "El json no lista $required" }
+    }
 
-    # La lista es la carpeta Client/ (la misma que lleva el ZIP completo), ni mas ni menos.
-    $disk = Get-ScRadioClientFiles
-    if ($disk.Count -ne $listed.Count) { throw "El json lista $($listed.Count) archivos y Client/ tiene $($disk.Count)" }
+    # La lista es LICENSE y la carpeta Client/ (lo mismo que lleva el ZIP completo), ni mas ni menos.
+    $disk = Get-ScRadioPackageFiles
+    if ($disk.Count -ne $listed.Count) { throw "El json lista $($listed.Count) archivos y el paquete tiene $($disk.Count)" }
     foreach ($path in $disk.Keys) {
         if (-not $listed.ContainsKey($path)) { throw "El json no lista '$path'" }
         if ($listed[$path].size -ne $disk[$path].size -or $listed[$path].sha256 -cne $disk[$path].sha256) {
-            throw "El json no coincide con Client/ en '$path'"
+            throw "El json no coincide con el paquete en '$path'"
         }
     }
 
     Test-ScRadioZip $clientZip $listed ([string[]]@($listed.Keys))
-    Test-ScRadioZip $exeZip $listed ([string[]]@($exePath))
+    Test-ScRadioZip $exeZip $listed ([string[]]@($exePath, $licensePath))
 }
 
 if (-not $CheckOnly) {
     [void](New-Item -ItemType Directory -Force -Path $output)
-    $files = Get-ScRadioClientFiles
+    $files = Get-ScRadioPackageFiles
     $paths = [string[]]@($files.Keys)
     New-ScRadioZip $clientZip $files $paths
-    New-ScRadioZip $exeZip $files ([string[]]@($exePath))
+    New-ScRadioZip $exeZip $files ([string[]]@($exePath, $licensePath))
     $data = [ordered]@{
         version = $Version
         files   = @(foreach ($path in $paths) {
