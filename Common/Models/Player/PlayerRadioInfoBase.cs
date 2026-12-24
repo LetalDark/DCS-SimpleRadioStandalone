@@ -93,9 +93,10 @@ public class PlayerRadioInfoBase
         clone.ambient = ambient?.Copy();
         //ignore position
 
-        clone.radios = new RadioBase[Constants.MAX_RADIOS];
+        // as many as there are: a client or a gateway program may send fewer than MAX_RADIOS
+        clone.radios = new RadioBase[Math.Min(radios.Length, Constants.MAX_RADIOS)];
 
-        for (var i = 0; i < clone.radios.Length; i++) clone.radios[i] = radios[i].DeepClone();
+        for (var i = 0; i < clone.radios.Length; i++) clone.radios[i] = radios[i]?.DeepClone();
 
         return clone;
     }

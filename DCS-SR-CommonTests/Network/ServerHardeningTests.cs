@@ -181,4 +181,24 @@ public class ServerHardeningTests
         Assert.AreEqual("Bea", _clients[Me].Name);
         Assert.AreEqual(NetworkMessage.MessageType.UPDATE, _server.Sent.Single().MsgType);
     }
+
+    [TestMethod]
+    public void AGatewayUnitWithFewRadiosComesAndGoes()
+    {
+        var gateway = Connect("127.0.0.1", Me, "Gate");
+        var unit = new string('u', 22);
+        var few = Description(unit, "Unit", 251e6);
+        few.RadioInfo.radios = new[] { new RadioBase(), null, new RadioBase { freq = 252e6 } };
+
+        Send(gateway, NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE, few);
+
+        Assert.AreEqual(3, _clients[unit].RadioInfo.radios.Length);
+        Assert.AreEqual(252e6, _clients[unit].RadioInfo.radios[2].freq);
+
+        _server.Sent.Clear();
+        Send(gateway, NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT, few);
+
+        Assert.IsFalse(_clients.ContainsKey(unit));
+        Assert.AreEqual(NetworkMessage.MessageType.CLIENT_DISCONNECT, _server.Sent.Single().MsgType);
+    }
 }
