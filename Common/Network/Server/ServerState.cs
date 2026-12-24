@@ -141,6 +141,32 @@ public class ServerState : IHandle<StartServerMessage>, IHandle<StopServerMessag
         }
     }
 
+    /// <summary>
+    ///     Writes the client list export. Whatever goes wrong is returned, never thrown: the export loop has to live to
+    ///     try again (the list changes under it, and the file may be locked or not writable).
+    /// </summary>
+    internal static async Task<Exception> WriteClientList(ICollection<SRClientBase> clients, string path)
+    {
+        try
+        {
+            var data = new ClientListExport { Clients = clients, ServerVersion = UpdaterChecker.VERSION };
+            var json = JsonSerializer.Serialize(data, new JsonSerializerOptions()
+            {
+                TypeInfoResolver = new DefaultJsonTypeInfoResolver()
+                {
+                    Modifiers = { JsonNetworkPropertiesResolver.StripNetworkIgnored }
+                },
+                IncludeFields = true,
+            }) + "\n";
+            await File.WriteAllTextAsync(path, json, new UTF8Encoding(false, true));
+            return null;
+        }
+        catch (Exception e)
+        {
+            return e;
+        }
+    }
+
     private void StartExport()
     {
         _stop = false;
@@ -176,28 +202,15 @@ public class ServerState : IHandle<StartServerMessage>, IHandle<StopServerMessag
 
         Task.Run(async Task () =>
         {
+            var failing = false;
             while (!_stop)
             {
                 if (ServerSettingsStore.Instance.GetGeneralSetting(ServerSettingsKeys.CLIENT_EXPORT_ENABLED).BoolValue)
                 {
-                    var data = new ClientListExport
-                        { Clients = _connectedClients.Values, ServerVersion = UpdaterChecker.VERSION };
-                    var json = JsonSerializer.Serialize(data, new JsonSerializerOptions()
-                    {
-                        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-                        {
-                            Modifiers = { JsonNetworkPropertiesResolver.StripNetworkIgnored }
-                        },
-                        IncludeFields = true,
-                    }) + "\n";
-                    try
-                    {
-                        await File.WriteAllTextAsync(exportFilePath, json, new UTF8Encoding(false, true));
-                    }
-                    catch (IOException e)
-                    {
-                        Logger.Error(e);
-                    }
+                    var error = await WriteClientList(_connectedClients.Values, exportFilePath);
+                    // once, not every five seconds for as long as it lasts
+                    if (error != null && !failing) Logger.Error(error, "Unable to write the client list export");
+                    failing = error != null;
                 }
 
                 await Task.Delay(5000);

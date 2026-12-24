@@ -190,7 +190,11 @@ public class UDPVoiceHandler
                         receiveTask = listener.ReceiveAsync(token).AsTask();
                     }
 
-                    await Task.WhenAny([timeoutTask, pingTask, receiveTask, outgoingAvailableTask]);
+                    // SC-Radio: hasta que el servidor responde no se envia nada, y esperar tambien por un envio pendiente
+                    // (ya completada) haria girar el bucle sin pausa
+                    await (Ready
+                        ? Task.WhenAny(timeoutTask, pingTask, receiveTask, outgoingAvailableTask)
+                        : Task.WhenAny(timeoutTask, pingTask, receiveTask));
                 }
                 catch (Exception ex)
                 {
@@ -199,8 +203,7 @@ public class UDPVoiceHandler
                     // SC-Radio: una recepcion en espera se conserva; abandonada, se quedaria con el siguiente paquete
                     if (receiveTask.IsCompleted) receiveTask = Task.FromException<UdpReceiveResult>(new Exception());
                     pingTask = Task.CompletedTask;
-                    // SC-Radio: sin esta espera un envio que falla siempre gira sin pausa; la voz atrasada no sirve
-                    _outgoing.Clear();
+                    // SC-Radio: sin esta espera un envio que falla siempre gira sin pausa
                     try
                     {
                         await Task.Delay(TimeSpan.FromSeconds(1), token);
@@ -208,6 +211,9 @@ public class UDPVoiceHandler
                     catch (OperationCanceledException)
                     {
                     }
+
+                    // SC-Radio: la voz atrasada no sirve, tampoco la encolada durante la espera
+                    _outgoing.Clear();
                 }
             }
 

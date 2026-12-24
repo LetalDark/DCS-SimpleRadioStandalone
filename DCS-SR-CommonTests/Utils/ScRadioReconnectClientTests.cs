@@ -57,6 +57,66 @@ public class ScRadioReconnectClientTests
     }
 
     [TestMethod]
+    public void AConnectionCancelledBeforeItsNoticeArrivesStartsNothing()
+    {
+        var viewModel = Read("DCS-SR-Client/UI/ClientWindow/MainWindowViewModel.cs");
+
+        // the notice itself: nothing is marked as connected
+        var connected = Between(viewModel, "if (obj.Connected)", "StartAudio(obj.Address)");
+        Assert.IsTrue(connected.IndexOf("if (_client == null) return;", StringComparison.Ordinal) >= 0);
+        Assert.IsTrue(connected.IndexOf("if (_client == null) return;", StringComparison.Ordinal) <
+                      connected.IndexOf("IsConnected = true;", StringComparison.Ordinal));
+
+        // and again on the interface thread, where the user cancels: before the audio and before any dialog
+        var startAudio = Between(viewModel, "private bool StartAudio(", "private void SingleRadioStackOverlay");
+        var check = startAudio.IndexOf("if (_client == null)", StringComparison.Ordinal);
+        Assert.IsTrue(check > startAudio.IndexOf("Dispatcher.Invoke", StringComparison.Ordinal));
+        Assert.IsTrue(check < startAudio.IndexOf("_scRadioAutoAttempt", StringComparison.Ordinal));
+        Assert.IsTrue(check < startAudio.IndexOf("StartEncoding(", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void ACutBeforeEamAnswersStillComesBackWithEam()
+    {
+        var connect = Read("DCS-SR-Client/UI/ClientWindow/MainWindowViewModel.ScRadio.cs");
+        var enter = Between(connect, "private async Task<ScRadioConnectResult> ScRadioEnterEamAsync(",
+            "new ScRadioEamReplyWatcher()");
+        // noted as soon as there is a password, before waiting for the server
+        var noted = enter.IndexOf("ScRadioReconnectWantsEam(password);", StringComparison.Ordinal);
+        Assert.IsTrue(noted >= 0 && noted < enter.IndexOf("Task.Delay", StringComparison.Ordinal));
+        StringAssert.Contains(enter, "if (IsConnected) ScRadioReconnectWantsNoEam();");
+        // the old wait for the reply ends with the connection, and the panel leaves it to the reconnection
+        StringAssert.Contains(connect, "_scRadioServerNotice == null && IsConnected; i++)");
+
+        var overlay = Between(Read("DCS-SR-Client/UI/ClientWindow/AwacsRadioOverlayWindow/AwacsOverlay.xaml.cs"),
+            "result = await vm.ScRadioConnectAsync();", "switch (result)");
+        StringAssert.Contains(overlay, "if (vm.ScRadioReconnecting) return;");
+
+        var glue = Read("DCS-SR-Client/UI/ClientWindow/MainWindowViewModel.ScRadioReconnect.cs");
+        StringAssert.Contains(glue, "(_scRadioConnectAddress, _scRadioEamWanted, _scRadioEamRequestPassword)");
+    }
+
+    [TestMethod]
+    public void AnAutomaticAttemptLeavesTheAudioPreviewAndTheAddressBoxAsTheyAre()
+    {
+        var viewModel = Read("DCS-SR-Client/UI/ClientWindow/MainWindowViewModel.cs");
+        var connect = Between(viewModel, "public async Task ConnectAsync()", "private void Stop(");
+        var preview = Between(connect, "if (!_scRadioAutoAttempt)", "IsConnected = true;");
+        StringAssert.Contains(preview, "_audioPreview?.StopEncoding();");
+        Assert.AreEqual(1, Regex.Matches(connect, @"_audioPreview\?\.StopEncoding").Count);
+        // host and port come from the address of the lost connection, not from the box
+        Assert.AreEqual(2, Regex.Matches(viewModel, @"var addr = ScRadioAddressToConnect\.Trim\(\);").Count);
+
+        var glue = Read("DCS-SR-Client/UI/ClientWindow/MainWindowViewModel.ScRadioReconnect.cs");
+        Assert.IsFalse(glue.Contains("ServerAddress ="), "an attempt writes the address box");
+        // choosing another server while reconnecting ends it
+        StringAssert.Contains(viewModel, "ScRadioReconnectOnAddressChosen(value);");
+        var chosen = Between(glue, "private void ScRadioReconnectOnAddressChosen(", "\n    }");
+        StringAssert.Contains(chosen, "ScRadioSameAddress(address, _scRadioReconnectTarget.Address)");
+        StringAssert.Contains(chosen, "ScRadioReconnectCancel(ScRadioReconnectStop.UserAction);");
+    }
+
+    [TestMethod]
     public void AnAutomaticAttemptLeavesTheMicrophoneMuteAsItIs()
     {
         var audio = Read("DCS-SR-Client/Audio/Managers/AudioManager.cs");

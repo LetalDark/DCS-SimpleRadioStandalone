@@ -138,6 +138,67 @@ public class ScRadioVoiceThreadTests
     }
 
     [TestMethod]
+    public async Task APacketWaitingForTheServerDoesNotSpinTheLoop()
+    {
+        using var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)); // never answers: never ready
+        var voice = new UDPVoiceHandler(Guid, (IPEndPoint)server.Client.LocalEndPoint);
+        voice.Connect();
+        try
+        {
+            Assert.IsTrue(voice.Send(Packet(40)));
+            await Task.Delay(500);
+
+            using var process = Process.GetCurrentProcess();
+            var before = process.TotalProcessorTime;
+            await Task.Delay(2000);
+            process.Refresh();
+            var used = process.TotalProcessorTime - before;
+
+            Assert.IsTrue(used < TimeSpan.FromSeconds(1), $"CPU used in 2 s of waiting: {used}");
+        }
+        finally
+        {
+            voice.RequestStop();
+        }
+    }
+
+    [TestMethod]
+    public async Task WhatIsSaidWhileWaitingAfterAFailureIsNotSentLate()
+    {
+        using var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var voice = new UDPVoiceHandler(Guid, (IPEndPoint)server.Client.LocalEndPoint);
+        voice.Connect();
+        try
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var ping = await server.ReceiveAsync(limit.Token);
+            await server.SendAsync(ping.Buffer, ping.RemoteEndPoint);
+            Assert.IsTrue(await WaitFor(() => voice.Ready, TimeSpan.FromSeconds(3)), "not ready");
+
+            Assert.IsTrue(voice.Send(Packet(65450))); // too long for a datagram
+            Assert.IsTrue(await WaitFor(() => Lines(Failure) == 1, TimeSpan.FromSeconds(3)), "the send did not fail");
+            Assert.IsTrue(voice.Send(Packet(40))); // during the pause
+
+            using var listen = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            try
+            {
+                while (true)
+                {
+                    var said = (await server.ReceiveAsync(listen.Token)).Buffer;
+                    Assert.AreEqual(Guid.Length, said.Length, "old voice sent after the pause"); // only pings
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+        finally
+        {
+            voice.RequestStop();
+        }
+    }
+
+    [TestMethod]
     public async Task AStopAskedForBeforeTheThreadStartsIsNotLost()
     {
         using var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));

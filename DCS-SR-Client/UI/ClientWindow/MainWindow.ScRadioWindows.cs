@@ -48,15 +48,17 @@ public partial class MainWindow
     }
 
     // El panel se cierra (o lo sustituyen): Ajustes se suelta antes, o Windows la destruiria con el panel.
+    // Tambien al salir, con Ajustes ya cerrandose (su cierre cierra el panel): si el panel se destruye siendo aun su
+    // dueno, WPF llama a Close() sobre Ajustes y salta InvalidOperationException (Window.VerifyNotClosing). Pasaba con
+    // el arranque oculto (-ocultoHastaConectar): Ajustes no tiene ventana de Windows y Windows no la destruye antes.
     public void ScRadioDetachFromPanel(AwaRadioOverlayWindow panel)
     {
+        if (ReferenceEquals(Owner, panel)) Owner = null;
         if (!ReferenceEquals(_scRadioOwnerPanel, panel)) return;
 
         panel.StateChanged -= ScRadioPanelAvailable;
         panel.IsVisibleChanged -= ScRadioPanelVisibleChanged;
         _scRadioOwnerPanel = null;
-        // Si SC-Radio ya se esta cerrando no se toca nada: la ventana esta en pleno cierre.
-        if (!_scRadioExitRequested) ScRadioSetOwner(null);
     }
 
     // El panel vuelve (se restaura o se muestra): si Ajustes se abrio mientras estaba escondido y quedo sin dueno, se

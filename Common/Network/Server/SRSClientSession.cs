@@ -30,7 +30,17 @@ public class SRSClientSession : TcpSession
     // What has been received and not yet made into messages
     private readonly IncomingLineBuffer _receiveBuffer = new();
 
+    private readonly MessageBudget _messages = new();
+
     private string _ip;
+
+    // Read once, when the connection opens: another thread may close the socket at any moment, and asking a closed
+    // socket for its address throws. False until it has been read, so a failure to read it never exempts anybody
+    private volatile bool _fromThisMachine;
+
+    // The address this connection is counted under in ServerSync.OpenByAddress, until it has been given back
+    private IPAddress _countedAs;
+
     private long _lastFullRadioSent;
     private int _port;
 
@@ -117,6 +127,34 @@ public class SRSClientSession : TcpSession
     /// </summary>
     internal long LastDataAt { get; set; } = Environment.TickCount64;
 
+    /// <summary>When the connection was opened (Environment.TickCount64).</summary>
+    internal long OpenedAt { get; } = Environment.TickCount64;
+
+    /// <summary>
+    ///     How long since the other end last sent anything over TCP, an empty acknowledgement included, in
+    ///     milliseconds. False where the system does not say (only Linux does here).
+    /// </summary>
+    internal virtual bool TryGetTcpSilence(out long milliseconds)
+    {
+        milliseconds = 0;
+        if (!OperatingSystem.IsLinux() || Socket == null) return false;
+
+        try
+        {
+            // struct tcp_info: tcpi_last_data_recv and tcpi_last_ack_recv are the 32 bit words at 52 and 56
+            Span<byte> info = stackalloc byte[64];
+            const int ipProtoTcp = 6, tcpInfo = 11;
+            if (Socket.GetRawSocketOption(ipProtoTcp, tcpInfo, info) < 60) return false;
+
+            milliseconds = Math.Min(BitConverter.ToUInt32(info.Slice(52, 4)), BitConverter.ToUInt32(info.Slice(56, 4)));
+            return true;
+        }
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
     public string SRSGuid { get; set; }
 
     /// <summary>The connection log's record of this session, set when the socket opens.</summary>
@@ -156,9 +194,23 @@ public class SRSClientSession : TcpSession
             : ConnectionCloseReason.Timeout;
     }
 
+    // Called on the thread that accepts connections: an exception here would end the server
     protected override void OnConnected()
     {
-        var clientIp = (IPEndPoint)Socket.RemoteEndPoint;
+        try
+        {
+            Welcome();
+        }
+        catch (Exception ex)
+        {
+            CloseAfterFailure(ex);
+        }
+    }
+
+    private void Welcome()
+    {
+        var clientIp = RemoteEndPoint;
+        _fromThisMachine = GatewayPolicy.IsLoopback(clientIp.Address);
 
         EventBus.Instance.PublishOnBackgroundThreadAsync(new SRSClientStatus
         {
@@ -171,6 +223,24 @@ public class SRSClientSession : TcpSession
         _port = clientIp.Port;
 
         ConnectionLog = ((ServerSync)Server).ConnectionOpened(clientIp.Address);
+        ((ServerSync)Server).SetKeepAlive(Socket);
+
+        var server = (ServerSync)Server;
+
+        // Never the programs on the server's own machine: a crowd must not keep them out.
+        // Before looking at the ban: an address that is banned must not take every place either.
+        if (!_fromThisMachine)
+        {
+            var fromThere = CountFrom(clientIp.Address);
+
+            if (server.MaxConnectionsPerAddress > 0 && fromThere > server.MaxConnectionsPerAddress)
+            {
+                server.LogRepeated(LogKind.TooManyFromAddress, Logger.Warn,
+                    $"Refusing a connection: there are already {server.MaxConnectionsPerAddress} from that address - IP {clientIp.Address}");
+                Disconnect();
+                return;
+            }
+        }
 
         if (_bannedIps.Contains(clientIp.Address))
         {
@@ -178,7 +248,35 @@ public class SRSClientSession : TcpSession
                 "Disconnecting Banned Client -  " + clientIp.Address + " " + clientIp.Port);
 
             DisconnectWithNotice(NetworkMessage.DisconnectReasonCode.BANNED_ON_CONNECT, true);
+            return;
         }
+
+        // this one is already counted
+        if (!_fromThisMachine && server.MaxConnections > 0 && server.ConnectedSessions > server.MaxConnections)
+        {
+            server.LogRepeated(LogKind.TooManyConnections, Logger.Warn,
+                $"Refusing a connection: there are already {server.MaxConnections} - IP {clientIp.Address}");
+            Disconnect();
+        }
+    }
+
+    /// <summary>Counts this connection; returns how many there are from its address, this one included.</summary>
+    private int CountFrom(IPAddress address)
+    {
+        var count = ((ServerSync)Server).OpenByAddress.Add(address);
+        Interlocked.Exchange(ref _countedAs, address);
+
+        // closed from another thread meanwhile: OnDisconnected may have run before there was anything to give back
+        if (_closed) ReleaseAddress();
+
+        return count;
+    }
+
+    // whoever gets there first, and only once
+    private void ReleaseAddress()
+    {
+        var address = Interlocked.Exchange(ref _countedAs, null);
+        if (address != null) ((ServerSync)Server).OpenByAddress.Remove(address);
     }
 
     /// <summary>
@@ -315,6 +413,9 @@ public class SRSClientSession : TcpSession
         });
 
         _closed = true;
+        // a full fence after _closed, which CountFrom relies on
+        Interlocked.MemoryBarrier();
+        ReleaseAddress();
         _receiveBuffer.Reset();
         ((ServerSync)Server).HandleDisconnect(this);
     }
@@ -339,25 +440,82 @@ public class SRSClientSession : TcpSession
         }
     }
 
+    // Called by the network layer, where nothing catches: an exception here would end the server
     protected override void OnReceived(byte[] buffer, long offset, long size)
     {
         if (_closing) return;
 
-        LastMessageReceived = DateTime.Now.Ticks;
-        LastDataAt = Environment.TickCount64;
+        try
+        {
+            LastMessageReceived = DateTime.Now.Ticks;
+            LastDataAt = Environment.TickCount64;
 
-        if (!_receiveBuffer.TryRead(buffer.AsSpan((int)offset, (int)size), HandleLine))
-            DisconnectOversizedMessage();
+            if (!_receiveBuffer.TryRead(buffer.AsSpan((int)offset, (int)size), HandleLine))
+                DisconnectOversizedMessage();
+        }
+        catch (Exception ex)
+        {
+            CloseAfterFailure(ex);
+        }
+    }
+
+    /// <summary>Something failed that nobody expected: that connection is closed, the server goes on.</summary>
+    private void CloseAfterFailure(Exception failure)
+    {
+        _closing = true;
+
+        try
+        {
+            ((ServerSync)Server).LogRepeated(LogKind.SessionError, text => Logger.Error(failure, text),
+                $"Closing a connection after an error - IP {_ip}");
+            SetCloseReason(ConnectionCloseReason.Timeout);
+            Disconnect();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Error while closing a connection");
+        }
     }
 
     /// <summary>One message at a time; false once the connection is being closed.</summary>
     private bool HandleLine(string line)
     {
+        if (!MaySendAnotherMessage())
+        {
+            DisconnectFloodingClient();
+            return false;
+        }
+
         // (the gateway entities this session carries are noted by ServerSync, once it knows the message is allowed)
         var message = GetNetworkMessage(line);
         if (message != null) ((ServerSync)Server).HandleMessage(this, message);
 
         return !_closing && !_closed;
+    }
+
+    /// <summary>
+    ///     Counted before the line is read, whatever it holds. Programs on the server's own machine are not limited: a
+    ///     gateway sends a message for every unit it carries.
+    /// </summary>
+    private bool MaySendAnotherMessage()
+    {
+        var server = (ServerSync)Server;
+        var perSecond = server.MaxMessagesPerSecond;
+
+        return perSecond <= 0 || _fromThisMachine || _messages.TryTake(server.Clock(), perSecond);
+    }
+
+    private void DisconnectFloodingClient()
+    {
+        _closing = true;
+
+        var server = (ServerSync)Server;
+        server.LogRepeated(LogKind.TooManyMessages, Logger.Warn,
+            $"Disconnecting client: more than {server.MaxMessagesPerSecond} messages a second - IP {_ip}");
+
+        // the same reason as a client that is cut off because too much is waiting to be sent to it
+        SetCloseReason(ConnectionCloseReason.Timeout);
+        Disconnect();
     }
 
     /// <summary>
