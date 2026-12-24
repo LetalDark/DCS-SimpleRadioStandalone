@@ -98,6 +98,9 @@ public class UDPVoiceHandler
             // Send a first ping to check connectivity.
             Logger.Info($"Pinging Server - Starting");
             var pingInterval = TimeSpan.FromSeconds(15);
+            // SC-Radio: the server answers a ping it receives before this client is in its list, but ignores it, and no
+            // voice reaches the client until the next one. So the first ones go every second.
+            var quickPings = 5;
 
             // Initial states to avoid null checks and also avoid throwing before we enter the loop.
             var receiveTask = Task.FromException<UdpReceiveResult>(new Exception());
@@ -111,9 +114,9 @@ public class UDPVoiceHandler
                 {
                     if (pingTask.IsCompletedSuccessfully)
                     {
-                        // Send ping every 15s.
+                        // Send ping every 15s (every second at first).
                         await listener.SendAsync(_guidAsciiBytes, token);
-                        pingTask = Task.Delay(pingInterval, token);
+                        pingTask = Task.Delay(quickPings-- > 0 ? TimeSpan.FromSeconds(1) : pingInterval, token); // SC-Radio
                     }
 
                     if (receiveTask.IsCompleted)
