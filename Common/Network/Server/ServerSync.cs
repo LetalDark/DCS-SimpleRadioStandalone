@@ -49,7 +49,7 @@ public partial class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessag
     /// <summary>MAX_CONNECTIONS_PER_ADDRESS, as it was when the server started; 0: no limit.</summary>
     internal int MaxConnectionsPerAddress { get; set; }
 
-    /// <summary>The open connections that count towards it: not the ones from this machine, nor the banned ones.</summary>
+    /// <summary>The open connections that count towards it: all but the ones from this machine.</summary>
     internal ConnectionsByAddress OpenByAddress { get; } = new();
     private readonly ConnectionLogger _connectionLog;
     private readonly IEventAggregator _eventAggregator;
