@@ -171,7 +171,8 @@ public class BadClientDataTests
         var session = new FakeSession(_server) { SRSGuid = Guid1 };
         _clients[Guid1] = new SRClientBase
         {
-            ClientGuid = Guid1, LatLngPosition = new LatLngPosition { lat = double.PositiveInfinity }
+            ClientGuid = Guid1, ClientSession = session.Id,
+            LatLngPosition = new LatLngPosition { lat = double.PositiveInfinity }
         };
 
         _server.HandleDisconnect(session);

@@ -81,40 +81,48 @@ internal class Program : IHandle<SRSClientStatus>
         var serverThread = new Thread(() => { p.StartServer(options); });
         serverThread.Start();
 
-        var completionSource = new TaskCompletionSource();
-        using var waitForMainExit = new ManualResetEventSlim();
+        // Ctrl+C and SIGTERM (systemctl stop) only ask for the shutdown: this method does the stopping and returns,
+        // so the process ends with code 0. The rest of the method must not run on the signal's thread, hence
+        // RunContinuationsAsynchronously.
+        var shutdownRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Console.CancelKeyPress += new((_, e) =>
+        void RequestShutdown()
+        {
+            if (shutdownRequested.TrySetResult()) Console.WriteLine("Shutting down gracefully...");
+        }
+
+        Console.CancelKeyPress += (_, e) =>
         {
             // Ignore the cancel here and there, allow the program to terminate.
             e.Cancel = true;
-            completionSource.SetResult();
-            Console.WriteLine("Shutting down gracefully...");
-        });
-        using var termSignal = PosixSignalRegistration.Create(PosixSignal.SIGTERM, (_) => {
-            // We got a SIGTERM, signal that graceful shutdown has started
-            completionSource.SetResult();
-            Console.WriteLine("Shutting down gracefully...");
-            // Don't unwind until main exists
-            waitForMainExit.Wait();
+            RequestShutdown();
+        };
+        using var termSignal = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+        {
+            // without this the runtime ends the process while it is still stopping
+            context.Cancel = true;
+            RequestShutdown();
         });
 
         Console.WriteLine("Waiting for shutdown SIGTERM");
         // Wait for shutdown to start
-        await completionSource.Task;
+        await shutdownRequested.Task;
+
+        // the server may still be starting
+        serverThread.Join(TimeSpan.FromSeconds(5));
 
         // This is where the application performs graceful shutdown
         p.StopServer();
 
         Console.WriteLine("Shutdown complete");
-        // Now we're done with main, tell the shutdown handler
-        waitForMainExit.Set();
-        serverThread.Join(TimeSpan.FromSeconds(5));
+
+        // the log files are written asynchronously: write out what is still waiting
+        LogManager.Shutdown();
     }
 
     private void StopServer()
     {
-        _serverState.StopServer();
+        _serverState?.StopServer();
 
         EventBus.Instance.Unsubscribe(this);
     }

@@ -27,6 +27,9 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
     private readonly BannedIpList _bannedIps;
 
     private readonly ConcurrentDictionary<string, SRClientBase> _clients = new();
+
+    // one session at a time decides who holds a GUID
+    private readonly object _registrationLock = new();
     private readonly ConnectionLogger _connectionLog;
     private readonly IEventAggregator _eventAggregator;
     private readonly NatHandler _natHandler;
@@ -192,9 +195,11 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         {
             Logger.Info("Disconnecting Client");
 
-            //removed
-            SRClientBase client;
-            _clients.TryRemove(state.SRSGuid, out client);
+            // only its own entry: a newer connection of the same client may hold the GUID by now
+            SRClientBase client = null;
+            if (_clients.TryGetValue(state.SRSGuid, out var held) && held.ClientSession == state.Id &&
+                _clients.TryRemove(new KeyValuePair<string, SRClientBase>(state.SRSGuid, held)))
+                client = held;
 
             try
             {
@@ -208,20 +213,17 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 Logger.Error(ex, "Exception in the connection log");
             }
 
-            if (client != null)
-            {
-                Logger.Info("Removed Disconnected Client " + state.SRSGuid);
+            if (client != null) Logger.Info("Removed Disconnected Client " + state.SRSGuid);
 
-                // this runs on whichever thread closed the connection: nothing above would catch it
-                try
-                {
-                    HandleClientDisconnect(state, client);
-                }
-                catch (Exception ex)
-                {
-                    LogRepeated(LogKind.HandlingError, text => Logger.Error(ex, text),
-                        "Exception telling the others that a client has gone");
-                }
+            // this runs on whichever thread closed the connection: nothing above would catch it
+            try
+            {
+                HandleClientDisconnect(state, client);
+            }
+            catch (Exception ex)
+            {
+                LogRepeated(LogKind.HandlingError, text => Logger.Error(ex, text),
+                    "Exception telling the others that a client has gone");
             }
 
             try
@@ -245,6 +247,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
     {
         try
         {
+            if (state.IsDropped) return;
+
             Logger.Debug($"Received:  Msg - {message.MsgType} from {state.SRSGuid}");
 
             // Everything from here on goes by the GUID in the message: one without it (or with an absurd one) is not
@@ -360,9 +364,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
     ///     SC-Radio: a session speaks for one client, the one whose GUID is in its first message. Everything the
     ///     handlers do (password, leaving EAM, updates, sync, registering the client) goes by the GUID inside the
     ///     message, so a session that names another GUID would be acting on someone else's entry: such a message is
-    ///     ignored. The same for a first message naming a GUID that another client already holds from another address
-    ///     (a client coming back from its own address while the server has not noticed the old connection die is
-    ///     still let through, as before; once the old session closes the entry is simply registered again).
+    ///     ignored. Who may hold a GUID that is already taken is decided by HandleConnectedClient.
     ///     Gateway messages are not about the session's own client: they are left to GatewayPolicy.
     /// </summary>
     private bool SpeaksForItsOwnGuid(SRSClientSession state, NetworkMessage message)
@@ -372,12 +374,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
         state.BoundGuid ??= guid;
 
-        var own = string.Equals(state.BoundGuid, guid, StringComparison.Ordinal);
-        if (own && _clients.TryGetValue(guid, out var held) && held.ClientSession != state.Id &&
-            !GatewayPolicy.SameMachine(held.ConnectionAddress, state.RemoteEndPoint?.Address))
-            own = false;
-
-        if (own) return true;
+        if (string.Equals(state.BoundGuid, guid, StringComparison.Ordinal)) return true;
 
         if (!state.GuidWarningGiven)
         {
@@ -544,57 +541,140 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         }
     }
 
+    /// <summary>
+    ///     Makes sure the session's client is in the list; false if its message must not be handled. A GUID that
+    ///     another connection still holds goes to the newest connection when both come from the same address (a
+    ///     client that came back before the server noticed that its old connection had died), and the older one is
+    ///     closed. From a different address the newcomer is closed: nobody can push a connected client out.
+    /// </summary>
     private bool HandleConnectedClient(SRSClientSession state, NetworkMessage message)
     {
         var srClient = message.Client;
-        if (!_clients.ContainsKey(srClient.ClientGuid))
+        if (_clients.TryGetValue(srClient.ClientGuid, out var held) && held.ClientSession == state.Id) return true;
+
+        // outside the lock: telling an old client that it is too old can take a moment
+        if (!HasSupportedVersion(state, message)) return false;
+
+        SRSClientSession older = null;
+
+        lock (_registrationLock)
         {
-            var clientIp = state.RemoteEndPoint;
-            if (!Version.TryParse(message.Version, out var clientVersion))
+            if (_clients.TryGetValue(srClient.ClientGuid, out held))
             {
-                LogRepeated(LogKind.Unversioned, Logger.Warn,
-                    "Disconnecting Unversioned Client -  " + clientIp.Address + " " + clientIp.Port);
-                state.Disconnect();
-                return false;
+                if (!GatewayPolicy.SameMachine(held.ConnectionAddress, state.RemoteEndPoint?.Address))
+                {
+                    LogRepeated(LogKind.GuidInUse, Logger.Warn,
+                        $"Disconnecting client: its GUID is in use by a connection from another address - IP {state.RemoteEndPoint?.Address}");
+                    state.Drop();
+                    return false;
+                }
+
+                // a unit a gateway program carries: it has no connection of its own to replace
+                if (held.ClientSession == Guid.Empty) return true;
+
+                older = FindSession(held.ClientSession) as SRSClientSession;
+                if (older != null && older.Order > state.Order)
+                {
+                    // late data from the connection that has already been replaced
+                    state.Drop();
+                    return false;
+                }
             }
 
-            var protocolVersion = Version.Parse(UpdaterChecker.MINIMUM_PROTOCOL_VERSION);
+            if (!Register(state, message, held)) return false;
+        }
 
-            if (clientVersion < protocolVersion)
-            {
-                LogRepeated(LogKind.UnsupportedVersion, Logger.Warn,
-                    $"Disconnecting Unsupported  Client Version - Version {clientVersion} IP {clientIp.Address} Port {clientIp.Port}");
-                HandleVersionMismatch(state);
+        if (older != null) CloseReplaced(state, older, held);
 
-                //close socket after
-                state.Disconnect();
+        _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
+            new List<SRClientBase>(_clients.Values)));
 
-                return false;
-            }
+        return true;
+    }
 
-            //add to proper list
-            srClient.ConnectionAddress = clientIp?.Address;
-            srClient.ClientVersion = CleanClientVersion(message.ClientVersion);
-            // set before anyone can see the entry: it is what says this client has a connection of its own
-            srClient.ClientSession = state.Id;
-            _clients[srClient.ClientGuid] = srClient;
+    /// <summary>False, and the connection is closed, for a client with no version or one too old.</summary>
+    private bool HasSupportedVersion(SRSClientSession state, NetworkMessage message)
+    {
+        var clientIp = state.RemoteEndPoint;
+        if (!Version.TryParse(message.Version, out var clientVersion))
+        {
+            LogRepeated(LogKind.Unversioned, Logger.Warn,
+                "Disconnecting Unversioned Client -  " + clientIp.Address + " " + clientIp.Port);
+            state.Disconnect();
+            return false;
+        }
 
-            state.SRSGuid = srClient.ClientGuid;
+        var protocolVersion = Version.Parse(UpdaterChecker.MINIMUM_PROTOCOL_VERSION);
 
-            // closed from another thread meanwhile: HandleDisconnect may have run before there was anything to remove
-            Interlocked.MemoryBarrier();
-            if (state.IsClosed)
-            {
-                _clients.TryRemove(new KeyValuePair<string, SRClientBase>(srClient.ClientGuid, srClient));
-                return false;
-            }
+        if (clientVersion < protocolVersion)
+        {
+            LogRepeated(LogKind.UnsupportedVersion, Logger.Warn,
+                $"Disconnecting Unsupported  Client Version - Version {clientVersion} IP {clientIp.Address} Port {clientIp.Port}");
+            HandleVersionMismatch(state);
 
+            //close socket after
+            state.Disconnect();
 
-            _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
-                new List<SRClientBase>(_clients.Values)));
+            return false;
         }
 
         return true;
+    }
+
+    /// <summary>Puts the client's entry in the list, over the one it replaces if there is one.</summary>
+    private bool Register(SRSClientSession state, NetworkMessage message, SRClientBase replaced)
+    {
+        //add to proper list
+        var srClient = message.Client;
+        srClient.ConnectionAddress = state.RemoteEndPoint?.Address;
+        srClient.ClientVersion = CleanClientVersion(message.ClientVersion);
+        // set before anyone can see the entry: it is what says this client has a connection of its own
+        srClient.ClientSession = state.Id;
+        if (replaced != null)
+        {
+            // until its next UDP ping the audio keeps going where it went, and a muted client stays muted
+            srClient.VoipPort = replaced.VoipPort;
+            srClient.Muted = replaced.Muted;
+        }
+
+        _clients[srClient.ClientGuid] = srClient;
+
+        state.SRSGuid = srClient.ClientGuid;
+
+        // closed from another thread meanwhile: HandleDisconnect may have run before there was anything to remove
+        Interlocked.MemoryBarrier();
+        if (state.IsClosed)
+        {
+            _clients.TryRemove(new KeyValuePair<string, SRClientBase>(srClient.ClientGuid, srClient));
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Closes the connection a client has replaced. Its DISCONNECT is written here, so that it is in the
+    ///     connection log before the CONNECT of the new one.
+    /// </summary>
+    private void CloseReplaced(SRSClientSession newer, SRSClientSession older, SRClientBase entry)
+    {
+        // the address from the new one: the old socket may be closed already
+        LogRepeated(LogKind.Replaced, Logger.Info,
+            $"Client is back before its old connection was closed: closing the old one - IP {newer.RemoteEndPoint?.Address}");
+
+        older.SetCloseReason(ConnectionCloseReason.Timeout);
+
+        try
+        {
+            _connectionLog.Tracker.Close(older.ConnectionLog, entry.ClientGuid, entry.Name,
+                older.GetCloseReason() ?? ConnectionCloseReason.Timeout);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Exception in the connection log");
+        }
+
+        older.Drop();
     }
 
     private string CleanClientVersion(string sent)
@@ -688,13 +768,13 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     private void HandleClientDisconnect(SRSClientSession srsSession, SRClientBase client)
     {
-        var message = new NetworkMessage
-        {
-            Client = client,
-            MsgType = NetworkMessage.MessageType.CLIENT_DISCONNECT
-        };
-
-        MulticastAllExeceptOne(message.Encode(), srsSession.Id);
+        // null when the entry is no longer this session's: the client is still there
+        if (client != null)
+            MulticastAllExeceptOne(new NetworkMessage
+            {
+                Client = client,
+                MsgType = NetworkMessage.MessageType.CLIENT_DISCONNECT
+            }.Encode(), srsSession.Id);
 
         if (!srsSession.GatewayClients.IsEmpty)
         {
