@@ -401,7 +401,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     public async Task HandleAsync(EAMConnectedMessage message, CancellationToken cancellationToken)
     {
-        _scRadioEamActive = true; // SC-Radio: para volver a EAM al reconectar
+        _scRadioEamWanted = true; // SC-Radio: para volver a EAM al reconectar
         ClientStateSingleton.Instance.LastSeenName = EAMName;
 
         //Notify after it started - hack
@@ -415,7 +415,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     public async Task HandleAsync(EAMDisconnectMessage message, CancellationToken cancellationToken)
     {
-        _scRadioEamActive = false; // SC-Radio
+        _scRadioEamWanted = false; // SC-Radio
         ClientStateSingleton.Instance.ExternalAWACSModelSelected = false;
         NotifyPropertyChanged(nameof(EAMConnectButtonText));
     }

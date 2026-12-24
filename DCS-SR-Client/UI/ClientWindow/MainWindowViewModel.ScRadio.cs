@@ -117,6 +117,9 @@ public partial class MainWindowViewModel
             return ScRadioConnectResult.MissingPassword;
         }
 
+        // Desde aqui esta conexion es con EAM: si se corta antes de entrar, la reconexion tambien entra.
+        ScRadioReconnectWantsEam(password);
+
         // Esperar a que el servidor acepte la conexion y mande su configuracion (EAM activado).
         // Si la conexion cae mientras se espera (IsConnected pasa a false), no tiene sentido seguir.
         for (var i = 0; i < 60 && !IsEAMAvailable && IsConnected && _scRadioServerNotice == null; i++)
@@ -136,6 +139,7 @@ public partial class MainWindowViewModel
                 return ScRadioConnectResult.ServerUnreachable;
             }
 
+            if (IsConnected) ScRadioReconnectWantsNoEam(); // conectado, pero aqui no hay EAM al que volver
             Logger.Warn("SC-Radio EAM: no disponible (EAM desactivado en el servidor)");
             return ScRadioConnectResult.EamUnavailable;
         }
@@ -154,7 +158,7 @@ public partial class MainWindowViewModel
             });
 
             for (var i = 0; i < 20 && !clientState.ExternalAWACSModeConnected && !watcher.Rejected
-                            && _scRadioServerNotice == null; i++)
+                            && _scRadioServerNotice == null && IsConnected; i++) // cortada: no hay que esperar
                 await Task.Delay(500);
         }
         finally

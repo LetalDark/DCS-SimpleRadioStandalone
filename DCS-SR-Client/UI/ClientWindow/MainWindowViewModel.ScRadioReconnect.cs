@@ -27,7 +27,7 @@ public partial class MainWindowViewModel : IHandle<EAMConnectRequestMessage>, IH
     private bool _scRadioAutoAttempt; // hay un intento automatico en marcha
     private bool _scRadioAutoConnectCall; // la llamada a ConnectAsync que viene es de un intento, no del usuario
     private string _scRadioConnectAddress; // direccion de la conexion en curso
-    private bool _scRadioEamActive;
+    private bool _scRadioEamWanted; // se ha pedido entrar en EAM (y no se ha rechazado ni se ha salido)
     private string _scRadioEamRequestPassword; // ultima enviada; solo en memoria, nunca se registra
     private bool _scRadioSettingsReceived; // el servidor ha contestado al SYNC
     private bool _scRadioTcpReached;
@@ -44,8 +44,20 @@ public partial class MainWindowViewModel : IHandle<EAMConnectRequestMessage>, IH
 
     public Task HandleAsync(EAMConnectRequestMessage message, CancellationToken cancellationToken)
     {
-        _scRadioEamRequestPassword = message.Password;
+        ScRadioReconnectWantsEam(message.Password);
         return Task.CompletedTask;
+    }
+
+    // La conexion en curso es con EAM, aunque el servidor aun no haya dejado entrar.
+    private void ScRadioReconnectWantsEam(string password)
+    {
+        _scRadioEamWanted = true;
+        _scRadioEamRequestPassword = password;
+    }
+
+    private void ScRadioReconnectWantsNoEam()
+    {
+        _scRadioEamWanted = false;
     }
 
     public Task HandleAsync(InvalidServerVersionMessage message, CancellationToken cancellationToken)
@@ -84,7 +96,7 @@ public partial class MainWindowViewModel : IHandle<EAMConnectRequestMessage>, IH
         if (!automatic)
         {
             ScRadioReconnectCancel(ScRadioReconnectStop.UserAction);
-            _scRadioEamActive = false;
+            _scRadioEamWanted = false;
         }
 
         if (IsConnected) return;
@@ -116,7 +128,7 @@ public partial class MainWindowViewModel : IHandle<EAMConnectRequestMessage>, IH
         }
 
         if (!ScRadioReconnecting)
-            _scRadioReconnectTarget = (_scRadioConnectAddress, _scRadioEamActive, _scRadioEamRequestPassword);
+            _scRadioReconnectTarget = (_scRadioConnectAddress, _scRadioEamWanted, _scRadioEamRequestPassword);
 
         if (ScRadioReconnectLogic.Lost()) Logger.Warn("SC-Radio reconexion: se ha perdido la conexion");
     }

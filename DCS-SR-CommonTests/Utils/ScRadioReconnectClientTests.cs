@@ -76,6 +76,27 @@ public class ScRadioReconnectClientTests
     }
 
     [TestMethod]
+    public void ACutBeforeEamAnswersStillComesBackWithEam()
+    {
+        var connect = Read("DCS-SR-Client/UI/ClientWindow/MainWindowViewModel.ScRadio.cs");
+        var enter = Between(connect, "private async Task<ScRadioConnectResult> ScRadioEnterEamAsync(",
+            "new ScRadioEamReplyWatcher()");
+        // noted as soon as there is a password, before waiting for the server
+        var noted = enter.IndexOf("ScRadioReconnectWantsEam(password);", StringComparison.Ordinal);
+        Assert.IsTrue(noted >= 0 && noted < enter.IndexOf("Task.Delay", StringComparison.Ordinal));
+        StringAssert.Contains(enter, "if (IsConnected) ScRadioReconnectWantsNoEam();");
+        // the old wait for the reply ends with the connection, and the panel leaves it to the reconnection
+        StringAssert.Contains(connect, "_scRadioServerNotice == null && IsConnected; i++)");
+
+        var overlay = Between(Read("DCS-SR-Client/UI/ClientWindow/AwacsRadioOverlayWindow/AwacsOverlay.xaml.cs"),
+            "result = await vm.ScRadioConnectAsync();", "switch (result)");
+        StringAssert.Contains(overlay, "if (vm.ScRadioReconnecting) return;");
+
+        var glue = Read("DCS-SR-Client/UI/ClientWindow/MainWindowViewModel.ScRadioReconnect.cs");
+        StringAssert.Contains(glue, "(_scRadioConnectAddress, _scRadioEamWanted, _scRadioEamRequestPassword)");
+    }
+
+    [TestMethod]
     public void AnAutomaticAttemptLeavesTheMicrophoneMuteAsItIs()
     {
         var audio = Read("DCS-SR-Client/Audio/Managers/AudioManager.cs");

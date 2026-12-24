@@ -910,6 +910,9 @@ public partial class AwaRadioOverlayWindow : Window
             return;
         }
 
+        // Se corto a medias y la reconexion se ha hecho cargo: ni aviso ni desconectar (la pararia).
+        if (vm.ScRadioReconnecting) return;
+
         switch (result)
         {
             case ScRadioConnectResult.Ok:
