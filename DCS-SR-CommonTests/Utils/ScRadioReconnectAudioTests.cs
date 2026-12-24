@@ -57,6 +57,18 @@ public class ScRadioReconnectAudioTests
     }
 
     [TestMethod]
+    public void AnAutomaticAttemptLeavesTheMicrophoneMuteAsItIs()
+    {
+        var audio = Read("DCS-SR-Client/Audio/Managers/AudioManager.cs");
+        StringAssert.Contains(audio, "InitMicInput(!scRadioAutomatic);");
+
+        var init = Between(audio, "public void InitMicInput(bool scRadioUnmute", "public void StartEncoding(");
+        Assert.AreEqual(1, Regex.Matches(init, @"Mute = false").Count);
+        StringAssert.Contains(init, "if (scRadioUnmute && !WineDetector.IsRunningUnderWine())");
+        Assert.AreEqual(1, Regex.Matches(audio, @"Mute = false").Count, "another place unmutes the microphone");
+    }
+
+    [TestMethod]
     public void TheAudioNoticeExistsInBothLanguages()
     {
         foreach (var file in new[] { "ScRadio.resx", "ScRadio.es.resx" })

@@ -198,7 +198,8 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
     }
 
 
-    public void InitMicInput()
+    // SC-Radio: scRadioUnmute = false al reconectar solo: si el usuario silencio el micro en Windows, asi se queda
+    public void InitMicInput(bool scRadioUnmute = true)
     {
         _passThroughAudioProvider = new ClientAudioProvider();
         
@@ -206,7 +207,7 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
 
         if (device == null) device = WasapiCapture.GetDefaultCaptureDevice();
 
-        if (!WineDetector.IsRunningUnderWine())
+        if (scRadioUnmute && !WineDetector.IsRunningUnderWine()) // SC-Radio
         {
             try
             {
@@ -264,7 +265,7 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
         if (_audioInputSingleton.MicrophoneAvailable)
             try
             {
-                InitMicInput();
+                InitMicInput(!scRadioAutomatic); // SC-Radio
             }
             catch (Exception ex) when (!scRadioAutomatic) // SC-Radio
             {
