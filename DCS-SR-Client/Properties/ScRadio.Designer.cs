@@ -43,6 +43,7 @@ public static class ScRadio
     public static string ErrorMissingPassword => Get(nameof(ErrorMissingPassword));
     public static string ErrorWrongPassword => Get(nameof(ErrorWrongPassword));
     public static string ErrorNoResponse => Get(nameof(ErrorNoResponse));
+    public static string ErrorAudio => Get(nameof(ErrorAudio));
     public static string NickEditTooltip => Get(nameof(NickEditTooltip));
     public static string NickAcceptTooltip => Get(nameof(NickAcceptTooltip));
     public static string NickDisconnectToChange => Get(nameof(NickDisconnectToChange));

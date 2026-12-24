@@ -55,6 +55,9 @@
   <data name="ErrorWrongPassword" xml:space="preserve">
     <value>Contraseña incorrecta</value>
   </data>
+  <data name="ErrorAudio" xml:space="preserve">
+    <value>Fallo de audio</value>
+  </data>
   <data name="ErrorNoResponse" xml:space="preserve">
     <value>El servidor no responde</value>
   </data>

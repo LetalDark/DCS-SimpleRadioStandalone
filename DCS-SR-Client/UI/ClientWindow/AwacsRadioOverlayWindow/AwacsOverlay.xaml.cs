@@ -954,6 +954,12 @@ public partial class AwaRadioOverlayWindow : Window
         ScRadioShowMessage(Properties.ScRadio.ErrorWrongPassword, "ScMfd.RedBrush");
     }
 
+    // Al reconectar no se ha podido abrir el audio.
+    internal void ScRadioShowAudioError()
+    {
+        ScRadioShowMessage(Properties.ScRadio.ErrorAudio, "ScMfd.RedBrush");
+    }
+
     // Abre Ajustes en la pestana de servidores favoritos (donde se escribe la contrasena del servidor).
     private static void ScRadioShowFavouriteServersSettings()
     {

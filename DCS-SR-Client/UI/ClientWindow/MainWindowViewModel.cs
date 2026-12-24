@@ -454,7 +454,9 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
                     }
 
                 if (obj.Address != null)
-                    StartAudio(obj.Address);
+                {
+                    if (!StartAudio(obj.Address)) return; // SC-Radio: reconexion parada por el audio
+                }
                 else
                     Logger.Error("TCPClientStatusMessage - Connect sent without address and safely ignored.");
 
@@ -727,20 +729,30 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
         NotifyPropertyChanged(nameof(AudioSettingsEnabled));
     }
 
-    private void StartAudio(IPEndPoint endPoint)
+    // SC-Radio: false = un intento de reconexion no ha podido abrir el audio y ya esta todo parado
+    private bool StartAudio(IPEndPoint endPoint)
     {
+        var scRadioStarted = true;
         //Must be main thread
         App.Current.Dispatcher.Invoke(delegate
         {
+            var scRadioAutomatic = _scRadioAutoAttempt; // SC-Radio
             try
             {
-                _audioManager.StartEncoding(ClientState.ShortGUID, InputManager, endPoint);
+                _audioManager.StartEncoding(ClientState.ShortGUID, InputManager, endPoint, scRadioAutomatic);
             }
             catch (Exception ex)
             {
                 Logger.Error(ex,
                     "Unable to get audio device - likely output device error - Pick another. Error:" +
                     ex.Message);
+                if (scRadioAutomatic) // SC-Radio: sin ventanas ni cerrar la radio
+                {
+                    scRadioStarted = false;
+                    ScRadioReconnectOnAudioError();
+                    return;
+                }
+
                 ScRadioReconnectCancel(ScRadioReconnectStop.AudioError); // SC-Radio: un solo aviso, sin reintentos
                 Stop();
 
@@ -762,6 +774,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
                 });
             }
         });
+        return scRadioStarted;
     }
 
     private void SingleRadioStackOverlay()

@@ -226,8 +226,9 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
         _wasapiCapture.StartRecording();
     }
 
+    // SC-Radio: scRadioAutomatic = intento de reconexion. Si no abre la salida o el micro, lanza: sin aviso ni salir.
     public void StartEncoding(string guid, InputDeviceManager inputManager,
-        IPEndPoint endPoint)
+        IPEndPoint endPoint, bool scRadioAutomatic = false)
     {
         InitEncodersSpeex();
 
@@ -241,7 +242,7 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
             //Should use listeners to synchronise all the state
             InitWaveOut();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!scRadioAutomatic) // SC-Radio
         {
             Logger.Error(ex, "Error starting audio Output - Quitting! " + ex.Message);
             ShowOutputError("Problem Initialising Audio Output!");
@@ -252,7 +253,7 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
         {
             InitMicPassthrough();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!scRadioAutomatic) // SC-Radio
         {
             Logger.Error(ex, "Error starting mic audio Output - Quitting! " + ex.Message);
 
@@ -265,7 +266,7 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
             {
                 InitMicInput();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!scRadioAutomatic) // SC-Radio
             {
                 Logger.Error(ex, "Error starting audio Input - Quitting! " + ex.Message);
 

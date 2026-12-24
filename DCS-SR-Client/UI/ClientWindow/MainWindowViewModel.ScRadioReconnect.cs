@@ -66,6 +66,15 @@ public partial class MainWindowViewModel : IHandle<EAMConnectRequestMessage>, IH
         ScRadioReconnectLogic.Stop(reason);
     }
 
+    // El audio no abre en un intento: se deja de reconectar y solo se avisa en la barra.
+    private void ScRadioReconnectOnAudioError()
+    {
+        ScRadioReconnectLogic.Stop(ScRadioReconnectStop.AudioError);
+        Stop(); // con el intento aun marcado, para que no pite
+        _scRadioAutoAttempt = false;
+        _awacsRadioOverlay?.ScRadioShowAudioError();
+    }
+
     // Al principio de ConnectAsync (conectar o desconectar). Si no la llama un intento, es el usuario: se deja de
     // reconectar.
     private void ScRadioReconnectOnConnectCall()
