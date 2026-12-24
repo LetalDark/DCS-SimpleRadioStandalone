@@ -279,8 +279,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             if (IsGatewayMessage(message.MsgType))
             {
                 // SC-Radio: a gateway speaks for the units it carries, never for a client with its own connection
-                if (_clients.TryGetValue(message.Client.ClientGuid, out var held) &&
-                    held.ClientSession != Guid.Empty && held.ClientSession != state.Id)
+                if (_clients.TryGetValue(message.Client.ClientGuid, out var held) && held.ClientSession != Guid.Empty)
                 {
                     LogRepeated(LogKind.ForeignGuid, Logger.Warn,
                         $"Ignoring a gateway message about a connected client - IP {state.RemoteEndPoint?.Address}");

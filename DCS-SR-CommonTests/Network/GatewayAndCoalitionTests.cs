@@ -66,6 +66,8 @@ public class GatewayAndCoalitionTests
     [TestCleanup]
     public void Cleanup()
     {
+        // the store is shared by all the tests
+        ServerSettingsStore.Instance.SetGeneralSetting(ServerSettingsKeys.EAM_COALITION_FROM_PASSWORD_ONLY, false);
         ServerSettingsStore.CFG_FILE_NAME = _previousCfg;
         try
         {
@@ -356,6 +358,22 @@ public class GatewayAndCoalitionTests
         Assert.AreEqual(2, _clients[blue.Guid].Coalition);
         Assert.AreNotEqual("Changed", _clients[blue.Guid].Name);
         Assert.IsFalse(tool.Session.GatewayClients.ContainsKey(blue.Guid), "it would go when the gateway closes");
+    }
+
+    [TestMethod]
+    public void AClientCannotChangeOrRemoveItselfWithGatewayMessages()
+    {
+        CoalitionFromPasswordOnly(true);
+        var peer = Connect("127.0.0.1", "LocalTool", 300.0e6);
+
+        // gateway messages do not go through the coalition check: they must not be a way round it
+        FromGateway(peer, NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE, peer.Guid);
+        FromGateway(peer, NetworkMessage.MessageType.GATEWAY_CLIENT_FULL_UPDATE, peer.Guid);
+        FromGateway(peer, NetworkMessage.MessageType.GATEWAY_CLIENT_DISCONNECT, peer.Guid);
+
+        Assert.IsTrue(_clients.ContainsKey(peer.Guid));
+        Assert.AreEqual(0, _clients[peer.Guid].Coalition);
+        Assert.AreNotEqual("Changed", _clients[peer.Guid].Name);
     }
 
     [TestMethod]
