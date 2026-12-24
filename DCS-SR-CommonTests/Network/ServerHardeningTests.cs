@@ -231,6 +231,28 @@ public class ServerHardeningTests
     }
 
     [TestMethod]
+    public void AnyByteThatArrivesCountsAsHearingFromTheConnection()
+    {
+        var session = new FakeSession(_server, Home) { LastDataAt = 0 };
+
+        // not even a whole message
+        session.Receive("{");
+
+        Assert.AreNotEqual(0, session.LastDataAt);
+    }
+
+    [TestMethod]
+    public void WhenItComesBackFromTheSameAddressItStillCountsAsHeardOnUdp()
+    {
+        Connect(Home, Me, "Anna");
+        _clients[Me].LastUdpHeard = 12345;
+
+        Connect(Home, Me, "Anna");
+
+        Assert.AreEqual(12345, _clients[Me].LastUdpHeard);
+    }
+
+    [TestMethod]
     public void AClientThatSyncedWithoutRadiosCanStillSetThem()
     {
         var session = new FakeSession(_server, Home);

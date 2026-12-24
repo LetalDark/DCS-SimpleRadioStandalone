@@ -720,9 +720,15 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         srClient.ClientSession = state.Id;
         if (replaced != null)
         {
-            // until its next UDP ping the audio keeps going where it went, unless the client is somewhere else now
-            // (the old address may be somebody else's by then), and a muted client stays muted
-            if (!moved) srClient.VoipPort = replaced.VoipPort;
+            // until its next UDP ping the audio keeps going where it went, and it still counts as heard there when it
+            // was, unless the client is somewhere else now (the old address may be somebody else's by then). A muted
+            // client stays muted
+            if (!moved)
+            {
+                srClient.VoipPort = replaced.VoipPort;
+                srClient.LastUdpHeard = replaced.LastUdpHeard;
+            }
+
             srClient.Muted = replaced.Muted;
         }
 
