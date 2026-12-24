@@ -457,17 +457,23 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
     private void HandleGatewayClientDisconnect(SRSClientSession state, SRClientBase disconnectedClient)
     {
         state.GatewayClients.TryRemove(disconnectedClient.ClientGuid, out _);
-        if (_clients.TryRemove(disconnectedClient.ClientGuid, out _))
+
+        bool removed;
+        // under the lock, as every departure: not between the list of a SYNC and its sending
+        lock (_registrationLock)
+        {
+            removed = _clients.TryRemove(disconnectedClient.ClientGuid, out _);
+            if (removed)
+                Multicast(new NetworkMessage
+                {
+                    Client = disconnectedClient.DeepClone(),
+                    MsgType = NetworkMessage.MessageType.CLIENT_DISCONNECT
+                }.Encode());
+        }
+
+        if (removed)
         {
             Logger.Info("Removed Disconnected Gateway Client " + disconnectedClient.ClientGuid);
-
-            var message = new NetworkMessage
-            {
-                Client = disconnectedClient.DeepClone(),
-                MsgType = NetworkMessage.MessageType.CLIENT_DISCONNECT
-            };
-
-            Multicast(message.Encode());
 
             try
             {
@@ -534,7 +540,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                     }
                 };
 
-                Multicast(replyMessage.Encode());
+                MulticastWhileOpen(state, replyMessage);
                 _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
                     new List<SRClientBase>(_clients.Values)));
             }
@@ -557,10 +563,28 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                     AllowRecord = client.AllowRecord
                 }
             };
-            Multicast(replyMessage.Encode());
+            MulticastWhileOpen(state, replyMessage);
 
             _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
                 new List<SRClientBase>(_clients.Values)));
+        }
+    }
+
+    /// <summary>
+    ///     What a connection says about a client in the list, to everybody: not once that connection is closed, or
+    ///     after the CLIENT_DISCONNECT the others would add the client again, for good. Both are sent under the same
+    ///     lock, so one is wholly before the other.
+    /// </summary>
+    private void MulticastWhileOpen(SRSClientSession session, NetworkMessage message, bool toSender = true)
+    {
+        var encoded = message.Encode();
+
+        lock (_registrationLock)
+        {
+            if (session.IsClosed || session.IsDropped) return;
+
+            if (toSender) Multicast(encoded);
+            else MulticastAllExeceptOne(encoded, session.Id);
         }
     }
 
@@ -840,7 +864,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                     if (send)
                     {
                         //Client state updated
-                        Multicast(replyMessage.Encode());
+                        MulticastWhileOpen(session, replyMessage);
                         session.LastMetaDataSent = DateTime.Now.Ticks;
                         _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
                             new List<SRClientBase>(_clients.Values)));
@@ -930,7 +954,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 AllowRecord = client.AllowRecord
             }
         };
-        Multicast(replyMessage.Encode());
+        MulticastWhileOpen(session, replyMessage);
         //marks both as metadata is included in full radio
         session.LastFullRadioSent = DateTime.Now.Ticks;
         _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
@@ -943,12 +967,17 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         var replyMessage = new NetworkMessage
         {
             MsgType = NetworkMessage.MessageType.SYNC,
-            Clients = new List<SRClientBase>(_clients.Values),
             ServerSettings = _serverSettings.ToDictionary(),
             Version = UpdaterChecker.VERSION
         };
 
-        session.SendAsync(replyMessage.Encode());
+        // the list is copied and queued in one step: a CLIENT_DISCONNECT sent in between would arrive before the list
+        // that still has that client, which would then stay in this client's list for good
+        lock (_registrationLock)
+        {
+            replyMessage.Clients = new List<SRClientBase>(_clients.Values);
+            session.SendAsync(replyMessage.Encode());
+        }
 
         //send update to everyone
         var update = new NetworkMessage
@@ -968,12 +997,8 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             }
         };
 
-        // not after the CLIENT_DISCONNECT of a connection closed meanwhile (sending the reply can do that): the
-        // others would add the client again, for good
-        lock (_registrationLock)
-        {
-            if (!session.IsClosed) Multicast(update.Encode());
-        }
+        // sending the reply can close the connection
+        MulticastWhileOpen(session, update);
     }
 
     private void HandleExternalAWACSModePassword(SRSClientSession session, string password, SRClientBase client)
@@ -994,10 +1019,10 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         if (_serverSettings.GetGeneralSetting(ServerSettingsKeys.EXTERNAL_AWACS_MODE).BoolValue)
             session.EamCoalition = clientCoalition;
 
-        if (_clients.ContainsKey(client.ClientGuid))
+        if (_clients.TryGetValue(client.ClientGuid, out var entry))
         {
-            _clients[client.ClientGuid].Coalition = clientCoalition;
-            _clients[client.ClientGuid].Name = client.Name;
+            entry.Coalition = clientCoalition;
+            entry.Name = client.Name;
 
             _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
                 new List<SRClientBase>(_clients.Values)));
@@ -1030,17 +1055,17 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             }
         };
 
-        Multicast(message.Encode());
+        MulticastWhileOpen(session, message);
     }
 
     private void HandleExternalAWACSModeDisconnect(SRSClientSession session, SRClientBase client)
     {
         session.EamCoalition = null;
 
-        if (_clients.ContainsKey(client.ClientGuid))
+        if (_clients.TryGetValue(client.ClientGuid, out var entry))
         {
-            _clients[client.ClientGuid].Coalition = 0;
-            _clients[client.ClientGuid].Name = "";
+            entry.Coalition = 0;
+            entry.Name = "";
 
             _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
                 new List<SRClientBase>(_clients.Values)));
@@ -1062,7 +1087,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 }
             };
 
-            MulticastAllExeceptOne(message.Encode(), session.Id);
+            MulticastWhileOpen(session, message, false);
         }
     }
 

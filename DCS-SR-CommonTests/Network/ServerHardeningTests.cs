@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Caliburn.Micro;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Helpers;
@@ -69,6 +70,8 @@ public class ServerHardeningTests
 
         public bool Closed { get; private set; }
 
+        public Action<NetworkMessage> WhenQueued { get; set; }
+
         public FakeSession(RecordingServer server, string address) : base(server, new BannedIpList())
         {
             _server = server;
@@ -81,7 +84,9 @@ public class ServerHardeningTests
         protected override bool Enqueue(byte[] buffer, long offset, long size)
         {
             var line = Encoding.UTF8.GetString(buffer, (int)offset, (int)size);
-            Got.Add(NetworkMessage.Decode(line.Trim()));
+            var message = NetworkMessage.Decode(line.Trim());
+            Got.Add(message);
+            WhenQueued?.Invoke(message);
             return true;
         }
 
@@ -107,6 +112,8 @@ public class ServerHardeningTests
     {
         public readonly List<NetworkMessage> Sent = new();
 
+        public Action<NetworkMessage> WhenSending { get; set; }
+
         public RecordingServer(ConcurrentDictionary<string, SRClientBase> clients)
             : base(clients, new BannedIpList(), new EventAggregator())
         {
@@ -126,7 +133,9 @@ public class ServerHardeningTests
 
         private void Keep(string text)
         {
-            Sent.Add(NetworkMessage.Decode(text.Trim()));
+            var message = NetworkMessage.Decode(text.Trim());
+            Sent.Add(message);
+            WhenSending?.Invoke(message);
         }
     }
 
@@ -155,6 +164,70 @@ public class ServerHardeningTests
         var session = new FakeSession(_server, address);
         Send(session, NetworkMessage.MessageType.SYNC, Description(guid, name, 251e6));
         return session;
+    }
+
+    /// <summary>
+    ///     Closes <paramref name="session" /> from another thread, as a kick or a dead socket would, and says whether
+    ///     it could finish while the caller was still sending.
+    /// </summary>
+    private static (bool Finished, Thread Other) CloseFromAnotherThread(FakeSession session)
+    {
+        var other = new Thread(() => session.Disconnect()) { IsBackground = true };
+        other.Start();
+        return (other.Join(500), other);
+    }
+
+    [TestMethod]
+    public void NobodyLeavesBetweenTheListOfASyncAndItsSending()
+    {
+        var leaving = Connect("192.0.2.20", new string('x', 22), "Xavi");
+        var session = new FakeSession(_server, Home);
+        (bool Finished, Thread Other) closing = default;
+        session.WhenQueued = message =>
+        {
+            if (message.MsgType == NetworkMessage.MessageType.SYNC) closing = CloseFromAnotherThread(leaving);
+        };
+
+        Send(session, NetworkMessage.MessageType.SYNC, Description(Me, "Anna", 251e6));
+
+        Assert.IsFalse(closing.Finished, "a departure could be announced before the list that still has it");
+        Assert.IsTrue(closing.Other.Join(10_000));
+    }
+
+    [TestMethod]
+    [DataRow(NetworkMessage.MessageType.UPDATE)]
+    [DataRow(NetworkMessage.MessageType.RADIO_UPDATE)]
+    [DataRow(NetworkMessage.MessageType.EXTERNAL_AWACS_MODE_PASSWORD)]
+    [DataRow(NetworkMessage.MessageType.EXTERNAL_AWACS_MODE_DISCONNECT)]
+    public void AClientCannotBeAnnouncedGoneWhileNewsAboutItIsBeingSent(NetworkMessage.MessageType type)
+    {
+        var session = Connect(Home, Me, "Anna");
+        (bool Finished, Thread Other) closing = default;
+        _server.WhenSending = message =>
+        {
+            if (message.MsgType != NetworkMessage.MessageType.CLIENT_DISCONNECT && closing.Other == null)
+                closing = CloseFromAnotherThread(session);
+        };
+
+        Send(session, type, Description(Me, "Bea", 252e6));
+
+        Assert.IsNotNull(closing.Other, "nothing was sent to everybody");
+        Assert.IsFalse(closing.Finished, "its departure could be sent in the middle");
+        Assert.IsTrue(closing.Other.Join(10_000));
+        Assert.AreEqual(NetworkMessage.MessageType.CLIENT_DISCONNECT, _server.Sent.Last().MsgType);
+    }
+
+    [TestMethod]
+    public void NothingIsSaidAboutAClientAfterItsConnectionHasClosed()
+    {
+        var session = Connect(Home, Me, "Anna");
+        _server.Sent.Clear();
+        // the answer to the password cannot be sent: the connection closes there and then
+        session.WhenQueued = _ => session.Disconnect();
+
+        Send(session, NetworkMessage.MessageType.EXTERNAL_AWACS_MODE_PASSWORD, Description(Me, "Anna", 251e6));
+
+        Assert.AreEqual(NetworkMessage.MessageType.CLIENT_DISCONNECT, _server.Sent.Single().MsgType);
     }
 
     [TestMethod]
