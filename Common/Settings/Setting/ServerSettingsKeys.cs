@@ -48,6 +48,7 @@ public enum ServerSettingsKeys
     CONNECTION_LOG_ENABLED = 39,
     CONNECTION_LOG_RETENTION = 40,
     EAM_COALITION_FROM_PASSWORD_ONLY = 41,
+    MAX_MESSAGES_PER_SECOND = 42,
 }
 
 public class DefaultServerSettings
@@ -94,5 +95,7 @@ public class DefaultServerSettings
         { ServerSettingsKeys.CONNECTION_LOG_ENABLED.ToString(), "false" },
         { ServerSettingsKeys.CONNECTION_LOG_RETENTION.ToString(), "2" },
         { ServerSettingsKeys.EAM_COALITION_FROM_PASSWORD_ONLY.ToString(), "false" },
+        // per connection, ten seconds' worth at once; a client sends a few a second at most. 0: no limit
+        { ServerSettingsKeys.MAX_MESSAGES_PER_SECOND.ToString(), "50" },
     };
 }

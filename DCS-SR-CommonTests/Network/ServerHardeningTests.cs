@@ -230,6 +230,53 @@ public class ServerHardeningTests
         Assert.AreEqual(NetworkMessage.MessageType.CLIENT_DISCONNECT, _server.Sent.Single().MsgType);
     }
 
+    private static string Lines(int count)
+    {
+        var ping = new NetworkMessage
+            { MsgType = NetworkMessage.MessageType.PING, Client = new SRClientBase { ClientGuid = Me } }.Encode();
+        return string.Concat(Enumerable.Repeat(ping, count));
+    }
+
+    [TestMethod]
+    public void AConnectionThatFloodsIsClosed()
+    {
+        var now = 1_000_000L;
+        _server.Clock = () => now;
+        _server.MaxMessagesPerSecond = 50;
+        var session = new FakeSession(_server, Home);
+
+        // ten seconds' worth at once, then the rate
+        session.Receive(Lines(500));
+        Assert.IsFalse(session.Closed);
+        now += 1000;
+        session.Receive(Lines(50));
+        Assert.IsFalse(session.Closed);
+
+        session.Receive(Lines(1));
+
+        Assert.IsTrue(session.Closed);
+    }
+
+    [TestMethod]
+    [DataRow("127.0.0.1", 50)]
+    [DataRow(Home, 0)]
+    public void NoLimitForTheServersOwnMachineNorWhenItIsOff(string address, int perSecond)
+    {
+        _server.Clock = () => 1_000_000L;
+        _server.MaxMessagesPerSecond = perSecond;
+        var session = new FakeSession(_server, address);
+
+        session.Receive(Lines(2000));
+
+        Assert.IsFalse(session.Closed);
+    }
+
+    [TestMethod]
+    public void TheDefaultLimitIsOnAndRoomy()
+    {
+        Assert.AreEqual(50, _server.MaxMessagesPerSecond);
+    }
+
     [TestMethod]
     public void AnyByteThatArrivesCountsAsHearingFromTheConnection()
     {

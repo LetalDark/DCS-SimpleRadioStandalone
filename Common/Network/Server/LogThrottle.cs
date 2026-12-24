@@ -65,6 +65,7 @@ internal enum LogKind
     SendError,
     SlowClient,
     SocketError,
+    TooManyMessages,
     UnknownClientGone,
     UnknownType,
     Unversioned,

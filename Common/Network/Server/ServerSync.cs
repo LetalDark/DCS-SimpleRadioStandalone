@@ -39,6 +39,9 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     /// <summary>Milliseconds that only go forward; the tests move it on.</summary>
     internal Func<long> Clock { get; set; } = () => Environment.TickCount64;
+
+    /// <summary>MAX_MESSAGES_PER_SECOND, as it was when the server started; 0: no limit.</summary>
+    internal int MaxMessagesPerSecond { get; set; }
     private readonly ConnectionLogger _connectionLog;
     private readonly IEventAggregator _eventAggregator;
     private readonly NatHandler _natHandler;
@@ -98,12 +101,22 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         _eventAggregator.SubscribeOnPublishedThread(this);
         _serverSettings = ServerSettingsStore.Instance;
         _connectionLog = new ConnectionLogger(_serverSettings);
+        MaxMessagesPerSecond = Limit(ServerSettingsKeys.MAX_MESSAGES_PER_SECOND);
 
         OptionKeepAlive = true;
         if (_serverSettings.GetServerSetting(ServerSettingsKeys.UPNP_ENABLED).BoolValue)
         {
             _natHandler = new(_serverSettings.GetServerPort());
         }
+    }
+
+    /// <summary>A limit from server.cfg: a number of 0 or more; anything else counts as the default.</summary>
+    private int Limit(ServerSettingsKeys key)
+    {
+        if (int.TryParse(_serverSettings.GetServerSetting(key).StringValue, out var value) && value >= 0) return value;
+
+        Logger.Warn($"{key} in server.cfg is not a number: using the default");
+        return int.Parse(DefaultServerSettings.Defaults[key.ToString()]);
     }
 
     public async Task HandleAsync(ServerSettingsChangedMessage message, CancellationToken token)

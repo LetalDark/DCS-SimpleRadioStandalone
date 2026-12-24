@@ -30,6 +30,8 @@ public class SRSClientSession : TcpSession
     // What has been received and not yet made into messages
     private readonly IncomingLineBuffer _receiveBuffer = new();
 
+    private readonly MessageBudget _messages = new();
+
     private string _ip;
     private long _lastFullRadioSent;
     private int _port;
@@ -353,11 +355,43 @@ public class SRSClientSession : TcpSession
     /// <summary>One message at a time; false once the connection is being closed.</summary>
     private bool HandleLine(string line)
     {
+        if (!MaySendAnotherMessage())
+        {
+            DisconnectFloodingClient();
+            return false;
+        }
+
         // (the gateway entities this session carries are noted by ServerSync, once it knows the message is allowed)
         var message = GetNetworkMessage(line);
         if (message != null) ((ServerSync)Server).HandleMessage(this, message);
 
         return !_closing && !_closed;
+    }
+
+    /// <summary>
+    ///     Counted before the line is read, whatever it holds. Programs on the server's own machine are not limited: a
+    ///     gateway sends a message for every unit it carries.
+    /// </summary>
+    private bool MaySendAnotherMessage()
+    {
+        var server = (ServerSync)Server;
+        var perSecond = server.MaxMessagesPerSecond;
+
+        return perSecond <= 0 || GatewayPolicy.IsLoopback(RemoteEndPoint?.Address) ||
+               _messages.TryTake(server.Clock(), perSecond);
+    }
+
+    private void DisconnectFloodingClient()
+    {
+        _closing = true;
+
+        var server = (ServerSync)Server;
+        server.LogRepeated(LogKind.TooManyMessages, Logger.Warn,
+            $"Disconnecting client: more than {server.MaxMessagesPerSecond} messages a second - IP {_ip}");
+
+        // the same reason as a client that is cut off because too much is waiting to be sent to it
+        SetCloseReason(ConnectionCloseReason.Timeout);
+        Disconnect();
     }
 
     /// <summary>
