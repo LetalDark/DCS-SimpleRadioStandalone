@@ -56,6 +56,7 @@ internal enum LogKind
     ClientVersion,
     ForeignGuid,
     GatewayFlag,
+    GuidInUse,
     HandlingError,
     InvalidClient,
     NoticeError,

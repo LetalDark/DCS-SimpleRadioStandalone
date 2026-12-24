@@ -364,8 +364,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
     ///     SC-Radio: a session speaks for one client, the one whose GUID is in its first message. Everything the
     ///     handlers do (password, leaving EAM, updates, sync, registering the client) goes by the GUID inside the
     ///     message, so a session that names another GUID would be acting on someone else's entry: such a message is
-    ///     ignored. The same for a first message naming a GUID that another client already holds from another address
-    ///     (who takes over a GUID from the same address is decided by HandleConnectedClient).
+    ///     ignored. Who may hold a GUID that is already taken is decided by HandleConnectedClient.
     ///     Gateway messages are not about the session's own client: they are left to GatewayPolicy.
     /// </summary>
     private bool SpeaksForItsOwnGuid(SRSClientSession state, NetworkMessage message)
@@ -375,12 +374,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
         state.BoundGuid ??= guid;
 
-        var own = string.Equals(state.BoundGuid, guid, StringComparison.Ordinal);
-        if (own && _clients.TryGetValue(guid, out var held) && held.ClientSession != state.Id &&
-            !GatewayPolicy.SameMachine(held.ConnectionAddress, state.RemoteEndPoint?.Address))
-            own = false;
-
-        if (own) return true;
+        if (string.Equals(state.BoundGuid, guid, StringComparison.Ordinal)) return true;
 
         if (!state.GuidWarningGiven)
         {
@@ -549,8 +543,9 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     /// <summary>
     ///     Makes sure the session's client is in the list; false if its message must not be handled. A GUID that
-    ///     another connection from the same address still holds goes to the newest connection (a client that came
-    ///     back before the server noticed that its old connection had died), and the older one is closed.
+    ///     another connection still holds goes to the newest connection when both come from the same address (a
+    ///     client that came back before the server noticed that its old connection had died), and the older one is
+    ///     closed. From a different address the newcomer is closed: nobody can push a connected client out.
     /// </summary>
     private bool HandleConnectedClient(SRSClientSession state, NetworkMessage message)
     {
@@ -566,8 +561,13 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         {
             if (_clients.TryGetValue(srClient.ClientGuid, out held))
             {
-                // taken from another address meanwhile (SpeaksForItsOwnGuid looked before the lock)
-                if (!GatewayPolicy.SameMachine(held.ConnectionAddress, state.RemoteEndPoint?.Address)) return false;
+                if (!GatewayPolicy.SameMachine(held.ConnectionAddress, state.RemoteEndPoint?.Address))
+                {
+                    LogRepeated(LogKind.GuidInUse, Logger.Warn,
+                        $"Disconnecting client: its GUID is in use by a connection from another address - IP {state.RemoteEndPoint?.Address}");
+                    state.Drop();
+                    return false;
+                }
 
                 // a unit a gateway program carries: it has no connection of its own to replace
                 if (held.ClientSession == Guid.Empty) return true;

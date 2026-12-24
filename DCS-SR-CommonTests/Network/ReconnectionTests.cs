@@ -20,13 +20,15 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Tests.Network;
 
 /// <summary>
 ///     A client that lost its connection and comes back while the server still holds the old one (it has not noticed
-///     that it is dead). From the same address the new connection takes the old one's place.
+///     that it is dead). From the same address the new connection takes the old one's place; from another address the
+///     newcomer is turned away, so nobody can push a connected client out.
 ///     No sockets: the real ServerSync, with sessions that stand in for connections.
 /// </summary>
 [TestClass]
 public class ReconnectionTests
 {
     private const string Home = "192.0.2.10";
+    private const string Elsewhere = "203.0.113.9";
 
     private static readonly string Me = new('m', 22);
 
@@ -34,6 +36,7 @@ public class ReconnectionTests
     private string _previousCfg;
     private LoggingConfiguration _previousLogging;
     private MemoryTarget _connectionLines;
+    private MemoryTarget _serverLines;
     private ConcurrentDictionary<string, SRClientBase> _clients;
     private ServerSync _server;
 
@@ -50,11 +53,13 @@ public class ReconnectionTests
         // the connection log and the server log into memory
         _previousLogging = NLog.LogManager.Configuration;
         _connectionLines = new MemoryTarget { Layout = "${message}" };
+        _serverLines = new MemoryTarget { Layout = "${level}|${message}" };
         var logging = new LoggingConfiguration();
         logging.AddTarget(LoggingHelper.ConnectionTargetName,
             new AsyncTargetWrapper(new FileTarget { FileName = Path.Combine(_dir, "unused.csv") }));
         logging.LoggingRules.Add(new LoggingRule(ConnectionLogger.LoggerName, NLog.LogLevel.Info, _connectionLines)
             { Final = true });
+        logging.LoggingRules.Add(new LoggingRule("*", NLog.LogLevel.Info, _serverLines));
         NLog.LogManager.Configuration = logging;
 
         _clients = new ConcurrentDictionary<string, SRClientBase>();
@@ -227,6 +232,31 @@ public class ReconnectionTests
         Assert.IsFalse(current.Closed);
         Assert.AreEqual(current.Id, _clients[Me].ClientSession);
         Assert.AreEqual(252e6, Frequency);
+    }
+
+    [TestMethod]
+    public void FromAnotherAddressTheNewcomerIsDisconnectedAndTheClientStays()
+    {
+        var holder = Connect(Home, "Anna", 251e6);
+
+        var newcomer = Connect(Elsewhere, "Intruder", 111e6);
+
+        Assert.IsTrue(newcomer.Closed, "the newcomer was left connected and ignored");
+        Assert.IsNull(newcomer.SRSGuid);
+        Assert.IsFalse(holder.Closed, "a connected client was pushed out");
+        Assert.AreEqual(holder.Id, _clients[Me].ClientSession);
+        Assert.AreEqual("Anna", _clients[Me].Name);
+        Assert.AreEqual(251e6, Frequency);
+        Assert.AreEqual(1, _serverLines.Logs.Count(l => l.StartsWith("Warn") && l.Contains("another address")),
+            string.Join("\n", _serverLines.Logs));
+        Assert.AreEqual(1, ConnectionLines.Length, "the refused connection got into the connection log");
+
+        // whatever was already on its way from it
+        Send(newcomer, NetworkMessage.MessageType.RADIO_UPDATE, "Intruder", 111e6);
+        Assert.AreEqual(251e6, Frequency);
+
+        Send(holder, NetworkMessage.MessageType.RADIO_UPDATE, "Anna", 254e6);
+        Assert.AreEqual(254e6, Frequency);
     }
 
     [TestMethod]
