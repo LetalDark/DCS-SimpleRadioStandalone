@@ -20,7 +20,7 @@ using LogManager = NLog.LogManager;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Server;
 
-public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
+public partial class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
@@ -106,6 +106,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         _connectionLog = new ConnectionLogger(_serverSettings);
         MaxMessagesPerSecond = Limit(ServerSettingsKeys.MAX_MESSAGES_PER_SECOND);
         MaxConnections = Limit(ServerSettingsKeys.MAX_CONNECTIONS);
+        ReadDeadConnectionSetting();
 
         OptionKeepAlive = true;
         if (_serverSettings.GetServerSetting(ServerSettingsKeys.UPNP_ENABLED).BoolValue)
@@ -193,6 +194,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             }
             
             Start();
+            StartSweeping();
         }
         catch (Exception ex)
         {
@@ -1117,6 +1119,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
     public void RequestStop()
     {
         _stopping = true;
+        StopSweeping();
 
         try
         {

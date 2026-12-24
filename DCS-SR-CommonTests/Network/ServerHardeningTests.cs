@@ -72,6 +72,15 @@ public class ServerHardeningTests
 
         public Action<NetworkMessage> WhenQueued { get; set; }
 
+        /// <summary>What the system would say about TCP; null where it does not say.</summary>
+        public long? TcpSilence { get; set; }
+
+        internal override bool TryGetTcpSilence(out long milliseconds)
+        {
+            milliseconds = TcpSilence ?? 0;
+            return TcpSilence.HasValue;
+        }
+
         public FakeSession(RecordingServer server, string address) : base(server, new BannedIpList())
         {
             _server = server;
@@ -307,6 +316,88 @@ public class ServerHardeningTests
     public void TheDefaultConnectionLimitIsOnAndRoomy()
     {
         Assert.AreEqual(1000, _server.MaxConnections);
+    }
+
+    /// <summary>A client registered now; the sweep then looks <paramref name="seconds" /> later.</summary>
+    private FakeSession ClientQuietFor(int seconds, bool heardOnUdp, long? tcpSilenceSeconds, string address = Home)
+    {
+        var start = Environment.TickCount64;
+        var session = Connect(address, Me, "Anna");
+        if (heardOnUdp) _clients[Me].LastUdpHeard = start;
+        session.TcpSilence = tcpSilenceSeconds * 1000;
+        _server.Clock = () => start + seconds * 1000L + 500;
+        return session;
+    }
+
+    [TestMethod]
+    // heard on UDP before: 90 s of nothing at all
+    [DataRow(89, true, 95L, false)]
+    [DataRow(95, true, 95L, true)]
+    // the other end still acknowledges over TCP: it is there, however quiet the program is
+    [DataRow(600, true, 5L, false)]
+    // never heard on UDP: twice as long
+    [DataRow(95, false, 95L, false)]
+    [DataRow(179, false, 185L, false)]
+    [DataRow(185, false, 185L, true)]
+    [DataRow(600, false, 10L, false)]
+    // the system does not say when TCP last answered: nobody is closed by the sweep
+    [DataRow(600, true, null, false)]
+    public void OnlyAConnectionWithNothingAtAllComingFromItIsClosed(int quiet, bool heardOnUdp, long? tcp,
+        bool closed)
+    {
+        var session = ClientQuietFor(quiet, heardOnUdp, tcp);
+
+        _server.CloseDeadConnections();
+
+        Assert.AreEqual(closed, session.Closed);
+        Assert.AreEqual(!closed, _clients.ContainsKey(Me));
+    }
+
+    [TestMethod]
+    public void AUdpPingKeepsAClientWhoseTcpIsStuck()
+    {
+        var session = ClientQuietFor(600, true, 600);
+        _clients[Me].LastUdpHeard = _server.Clock() - 20_000;
+
+        _server.CloseDeadConnections();
+
+        Assert.IsFalse(session.Closed);
+    }
+
+    [TestMethod]
+    public void TheServersOwnMachineAndASweepThatIsOffCloseNobody()
+    {
+        var local = ClientQuietFor(600, true, 600, "127.0.0.1");
+        _server.CloseDeadConnections();
+        Assert.IsFalse(local.Closed);
+
+        var session = ClientQuietFor(600, true, 600);
+        _server.DeadAfterSeconds = 0;
+        _server.CloseDeadConnections();
+        Assert.IsFalse(session.Closed);
+    }
+
+    [TestMethod]
+    public void AConnectionThatNeverSaysWhoItIsIsClosed()
+    {
+        var start = Environment.TickCount64;
+        var session = new FakeSession(_server, Home);
+        _server.Clock = () => start + 80_000;
+        _server.CloseDeadConnections();
+        Assert.IsFalse(session.Closed);
+
+        // saying something is not enough
+        session.Receive("{}\n");
+        _server.Clock = () => start + 92_000;
+        _server.CloseDeadConnections();
+
+        Assert.IsTrue(session.Closed);
+    }
+
+    [TestMethod]
+    public void TheDefaultIsNinetySeconds()
+    {
+        Assert.AreEqual(90, _server.DeadAfterSeconds);
     }
 
     [TestMethod]

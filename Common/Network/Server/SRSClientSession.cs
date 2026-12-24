@@ -119,6 +119,34 @@ public class SRSClientSession : TcpSession
     /// </summary>
     internal long LastDataAt { get; set; } = Environment.TickCount64;
 
+    /// <summary>When the connection was opened (Environment.TickCount64).</summary>
+    internal long OpenedAt { get; } = Environment.TickCount64;
+
+    /// <summary>
+    ///     How long since the other end last sent anything over TCP, an empty acknowledgement included, in
+    ///     milliseconds. False where the system does not say (only Linux does here).
+    /// </summary>
+    internal virtual bool TryGetTcpSilence(out long milliseconds)
+    {
+        milliseconds = 0;
+        if (!OperatingSystem.IsLinux() || Socket == null) return false;
+
+        try
+        {
+            // struct tcp_info: tcpi_last_data_recv and tcpi_last_ack_recv are the 32 bit words at 52 and 56
+            Span<byte> info = stackalloc byte[64];
+            const int ipProtoTcp = 6, tcpInfo = 11;
+            if (Socket.GetRawSocketOption(ipProtoTcp, tcpInfo, info) < 60) return false;
+
+            milliseconds = Math.Min(BitConverter.ToUInt32(info.Slice(52, 4)), BitConverter.ToUInt32(info.Slice(56, 4)));
+            return true;
+        }
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
     public string SRSGuid { get; set; }
 
     /// <summary>The connection log's record of this session, set when the socket opens.</summary>
@@ -173,6 +201,7 @@ public class SRSClientSession : TcpSession
         _port = clientIp.Port;
 
         ConnectionLog = ((ServerSync)Server).ConnectionOpened(clientIp.Address);
+        ((ServerSync)Server).SetKeepAlive(Socket);
 
         if (_bannedIps.Contains(clientIp.Address))
         {

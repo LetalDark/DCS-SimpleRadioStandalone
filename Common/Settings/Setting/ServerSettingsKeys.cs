@@ -50,6 +50,7 @@ public enum ServerSettingsKeys
     EAM_COALITION_FROM_PASSWORD_ONLY = 41,
     MAX_MESSAGES_PER_SECOND = 42,
     MAX_CONNECTIONS = 43,
+    DEAD_CONNECTION_SECONDS = 44,
 }
 
 public class DefaultServerSettings
@@ -100,5 +101,7 @@ public class DefaultServerSettings
         { ServerSettingsKeys.MAX_MESSAGES_PER_SECOND.ToString(), "50" },
         // each open connection takes memory, whether it says anything or not. 0: no limit
         { ServerSettingsKeys.MAX_CONNECTIONS.ToString(), "1000" },
+        // a connection not heard from for this long is closed (see ServerSync.DeadConnections). 0: never; 60 at least
+        { ServerSettingsKeys.DEAD_CONNECTION_SECONDS.ToString(), "90" },
     };
 }
