@@ -24,7 +24,8 @@ internal class Program : IHandle<SRSClientStatus>
 
     public Program()
     {
-        SentrySdk.Init("https://0935ffeb7f9c46e28a420775a7f598f4@o414743.ingest.sentry.io/5315043");
+        // SC-Radio: sin telemetria; no se inicializa Sentry para no enviar informes de fallos al proyecto upstream.
+        // SentrySdk.Init("https://0935ffeb7f9c46e28a420775a7f598f4@o414743.ingest.sentry.io/5315043");
         SetupLogging();
     }
 

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Server.ConnectionLogging;
@@ -24,7 +26,10 @@ public enum ConnectionCloseReason
     /// <summary>The client closed the connection (it sent the end of the stream).</summary>
     ClientClosed,
 
-    /// <summary>The connection was cut or the client stopped answering (socket error, keep-alive, send buffer full).</summary>
+    /// <summary>
+    ///     The connection was cut or the client stopped answering (socket error, keep-alive, send buffer full, incoming
+    ///     message too long).
+    /// </summary>
     Timeout,
 
     /// <summary>The server stopped.</summary>
@@ -44,6 +49,7 @@ public sealed class ConnectionLogSession
     internal string Ip;
     internal string ClientVersion; // the one the client had in its first message, null if it sent none
     internal string Name; // last real name seen, null while the client has not sent one
+    internal string LoggedName; // the one the log has; behind Name while a RENAME is being held back
     internal DateTime OpenedUtc;
 }
 
@@ -69,11 +75,24 @@ public sealed class ConnectionLogSession
 ///     has a name. A client that leaves without ever sending one gets its CONNECT and DISCONNECT together, at the
 ///     moment it leaves, with an empty name. Sessions that never identify themselves (no GUID: a banned IP, a wrong
 ///     version, a port scan) are not logged.
+///     The daily file has no size limit, so what one address can make it grow is limited: each CONNECT (with its
+///     DISCONNECT) and each RENAME counts, <see cref="LinesAtOnce" /> at once and <see cref="LinesPerSecond" />
+///     from then on. Past that a new connection is not logged (nor its DISCONNECT), a RENAME waits for its turn,
+///     and an EVENT line says so.
 /// </summary>
 public sealed class ConnectionLogTracker
 {
     /// <summary>What SRClientBase.Name holds when the client has no name.</summary>
     public const string NoName = "---";
+
+    /// <summary>Plenty for a whole group behind one address coming back at the same time.</summary>
+    internal const int LinesAtOnce = 100;
+
+    internal const double LinesPerSecond = 0.5;
+
+    private const int MostAddresses = 4096;
+    private readonly Dictionary<string, (double Left, DateTime At)> _budgets = new();
+    private DateTime _lastLimitNotice;
 
     private readonly Func<bool> _isEnabled;
     private readonly Func<DateTime> _utcNow;
@@ -108,17 +127,25 @@ public sealed class ConnectionLogTracker
 
             if (!IsRealName(name)) return;
 
-            var previous = session.Name;
             session.Name = name;
 
             if (!session.ConnectLogged)
             {
-                if (!_isEnabled()) return;
+                if (!_isEnabled() || !MayWrite(session.Ip)) return;
                 WriteConnect(session);
             }
-            else if (previous != name && _isEnabled())
+            else if (session.LoggedName != name)
             {
-                _writeLine($"RENAME, {Field(session.Guid)}, {Field(name)}, {Field(session.Ip)}, {Field(previous)}");
+                if (!_isEnabled())
+                {
+                    session.LoggedName = name;
+                }
+                else if (MayWrite(session.Ip))
+                {
+                    _writeLine(
+                        $"RENAME, {Field(session.Guid)}, {Field(name)}, {Field(session.Ip)}, {Field(session.LoggedName)}");
+                    session.LoggedName = name;
+                }
             }
         }
     }
@@ -145,7 +172,11 @@ public sealed class ConnectionLogTracker
 
             if (!_isEnabled()) return;
 
-            if (!session.ConnectLogged) WriteConnect(session);
+            if (!session.ConnectLogged)
+            {
+                if (!MayWrite(session.Ip)) return;
+                WriteConnect(session);
+            }
 
             var seconds = (long)Math.Max(0, (_utcNow() - session.OpenedUtc).TotalSeconds);
             _writeLine(
@@ -177,9 +208,45 @@ public sealed class ConnectionLogTracker
     private void WriteConnect(ConnectionLogSession session)
     {
         session.ConnectLogged = true;
+        session.LoggedName = session.Name;
         var version = Field(session.ClientVersion);
         _writeLine($"CONNECT, {Field(session.Guid)}, {Field(session.Name)}, {Field(session.Ip)}" +
                    (version.Length > 0 ? ", " + version : ""));
+    }
+
+    /// <summary>Takes one line from what the address has left; false, and a notice, when it has none.</summary>
+    private bool MayWrite(string ip)
+    {
+        lock (_budgets)
+        {
+            var now = _utcNow();
+
+            if (_budgets.Count >= MostAddresses)
+                foreach (var idle in _budgets.Keys.Where(key => Left(_budgets[key], now) >= LinesAtOnce).ToList())
+                    _budgets.Remove(idle);
+
+            var left = _budgets.TryGetValue(ip, out var budget) ? Left(budget, now) : LinesAtOnce;
+            if (left >= 1)
+            {
+                _budgets[ip] = (left - 1, now);
+                return true;
+            }
+
+            _budgets[ip] = (left, now);
+
+            if (now - _lastLimitNotice >= TimeSpan.FromMinutes(1))
+            {
+                _lastLimitNotice = now;
+                Event($"TOO MANY CHANGES FROM {ip}: SOME LINES ARE NOT WRITTEN");
+            }
+
+            return false;
+        }
+    }
+
+    private static double Left((double Left, DateTime At) budget, DateTime now)
+    {
+        return Math.Min(LinesAtOnce, budget.Left + Math.Max(0, (now - budget.At).TotalSeconds) * LinesPerSecond);
     }
 
     private static bool IsRealName(string name)

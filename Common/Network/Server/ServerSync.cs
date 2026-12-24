@@ -36,6 +36,46 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     private readonly ServerSettingsStore _serverSettings;
 
+    // one line a minute of each kind for what a client can make happen as often as it likes
+    private readonly ConcurrentDictionary<LogKind, LogThrottle> _repeated = new();
+
+    internal void LogRepeated(LogKind kind, Action<string> log, string message)
+    {
+        _repeated.GetOrAdd(kind, _ => new LogThrottle(60_000)).Write(log, message);
+    }
+
+    /// <summary>
+    ///     Most that can wait to be sent to all clients together: the limit on each one does not bound the total, as
+    ///     there is no limit on how many connect. Past it, the ones with the most waiting are disconnected.
+    /// </summary>
+    internal const long MaxTotalQueuedBytes = 128 * 1024 * 1024;
+
+    private long _nextQueueCheck;
+
+    /// <summary>Called when data is added behind data that is still waiting; looks at the total ten times a second.</summary>
+    internal void CheckTotalQueued()
+    {
+        var now = Environment.TickCount64;
+        var next = Interlocked.Read(ref _nextQueueCheck);
+        if (now < next || Interlocked.CompareExchange(ref _nextQueueCheck, now + 100, next) != next) return;
+
+        CutSlowestClients(Sessions.Values.OfType<SRSClientSession>(), MaxTotalQueuedBytes);
+    }
+
+    internal static void CutSlowestClients(IEnumerable<SRSClientSession> sessions, long maxTotal)
+    {
+        var queues = sessions.Select(session => (session, bytes: session.QueuedBytes)).Where(q => q.bytes > 0).ToList();
+        var total = queues.Sum(q => q.bytes);
+        if (total <= maxTotal) return;
+
+        foreach (var (session, bytes) in queues.OrderByDescending(q => q.bytes))
+        {
+            session.DisconnectSlowClient();
+            total -= bytes;
+            if (total <= maxTotal) return;
+        }
+    }
+
     public ServerSync(ConcurrentDictionary<string, SRClientBase> connectedClients, BannedIpList _bannedIps,
         IEventAggregator eventAggregator) : base(IPAddress.Any,
         ServerSettingsStore.Instance.GetServerPort())
@@ -109,7 +149,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     protected override void OnError(SocketError error)
     {
-        Logger.Error($"TCP SERVER ERROR: {error} ");
+        LogRepeated(LogKind.AcceptError, Logger.Error, $"TCP SERVER ERROR: {error}");
     }
 
     public async Task StartListeningAsync()
@@ -148,10 +188,10 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     public void HandleDisconnect(SRSClientSession state)
     {
-        Logger.Info("Disconnecting Client");
-
         if (state != null && state.SRSGuid != null)
         {
+            Logger.Info("Disconnecting Client");
+
             //removed
             SRClientBase client;
             _clients.TryRemove(state.SRSGuid, out client);
@@ -172,7 +212,16 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             {
                 Logger.Info("Removed Disconnected Client " + state.SRSGuid);
 
-                HandleClientDisconnect(state, client);
+                // this runs on whichever thread closed the connection: nothing above would catch it
+                try
+                {
+                    HandleClientDisconnect(state, client);
+                }
+                catch (Exception ex)
+                {
+                    LogRepeated(LogKind.HandlingError, text => Logger.Error(ex, text),
+                        "Exception telling the others that a client has gone");
+                }
             }
 
             try
@@ -187,7 +236,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         }
         else
         {
-            Logger.Info("Removed Disconnected Unknown Client");
+            LogRepeated(LogKind.UnknownClientGone, Logger.Info, "Removed Disconnected Unknown Client");
         }
     }
 
@@ -198,9 +247,21 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         {
             Logger.Debug($"Received:  Msg - {message.MsgType} from {state.SRSGuid}");
 
+            // Everything from here on goes by the GUID in the message, and what is stored under it is removed when
+            // the session closes: a message without one (or with an absurd one) is not about anybody.
+            if (!ClientLimits.HasUsableGuid(message.Client))
+            {
+                if (message.MsgType != NetworkMessage.MessageType.PING)
+                    Logger.Debug($"Ignoring a message that names no client - {message.MsgType}");
+
+                return;
+            }
+
+            ClientLimits.Trim(message.Client);
+
             // The client version is only taken from the message itself, once, when the client is registered: what
             // a client writes about itself inside its own description is not kept.
-            if (message.Client != null) message.Client.ClientVersion = null;
+            message.Client.ClientVersion = null;
 
             if (IsGatewayMessage(message.MsgType) && !GatewayPolicy.IsLoopback(state.RemoteEndPoint?.Address))
             {
@@ -233,7 +294,11 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 message.MsgType != NetworkMessage.MessageType.GATEWAY_CLIENT_METADATA_UPDATE)
             {
                 if (!HandleConnectedClient(state, message))
-                    Logger.Info($"Invalid Client - disconnecting {state.SRSGuid}");
+                {
+                    LogRepeated(LogKind.InvalidClient, Logger.Info, $"Invalid Client - disconnecting {state.SRSGuid}");
+                    // it was not registered: nothing it asked for is done, or the others would be told about it
+                    return;
+                }
             }
 
             switch (message.MsgType)
@@ -272,13 +337,13 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                     HandleGatewayClientDisconnect(state, message.Client);
                     break;
                 default:
-                    Logger.Warn("Recevied unknown message type");
+                    LogRepeated(LogKind.UnknownType, Logger.Warn, "Recevied unknown message type");
                     break;
             }
         }
         catch (Exception ex)
         {
-            Logger.Error(ex, "Exception Handling Message " + ex.Message);
+            LogRepeated(LogKind.HandlingError, text => Logger.Error(ex, text), "Exception Handling Message " + ex.Message);
         }
 
         UpdateConnectionLog(state);
@@ -333,7 +398,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         if (client.Gateway && !GatewayPolicy.IsLoopback(state.RemoteEndPoint?.Address))
         {
             if (client.ClientGuid == null || !_clients.ContainsKey(client.ClientGuid))
-                Logger.Warn(
+                LogRepeated(LogKind.GatewayFlag, Logger.Warn,
                     $"Ignoring Gateway flag from a client that is not on this machine - IP {state.RemoteEndPoint?.Address}");
 
             client.Gateway = false;
@@ -470,20 +535,19 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         if (!_clients.ContainsKey(srClient.ClientGuid))
         {
             var clientIp = state.RemoteEndPoint;
-            if (message.Version == null)
+            if (!Version.TryParse(message.Version, out var clientVersion))
             {
-                Logger.Warn("Disconnecting Unversioned Client -  " + clientIp.Address + " " +
-                            clientIp.Port);
+                LogRepeated(LogKind.Unversioned, Logger.Warn,
+                    "Disconnecting Unversioned Client -  " + clientIp.Address + " " + clientIp.Port);
                 state.Disconnect();
                 return false;
             }
 
-            var clientVersion = Version.Parse(message.Version);
             var protocolVersion = Version.Parse(UpdaterChecker.MINIMUM_PROTOCOL_VERSION);
 
             if (clientVersion < protocolVersion)
             {
-                Logger.Warn(
+                LogRepeated(LogKind.UnsupportedVersion, Logger.Warn,
                     $"Disconnecting Unsupported  Client Version - Version {clientVersion} IP {clientIp.Address} Port {clientIp.Port}");
                 HandleVersionMismatch(state);
 
@@ -501,6 +565,14 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             state.SRSGuid = srClient.ClientGuid;
             srClient.ClientSession = state.Id;
 
+            // closed from another thread meanwhile: HandleDisconnect may have run before there was anything to remove
+            Interlocked.MemoryBarrier();
+            if (state.IsClosed)
+            {
+                _clients.TryRemove(new KeyValuePair<string, SRClientBase>(srClient.ClientGuid, srClient));
+                return false;
+            }
+
 
             _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
                 new List<SRClientBase>(_clients.Values)));
@@ -509,12 +581,13 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         return true;
     }
 
-    private static string CleanClientVersion(string sent)
+    private string CleanClientVersion(string sent)
     {
         var clean = ClientVersionInfo.Sanitize(sent);
         // only the size, never the text: it is not trusted and the log is not the place for it
         if (clean == null && !string.IsNullOrWhiteSpace(sent))
-            Logger.Warn($"Ignoring a client version that is not a version ({sent.Length} characters)");
+            LogRepeated(LogKind.ClientVersion, Logger.Warn,
+                $"Ignoring a client version that is not a version ({sent.Length} characters)");
         return clean;
     }
 
@@ -537,6 +610,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         {
             MsgType = NetworkMessage.MessageType.VERSION_MISMATCH
         };
+        if (session.Socket != null) session.Socket.SendTimeout = 1000;
         session.Send(replyMessage.Encode());
     }
 
@@ -699,7 +773,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             Version = UpdaterChecker.VERSION
         };
 
-        session.Send(replyMessage.Encode());
+        session.SendAsync(replyMessage.Encode());
 
         //send update to everyone
         var update = new NetworkMessage
@@ -758,7 +832,7 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             MsgType = NetworkMessage.MessageType.EXTERNAL_AWACS_MODE_PASSWORD
         };
 
-        session.Send(replyMessage.Encode());
+        session.SendAsync(replyMessage.Encode());
 
         var message = new NetworkMessage
         {

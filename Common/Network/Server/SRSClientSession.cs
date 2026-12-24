@@ -1,10 +1,8 @@
 ﻿using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
 using System.Diagnostics;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
@@ -21,8 +19,16 @@ public class SRSClientSession : TcpSession
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private readonly BannedIpList _bannedIps;
 
-    // Received data string.
-    private readonly StringBuilder _receiveBuffer = new();
+    /// <summary>
+    ///     Most that can wait to be sent to one client. A SYNC reply takes about 2 KB per connected client, so this is
+    ///     room for over 2000 of them; a single message larger than this still goes out when nothing else waits.
+    /// </summary>
+    internal const int MaxQueuedBytes = 5 * 1024 * 1024;
+
+    private int _cutForNotReading;
+
+    // What has been received and not yet made into messages
+    private readonly IncomingLineBuffer _receiveBuffer = new();
 
     private string _ip;
     private long _lastFullRadioSent;
@@ -31,6 +37,11 @@ public class SRSClientSession : TcpSession
     // Set once the server has decided to close this connection (see DisconnectWithNotice): nothing the client sends
     // from then on is processed.
     private volatile bool _closing;
+
+    // Set when the connection has closed, before what the server keeps of it is removed
+    private volatile bool _closed;
+
+    internal bool IsClosed => _closed;
 
     public ConcurrentDictionary<string, string> GatewayClients { get; set; } = new();
 
@@ -136,7 +147,8 @@ public class SRSClientSession : TcpSession
 
         if (_bannedIps.Contains(clientIp.Address))
         {
-            Logger.Warn("Disconnecting Banned Client -  " + clientIp.Address + " " + clientIp.Port);
+            ((ServerSync)Server).LogRepeated(LogKind.BannedClient, Logger.Warn,
+                "Disconnecting Banned Client -  " + clientIp.Address + " " + clientIp.Port);
 
             DisconnectWithNotice(NetworkMessage.DisconnectReasonCode.BANNED_ON_CONNECT, true);
         }
@@ -179,7 +191,8 @@ public class SRSClientSession : TcpSession
         }
         catch (Exception ex)
         {
-            Logger.Warn(ex, "Unable to send the disconnect notice");
+            ((ServerSync)Server).LogRepeated(LogKind.NoticeError, text => Logger.Warn(ex, text),
+                "Unable to send the disconnect notice");
         }
 
         if (waitForClient)
@@ -218,15 +231,51 @@ public class SRSClientSession : TcpSession
         Disconnect();
     }
 
-    protected override void OnSent(long sent, long pending)
+    /// <summary>What waits to be sent to this client.</summary>
+    internal virtual long QueuedBytes => BytesPending + BytesSending;
+
+    /// <summary>
+    ///     A client that does not read lets what is sent to it pile up, so the queue has a limit, for each client and
+    ///     for all of them together (ServerSync). It is looked at before adding to it.
+    /// </summary>
+    public override bool SendAsync(byte[] buffer, long offset, long size)
     {
-        // Disconnect slow client with 50MB send buffer
-        if (pending > 5e+7)
+        if (_cutForNotReading != 0) return false;
+
+        var queued = QueuedBytes;
+        if (queued > 0)
         {
-            Logger.Error("Disconnecting - pending is too large");
-            SetCloseReason(ConnectionCloseReason.Timeout);
-            Disconnect();
+            if (queued + size > MaxQueuedBytes)
+            {
+                DisconnectSlowClient();
+                return false;
+            }
+
+            ((ServerSync)Server).CheckTotalQueued();
         }
+
+        return Enqueue(buffer, offset, size);
+    }
+
+    /// <summary>Puts the data in the queue. Virtual so the tests can see the limits without a socket.</summary>
+    protected virtual bool Enqueue(byte[] buffer, long offset, long size)
+    {
+        return base.SendAsync(buffer, offset, size);
+    }
+
+    /// <summary>
+    ///     Closes the connection of a client that is not reading. Done on another thread: the caller may be going
+    ///     through all the sessions, and closing one sends to all the others.
+    /// </summary>
+    internal void DisconnectSlowClient()
+    {
+        if (Interlocked.Exchange(ref _cutForNotReading, 1) != 0) return;
+
+        _closing = true;
+        SetCloseReason(ConnectionCloseReason.Timeout);
+        ((ServerSync)Server).LogRepeated(LogKind.SlowClient, Logger.Warn,
+            $"Disconnecting client: too much waiting to be sent to it - IP {_ip}");
+        ThreadPool.UnsafeQueueUserWorkItem(session => session.Disconnect(), this, false);
     }
 
     protected override void OnDisconnected()
@@ -238,72 +287,80 @@ public class SRSClientSession : TcpSession
             ClientIP = $"{_ip}:{_port}"
         });
 
-        _receiveBuffer.Clear();
+        _closed = true;
+        _receiveBuffer.Reset();
         ((ServerSync)Server).HandleDisconnect(this);
     }
 
-    private List<NetworkMessage> GetNetworkMessage()
+    /// <summary>The message in a line, or null if there is none (not JSON, or the JSON "null").</summary>
+    private static NetworkMessage GetNetworkMessage(string line)
     {
-        var messages = new List<NetworkMessage>();
-        //search for a \n, extract up to that \n and then remove from buffer
-        var content = _receiveBuffer.ToString();
-        while (content.Length > 2 && content.Contains("\n"))
+        line = line.Trim();
+        if (line.Length == 0) return null;
+
+        try
         {
-            //extract message
-            var message = content.Substring(0, content.IndexOf("\n", StringComparison.Ordinal) + 1);
-
-            //now clear from buffer
-            _receiveBuffer.Remove(0, message.Length);
-
-            try
-            {
-                var networkMessage = NetworkMessage.Decode(message.Trim());
-                //trim the received part
-                messages.Add(networkMessage);
-            }
-            catch (Exception ex)
-            {
-                // Can be extremely noisy, use only for debugging!
-                // We conditionally check the trace to avoid building a string with a potentially really long message.
-                if (Logger.IsTraceEnabled)
-                {
-                    Logger.Trace(ex, $"Unable to process JSON: \n {message}");
-                }
-                
-            }
-
-
-            //load in next part
-            content = _receiveBuffer.ToString();
+            return NetworkMessage.Decode(line);
         }
+        catch (Exception ex)
+        {
+            // Can be extremely noisy, use only for debugging!
+            // We conditionally check the trace to avoid building a string with a potentially really long message.
+            if (Logger.IsTraceEnabled)
+            {
+                Logger.Trace(ex, $"Unable to process JSON: \n {line}");
+            }
 
-        return messages;
+            return null;
+        }
     }
 
     protected override void OnReceived(byte[] buffer, long offset, long size)
     {
         if (_closing) return;
 
-        _receiveBuffer.Append(Encoding.UTF8.GetString(buffer, (int)offset, (int)size));
-
         LastMessageReceived = DateTime.Now.Ticks;
 
-        foreach (var s in GetNetworkMessage())
-        {
-            // (the gateway entities this session carries are noted by ServerSync, once it knows the message is allowed)
-            ((ServerSync)Server).HandleMessage(this, s);
-        }
-           
+        if (!_receiveBuffer.TryRead(buffer.AsSpan((int)offset, (int)size), HandleLine))
+            DisconnectOversizedMessage();
+    }
+
+    /// <summary>One message at a time; false once the connection is being closed.</summary>
+    private bool HandleLine(string line)
+    {
+        // (the gateway entities this session carries are noted by ServerSync, once it knows the message is allowed)
+        var message = GetNetworkMessage(line);
+        if (message != null) ((ServerSync)Server).HandleMessage(this, message);
+
+        return !_closing && !_closed;
+    }
+
+    /// <summary>
+    ///     A line longer than the server accepts: nothing more is read from this client and the connection is closed.
+    ///     The warning has nothing the client sent in it.
+    /// </summary>
+    private void DisconnectOversizedMessage()
+    {
+        _closing = true;
+        _receiveBuffer.Reset();
+
+        ((ServerSync)Server).LogRepeated(LogKind.OversizedMessage, Logger.Warn,
+            $"Disconnecting client: message longer than {IncomingLineBuffer.MaxLineBytes} bytes - IP {_ip}");
+
+        // the same reason as a client that is cut off because too much is waiting to be sent to it
+        SetCloseReason(ConnectionCloseReason.Timeout);
+        Disconnect();
     }
 
     protected override void OnTrySendException(Exception ex)
     {
-        Logger.Error(ex, "Caught Client Session Exception");
+        ((ServerSync)Server).LogRepeated(LogKind.SendError, text => Logger.Error(ex, text),
+            "Caught Client Session Exception");
     }
 
     protected override void OnError(SocketError error)
     {
-        Logger.Error($"Caught Socket Error: {error}");
+        ((ServerSync)Server).LogRepeated(LogKind.SocketError, Logger.Error, $"Caught Socket Error: {error}");
     }
 
     /**
