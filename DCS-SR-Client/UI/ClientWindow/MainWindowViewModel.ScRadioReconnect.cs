@@ -100,10 +100,23 @@ public partial class MainWindowViewModel : IHandle<EAMConnectRequestMessage>, IH
         }
 
         if (IsConnected) return;
-        _scRadioConnectAddress = ServerAddress;
+        _scRadioConnectAddress = ScRadioAddressToConnect;
         _scRadioSettingsReceived = false;
         _scRadioTcpReached = false;
         _scRadioSessionReady = false;
+    }
+
+    // Un intento va a la direccion del corte sin tocar la caja de Ajustes (ni el ultimo servidor guardado): en ella
+    // puede haber ya otro elegido.
+    private string ScRadioAddressToConnect => _scRadioAutoAttempt ? _scRadioReconnectTarget.Address : ServerAddress;
+
+    // Se elige otro servidor mientras se reconecta: el anterior ya no se quiere (ni su intento en curso).
+    private void ScRadioReconnectOnAddressChosen(string address)
+    {
+        if (!ScRadioReconnecting || ScRadioSameAddress(address, _scRadioReconnectTarget.Address)) return;
+
+        if (_scRadioAutoAttempt && IsConnected) Stop(); // con el intento aun marcado, para que no pite
+        ScRadioReconnectCancel(ScRadioReconnectStop.UserAction);
     }
 
     // El servidor contesta al SYNC con sus ajustes: es cuando la conexion esta aceptada.
@@ -215,8 +228,7 @@ public partial class MainWindowViewModel : IHandle<EAMConnectRequestMessage>, IH
                 ClientStateSingleton.Instance.ScRadioRenewGuid();
             }
 
-            _vm.ServerAddress = _address;
-            _vm._scRadioAutoConnectCall = true;
+            _vm._scRadioAutoConnectCall = true; // la direccion la pone ScRadioAddressToConnect
             await _vm.ConnectAsync();
         }
 

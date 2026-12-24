@@ -286,6 +286,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
             {
                 _globalSettings.SetClientSetting(GlobalSettingsKeys.LastServer, value);
                 NotifyPropertyChanged();
+                ScRadioReconnectOnAddressChosen(value); // SC-Radio
             }
         }
     }
@@ -551,8 +552,11 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
         {
             ConnectIsEnabled = false;
             //stop preview
-            _audioPreview?.StopEncoding();
-            _audioPreview = null;
+            if (!_scRadioAutoAttempt) // SC-Radio: un intento de reconexion no corta la prueba de audio de Ajustes
+            {
+                _audioPreview?.StopEncoding();
+                _audioPreview = null;
+            }
             // SC-Radio: PreviewText ya no depende de IsConnected, hay que avisar a mano
             NotifyPropertyChanged(nameof(PreviewText));
             NotifyPropertyChanged(nameof(AudioSettingsEnabled));
@@ -648,7 +652,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     private string GetAddressFromTextBox()
     {
-        var addr = ServerAddress.Trim();
+        var addr = ScRadioAddressToConnect.Trim(); // SC-Radio
 
         if (addr.Contains(":")) return addr.Split(':')[0];
 
@@ -657,7 +661,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     private int GetPortFromTextBox()
     {
-        var addr = ServerAddress.Trim();
+        var addr = ScRadioAddressToConnect.Trim(); // SC-Radio
 
         if (addr.Contains(":"))
         {

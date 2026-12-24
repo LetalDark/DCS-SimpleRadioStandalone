@@ -97,6 +97,26 @@ public class ScRadioReconnectClientTests
     }
 
     [TestMethod]
+    public void AnAutomaticAttemptLeavesTheAudioPreviewAndTheAddressBoxAsTheyAre()
+    {
+        var viewModel = Read("DCS-SR-Client/UI/ClientWindow/MainWindowViewModel.cs");
+        var connect = Between(viewModel, "public async Task ConnectAsync()", "private void Stop(");
+        var preview = Between(connect, "if (!_scRadioAutoAttempt)", "IsConnected = true;");
+        StringAssert.Contains(preview, "_audioPreview?.StopEncoding();");
+        Assert.AreEqual(1, Regex.Matches(connect, @"_audioPreview\?\.StopEncoding").Count);
+        // host and port come from the address of the lost connection, not from the box
+        Assert.AreEqual(2, Regex.Matches(viewModel, @"var addr = ScRadioAddressToConnect\.Trim\(\);").Count);
+
+        var glue = Read("DCS-SR-Client/UI/ClientWindow/MainWindowViewModel.ScRadioReconnect.cs");
+        Assert.IsFalse(glue.Contains("ServerAddress ="), "an attempt writes the address box");
+        // choosing another server while reconnecting ends it
+        StringAssert.Contains(viewModel, "ScRadioReconnectOnAddressChosen(value);");
+        var chosen = Between(glue, "private void ScRadioReconnectOnAddressChosen(", "\n    }");
+        StringAssert.Contains(chosen, "ScRadioSameAddress(address, _scRadioReconnectTarget.Address)");
+        StringAssert.Contains(chosen, "ScRadioReconnectCancel(ScRadioReconnectStop.UserAction);");
+    }
+
+    [TestMethod]
     public void AnAutomaticAttemptLeavesTheMicrophoneMuteAsItIs()
     {
         var audio = Read("DCS-SR-Client/Audio/Managers/AudioManager.cs");
