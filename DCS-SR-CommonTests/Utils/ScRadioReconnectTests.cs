@@ -17,6 +17,8 @@ public class ScRadioReconnectTests
     {
         public readonly List<double> Waits = new();
         public readonly List<bool> Attempts = new(); // newGuid de cada intento
+        public readonly List<double> At = new(); // segundos desde el corte al salir cada intento
+        public DateTime LostAt;
         public DateTime Now = new(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         public double Random;
         private TaskCompletionSource _wait;
@@ -42,6 +44,7 @@ public class ScRadioReconnectTests
         private Task<ScRadioReconnectResult> Attempt(bool newGuid, CancellationToken token)
         {
             Attempts.Add(newGuid);
+            At.Add(Math.Round((Now - LostAt).TotalSeconds, 3));
             AttemptToken = token;
             _attempt = new TaskCompletionSource<ScRadioReconnectResult>();
             return _attempt.Task;
@@ -60,9 +63,10 @@ public class ScRadioReconnectTests
             _attempt.SetResult(result);
         }
 
-        public void Cycle(ScRadioReconnectResult result)
+        public void Cycle(ScRadioReconnectResult result, double seconds = 0)
         {
             Elapse();
+            Now += TimeSpan.FromSeconds(seconds); // lo que dura el intento
             Finish(result);
         }
     }
@@ -72,6 +76,7 @@ public class ScRadioReconnectTests
         var reconnect = clock.Create();
         reconnect.SessionStarted();
         clock.Now += TimeSpan.FromSeconds(sessionSeconds);
+        clock.LostAt = clock.Now;
         Assert.IsTrue(reconnect.Lost());
         return reconnect;
     }
@@ -246,14 +251,145 @@ public class ScRadioReconnectTests
     }
 
     [TestMethod]
-    public void Two_refusals_in_a_row_ask_for_a_new_guid_once()
+    public void Continued_refusals_retry_at_47_and_renew_the_guid_once_after_a_minute()
     {
         var clock = new Clock();
         Dropped(clock);
 
-        for (var i = 0; i < 6; i++) clock.Cycle(ScRadioReconnectResult.Refused);
+        for (var i = 0; i < 8; i++) clock.Cycle(ScRadioReconnectResult.Refused);
 
-        CollectionAssert.AreEqual(new[] { false, false, true, false, false, false }, clock.Attempts);
+        CollectionAssert.AreEqual(new double[] { 2, 7, 17, 37, 47, 77, 107, 137 }, clock.At);
+        CollectionAssert.AreEqual(new[] { false, false, false, false, false, true, false, false }, clock.Attempts);
+    }
+
+    [TestMethod]
+    public void With_the_most_jitter_the_early_retry_is_at_50()
+    {
+        var clock = new Clock { Random = 0.999999 };
+        Dropped(clock);
+
+        for (var i = 0; i < 7; i++) clock.Cycle(ScRadioReconnectResult.Refused);
+
+        CollectionAssert.AreEqual(new double[] { 2.4, 8.4, 20.4, 44.4, 50, 86, 122 }, clock.At);
+        CollectionAssert.AreEqual(new[] { false, false, false, false, false, true, false }, clock.Attempts);
+    }
+
+    // El servidor cambia la conexion vieja por la que llega de otra IP cuando la vieja lleva 45 s callada.
+    [TestMethod]
+    [DataRow(0.0)]
+    [DataRow(0.5)]
+    [DataRow(0.999999)]
+    public void A_network_that_comes_back_at_once_from_another_address_gets_in_at_47_to_50(double random)
+    {
+        var clock = new Clock { Random = random };
+        var reconnect = Dropped(clock);
+
+        while (reconnect.IsActive && clock.At.Count < 10)
+        {
+            clock.Elapse();
+            clock.Finish(clock.At[^1] >= 45 ? ScRadioReconnectResult.Connected : ScRadioReconnectResult.Refused);
+        }
+
+        Assert.IsFalse(reconnect.IsActive);
+        Assert.AreEqual(5, clock.At.Count);
+        Assert.IsTrue(clock.At[^1] is >= 47 and <= 50, $"entro a los {clock.At[^1]} s");
+        Assert.IsFalse(clock.Attempts.Any(newGuid => newGuid));
+    }
+
+    [TestMethod]
+    public void Any_jitter_keeps_the_early_retry_without_fast_loops_or_an_early_new_guid()
+    {
+        var random = new Random(1);
+        for (var run = 0; run < 500; run++)
+        {
+            var clock = new Clock();
+            Dropped(clock);
+
+            for (var i = 0; i < 8; i++)
+            {
+                clock.Random = random.NextDouble();
+                clock.Cycle(ScRadioReconnectResult.Refused, random.NextDouble() / 2);
+            }
+
+            Assert.IsTrue(clock.At.Any(at => at is >= 45 and <= 50.001), $"vuelta {run}: {string.Join(' ', clock.At)}");
+            Assert.IsTrue(clock.Waits.All(wait => wait >= 2), $"vuelta {run}: {string.Join(' ', clock.Waits)}");
+            Assert.AreEqual(1, clock.Attempts.Count(newGuid => newGuid), $"vuelta {run}");
+            Assert.IsTrue(clock.At[clock.Attempts.IndexOf(true)] >= 60, $"vuelta {run}");
+        }
+    }
+
+    [TestMethod]
+    public void A_server_that_never_answers_still_gets_the_early_retry_2_seconds_later()
+    {
+        var clock = new Clock();
+        Dropped(clock);
+
+        for (var i = 0; i < 5; i++) clock.Cycle(ScRadioReconnectResult.Refused, 10);
+
+        // el cuarto salio a los 37 y acabo a los 47: el siguiente no sale pegado, sino 2 s despues
+        CollectionAssert.AreEqual(new double[] { 2, 17, 37, 49, 89 }, clock.At);
+        CollectionAssert.AreEqual(new[] { false, false, false, false, true }, clock.Attempts);
+    }
+
+    [TestMethod]
+    public void A_single_refusal_at_37_is_enough_for_the_early_retry()
+    {
+        var clock = new Clock();
+        Dropped(clock);
+
+        for (var i = 0; i < 3; i++) clock.Cycle(ScRadioReconnectResult.Unreachable);
+        clock.Cycle(ScRadioReconnectResult.Refused);
+        clock.Cycle(ScRadioReconnectResult.Unreachable);
+        clock.Cycle(ScRadioReconnectResult.Unreachable);
+
+        CollectionAssert.AreEqual(new double[] { 2, 7, 17, 37, 47, 77 }, clock.At);
+    }
+
+    [TestMethod]
+    public void Without_refusals_or_with_late_ones_the_steps_do_not_change()
+    {
+        var clock = new Clock();
+        Dropped(clock);
+
+        for (var i = 0; i < 4; i++) clock.Cycle(ScRadioReconnectResult.Unreachable);
+        for (var i = 0; i < 3; i++) clock.Cycle(ScRadioReconnectResult.Refused);
+
+        CollectionAssert.AreEqual(new double[] { 2, 7, 17, 37, 67, 97, 127 }, clock.At);
+        CollectionAssert.AreEqual(new[] { false, false, false, false, false, false, true }, clock.Attempts);
+    }
+
+    [TestMethod]
+    public void A_drop_right_after_getting_back_in_counts_from_that_drop()
+    {
+        var clock = new Clock();
+        var reconnect = Dropped(clock);
+        for (var i = 0; i < 5; i++) clock.Cycle(ScRadioReconnectResult.Refused);
+
+        // entra a los 77 s y se cae antes de que el intento acabe
+        clock.Elapse();
+        clock.LostAt = clock.Now;
+        reconnect.Lost();
+        clock.Finish(ScRadioReconnectResult.Connected);
+        clock.At.Clear();
+        clock.Attempts.Clear();
+
+        for (var i = 0; i < 3; i++) clock.Cycle(ScRadioReconnectResult.Refused);
+
+        CollectionAssert.AreEqual(new double[] { 30, 47, 77 }, clock.At);
+        Assert.IsFalse(clock.Attempts.Any(newGuid => newGuid), "ya se renovo una vez en esta reconexion");
+    }
+
+    [TestMethod]
+    public void Setting_the_clock_back_does_not_stretch_a_wait()
+    {
+        var clock = new Clock();
+        Dropped(clock);
+        clock.Cycle(ScRadioReconnectResult.Refused);
+
+        clock.Now -= TimeSpan.FromHours(1);
+        for (var i = 0; i < 4; i++) clock.Cycle(ScRadioReconnectResult.Refused);
+
+        CollectionAssert.AreEqual(new double[] { 2, 5, 10, 20, 30, 30 }, clock.Waits);
     }
 
     [TestMethod]
@@ -262,13 +398,15 @@ public class ScRadioReconnectTests
         var clock = new Clock();
         Dropped(clock);
 
-        foreach (var result in new[]
-                 {
-                     ScRadioReconnectResult.Refused, ScRadioReconnectResult.Unreachable, ScRadioReconnectResult.Refused,
-                     ScRadioReconnectResult.NotReady, ScRadioReconnectResult.Refused, ScRadioReconnectResult.Unreachable
-                 })
-            clock.Cycle(result);
+        for (var i = 0; i < 3; i++)
+        {
+            clock.Cycle(ScRadioReconnectResult.Refused);
+            clock.Cycle(ScRadioReconnectResult.Unreachable);
+            clock.Cycle(ScRadioReconnectResult.Refused);
+            clock.Cycle(ScRadioReconnectResult.NotReady);
+        }
 
+        Assert.IsTrue(clock.At[^1] > 120);
         Assert.IsFalse(clock.Attempts.Any(newGuid => newGuid));
     }
 
@@ -278,13 +416,15 @@ public class ScRadioReconnectTests
         var clock = new Clock();
         Dropped(clock);
 
+        for (var i = 0; i < 4; i++) clock.Cycle(ScRadioReconnectResult.Unreachable);
         clock.Cycle(ScRadioReconnectResult.Refused);
         clock.Cycle(ScRadioReconnectResult.Refused);
         clock.Cycle(ScRadioReconnectResult.Unreachable);
         clock.Cycle(ScRadioReconnectResult.Refused);
         clock.Cycle(ScRadioReconnectResult.Refused);
 
-        CollectionAssert.AreEqual(new[] { false, false, true, true, false }, clock.Attempts);
+        CollectionAssert.AreEqual(new[] { false, false, false, false, false, false, true, true, false },
+            clock.Attempts);
     }
 
     [TestMethod]
