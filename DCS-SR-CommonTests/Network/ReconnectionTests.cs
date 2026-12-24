@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Text;
+using System.Threading.Tasks;
 using Caliburn.Micro;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Helpers;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models;
@@ -20,8 +23,8 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Tests.Network;
 
 /// <summary>
 ///     A client that lost its connection and comes back while the server still holds the old one (it has not noticed
-///     that it is dead). From the same address the new connection takes the old one's place; from another address the
-///     newcomer is turned away, so nobody can push a connected client out.
+///     that it is dead). From the same address the new connection takes the old one's place; from another address it
+///     does only once the old one has gone silent, so nobody can push a connected client out.
 ///     No sockets: the real ServerSync, with sessions that stand in for connections.
 /// </summary>
 [TestClass]
@@ -38,7 +41,7 @@ public class ReconnectionTests
     private MemoryTarget _connectionLines;
     private MemoryTarget _serverLines;
     private ConcurrentDictionary<string, SRClientBase> _clients;
-    private ServerSync _server;
+    private RecordingServer _server;
 
     [TestInitialize]
     public void Setup()
@@ -63,7 +66,7 @@ public class ReconnectionTests
         NLog.LogManager.Configuration = logging;
 
         _clients = new ConcurrentDictionary<string, SRClientBase>();
-        _server = new ServerSync(_clients, new BannedIpList(), new EventAggregator());
+        _server = new RecordingServer(_clients);
     }
 
     [TestCleanup]
@@ -89,6 +92,18 @@ public class ReconnectionTests
 
         public bool Closed { get; private set; }
 
+        /// <summary>Another thread closes the connection right after its address has been read this many times.</summary>
+        public int DiesAfterAddressReads { get; set; }
+
+        /// <summary>Another thread closes the connection while something is being sent to it.</summary>
+        public bool DiesOnSend { get; set; }
+
+        protected override bool Enqueue(byte[] buffer, long offset, long size)
+        {
+            if (DiesOnSend) Disconnect();
+            return true;
+        }
+
         public FakeSession(ServerSync server, string address) : base(server, new BannedIpList())
         {
             _server = server;
@@ -97,7 +112,17 @@ public class ReconnectionTests
             server.RegisterSession(this);
         }
 
-        public override IPEndPoint RemoteEndPoint => _remote;
+        public override IPEndPoint RemoteEndPoint
+        {
+            get
+            {
+                // as a real socket once it is closed
+                ObjectDisposedException.ThrowIf(Closed, this);
+
+                if (DiesAfterAddressReads > 0 && --DiesAfterAddressReads == 0) Disconnect();
+                return _remote;
+            }
+        }
 
         public override bool Disconnect()
         {
@@ -107,6 +132,45 @@ public class ReconnectionTests
             OnDisconnected();
             _server.UnregisterSession(Id);
             return true;
+        }
+    }
+
+    /// <summary>The real server, keeping what it would send to the others.</summary>
+    private sealed class RecordingServer : ServerSync
+    {
+        /// <summary>Every broadcast as (message, the session left out).</summary>
+        public readonly List<(NetworkMessage Message, Guid Except)> Sent = new();
+
+        public Action<NetworkMessage> WhenSending { get; set; }
+
+        public RecordingServer(ConcurrentDictionary<string, SRClientBase> clients)
+            : base(clients, new BannedIpList(), new EventAggregator())
+        {
+        }
+
+        public override bool Multicast(string text)
+        {
+            Keep(text, Guid.Empty);
+            return true;
+        }
+
+        public override bool MulticastAllExeceptOne(string text, Guid guid)
+        {
+            Keep(text, guid);
+            return true;
+        }
+
+        private void Keep(string text, Guid except)
+        {
+            var message = NetworkMessage.Decode(text.Trim());
+            Sent.Add((message, except));
+            WhenSending?.Invoke(message);
+        }
+
+        public string[] About(string guid)
+        {
+            return Sent.Where(s => s.Message.Client?.ClientGuid == guid)
+                .Select(s => s.Message.MsgType.ToString()).ToArray();
         }
     }
 
@@ -257,6 +321,200 @@ public class ReconnectionTests
 
         Send(holder, NetworkMessage.MessageType.RADIO_UPDATE, "Anna", 254e6);
         Assert.AreEqual(254e6, Frequency);
+    }
+
+    /// <summary>The 22-byte UDP packet a client sends every 15 seconds, from the given address.</summary>
+    private bool Ping(string address, int port = 40000)
+    {
+        var router = new UDPVoiceRouter(_clients, new EventAggregator());
+        return router.HandlePing(Encoding.ASCII.GetBytes(Me), new IPEndPoint(IPAddress.Parse(address), port));
+    }
+
+    private void Later(int milliseconds)
+    {
+        _server.Clock = () => Environment.TickCount64 + milliseconds;
+    }
+
+    [TestMethod]
+    public void FromAnotherAddressTheNewConnectionTakesThePlaceOfASilentOne()
+    {
+        var old = Connect(Home, "Anna", 251e6);
+        Assert.IsTrue(Ping(Home));
+        _clients[Me].Muted = true;
+
+        Later(ServerSync.SilentAfterMs + 1000);
+        var moved = Connect(Elsewhere, "Anna", 252e6);
+
+        Assert.IsTrue(old.Closed, "the silent connection was left open");
+        Assert.IsFalse(moved.Closed);
+        Assert.AreEqual(moved.Id, _clients[Me].ClientSession);
+        Assert.AreEqual(Me, moved.SRSGuid);
+        Assert.AreEqual(IPAddress.Parse(Elsewhere), _clients[Me].ConnectionAddress);
+        Assert.IsNull(_clients[Me].VoipPort, "voice would still go to the address the client has left");
+        Assert.IsTrue(_clients[Me].Muted, "coming back lifted a mute");
+        Assert.AreEqual(252e6, Frequency);
+
+        Assert.IsTrue(Ping(Elsewhere, 40001));
+        Assert.AreEqual(IPAddress.Parse(Elsewhere), _clients[Me].VoipPort.Address);
+        Assert.IsFalse(Ping(Home), "a packet from the old address still counted");
+        Send(moved, NetworkMessage.MessageType.RADIO_UPDATE, "Anna", 253e6);
+        Assert.AreEqual(253e6, Frequency);
+
+        var lines = ConnectionLines;
+        CollectionAssert.AreEqual(new[] { "CONNECT", "DISCONNECT", "CONNECT" },
+            lines.Select(l => l.Split(", ")[0]).ToArray(), string.Join("\n", lines));
+        StringAssert.Contains(lines[1], Home);
+        StringAssert.EndsWith(lines[1], ", timeout");
+        StringAssert.Contains(lines[2], Elsewhere);
+    }
+
+    [TestMethod]
+    public void FromAnotherAddressAConnectionHeardOnUdpLatelyKeepsItsPlace()
+    {
+        var holder = Connect(Home, "Anna", 251e6);
+        Assert.IsTrue(Ping(Home));
+
+        Later(ServerSync.SilentAfterMs - 1000);
+        var newcomer = Connect(Elsewhere, "Intruder", 111e6);
+
+        Assert.IsTrue(newcomer.Closed);
+        Assert.IsFalse(holder.Closed, "a connected client was pushed out");
+        Assert.AreEqual(holder.Id, _clients[Me].ClientSession);
+        Assert.AreEqual(251e6, Frequency);
+    }
+
+    [TestMethod]
+    public void VoiceCountsAsHearingTheClientToo()
+    {
+        Connect(Home, "Anna", 251e6);
+        var router = new UDPVoiceRouter(_clients, new EventAggregator());
+        var packet = new byte[60];
+        Encoding.ASCII.GetBytes(Me).CopyTo(packet, packet.Length - 22);
+
+        router.ResolveSender(new PendingPacket
+        {
+            RawBytes = packet, ReceivedFrom = new IPEndPoint(IPAddress.Parse(Elsewhere), 40000)
+        });
+        Assert.AreEqual(0, _clients[Me].LastUdpHeard, "a packet from somewhere else counted");
+
+        router.ResolveSender(new PendingPacket
+        {
+            RawBytes = packet, ReceivedFrom = new IPEndPoint(IPAddress.Parse(Home), 40000)
+        });
+        Assert.AreNotEqual(0, _clients[Me].LastUdpHeard);
+    }
+
+    [TestMethod]
+    public void FromAnotherAddressAClientNeverHeardOnUdpKeepsItsPlace()
+    {
+        var holder = Connect(Home, "Anna", 251e6);
+
+        Later(3_600_000);
+        var newcomer = Connect(Elsewhere, "Intruder", 111e6);
+
+        Assert.IsTrue(newcomer.Closed);
+        Assert.IsFalse(holder.Closed);
+        Assert.AreEqual(holder.Id, _clients[Me].ClientSession);
+    }
+
+    [TestMethod]
+    public void FromAnotherAddressAClientThatStillTalksOverTcpKeepsItsPlace()
+    {
+        var holder = Connect(Home, "Anna", 251e6);
+        Assert.IsTrue(Ping(Home));
+
+        // its UDP has stopped arriving, but it sent something a second ago
+        Later(ServerSync.SilentAfterMs + 1000);
+        holder.LastDataAt = _server.Clock() - 1000;
+        var newcomer = Connect(Elsewhere, "Intruder", 111e6);
+
+        Assert.IsTrue(newcomer.Closed);
+        Assert.IsFalse(holder.Closed, "a connected client was pushed out");
+        Assert.AreEqual(holder.Id, _clients[Me].ClientSession);
+    }
+
+    [TestMethod]
+    public void AnOlderConnectionFromAnotherAddressDoesNotTakeASilentOnesPlace()
+    {
+        var late = new FakeSession(_server, Elsewhere);
+        var current = Connect(Home, "Anna", 252e6);
+        Assert.IsTrue(Ping(Home));
+
+        Later(ServerSync.SilentAfterMs + 1000);
+        Send(late, NetworkMessage.MessageType.SYNC, "Stale", 111e6);
+
+        Assert.IsTrue(late.Closed);
+        Assert.IsFalse(current.Closed);
+        Assert.AreEqual(current.Id, _clients[Me].ClientSession);
+    }
+
+    /// <summary>
+    ///     The new connection is closed by another thread while it is taking the old one's place. Whatever the moment,
+    ///     there is no client left that nobody holds: either the old one stays as it was, or it is gone for everybody.
+    /// </summary>
+    [TestMethod]
+    [DataRow(1, DisplayName = "while its version is checked")]
+    [DataRow(2, DisplayName = "before it is registered")]
+    public void ANewConnectionThatDiesWhileReplacingLeavesNobodyBehind(int reads)
+    {
+        var old = Connect(Home, "Anna", 251e6);
+        _server.Sent.Clear();
+
+        var dying = new FakeSession(_server, Home) { DiesAfterAddressReads = reads };
+        Send(dying, NetworkMessage.MessageType.SYNC, "Anna", 252e6);
+
+        Assert.IsTrue(dying.Closed);
+        if (_clients.TryGetValue(Me, out var left))
+        {
+            // nothing was touched: the old connection goes on as before
+            Assert.AreEqual(old.Id, left.ClientSession);
+            Assert.IsFalse(old.Closed);
+            CollectionAssert.AreEqual(Array.Empty<string>(), _server.About(Me));
+        }
+        else
+        {
+            Assert.IsTrue(old.Closed, "the old connection was left open with no entry");
+            CollectionAssert.AreEqual(new[] { "CLIENT_DISCONNECT" }, _server.About(Me));
+            Assert.AreEqual(dying.Id, _server.Sent.Single().Except);
+        }
+
+        Assert.AreEqual(reads == 2, old.Closed, "the case this row is for did not happen");
+    }
+
+    [TestMethod]
+    public void ARegistrationWaitsUntilTheOthersHaveBeenToldThatAClientHasGone()
+    {
+        var old = Connect(Home, "Anna", 251e6);
+        Task<FakeSession> back = null;
+        var overtook = false;
+        _server.WhenSending = message =>
+        {
+            if (message.MsgType != NetworkMessage.MessageType.CLIENT_DISCONNECT || back != null) return;
+
+            // the client is back on another thread while the notice is being sent
+            back = Task.Run(() => Connect(Home, "Anna", 252e6));
+            overtook = back.Wait(500);
+        };
+
+        old.Disconnect();
+
+        Assert.IsNotNull(back, "nobody was told");
+        Assert.IsFalse(overtook, "the new connection got in before the notice had been sent");
+        Assert.IsTrue(back.Wait(10_000));
+        Assert.AreEqual(back.Result.Id, _clients[Me].ClientSession);
+        CollectionAssert.AreEqual(new[] { "RADIO_UPDATE", "CLIENT_DISCONNECT", "RADIO_UPDATE" }, _server.About(Me));
+    }
+
+    [TestMethod]
+    public void AConnectionThatClosesWhileItIsAnsweredIsNotAnnouncedAfterwards()
+    {
+        var session = new FakeSession(_server, Home) { DiesOnSend = true };
+
+        Send(session, NetworkMessage.MessageType.SYNC, "Anna", 251e6);
+
+        Assert.IsTrue(session.Closed);
+        Assert.IsFalse(_clients.ContainsKey(Me));
+        CollectionAssert.AreEqual(new[] { "CLIENT_DISCONNECT" }, _server.About(Me));
     }
 
     [TestMethod]

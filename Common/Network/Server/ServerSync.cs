@@ -30,6 +30,15 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     // one session at a time decides who holds a GUID
     private readonly object _registrationLock = new();
+
+    /// <summary>
+    ///     How long a connection has to be silent before the same client, coming back from another address, takes its
+    ///     place. A client sends a UDP ping every 15 seconds: this is three of them in a row lost.
+    /// </summary>
+    internal const int SilentAfterMs = 45_000;
+
+    /// <summary>Milliseconds that only go forward; the tests move it on.</summary>
+    internal Func<long> Clock { get; set; } = () => Environment.TickCount64;
     private readonly ConnectionLogger _connectionLog;
     private readonly IEventAggregator _eventAggregator;
     private readonly NatHandler _natHandler;
@@ -191,54 +200,68 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     public void HandleDisconnect(SRSClientSession state)
     {
-        if (state != null && state.SRSGuid != null)
-        {
-            Logger.Info("Disconnecting Client");
+        var registered = false;
 
-            // only its own entry: a newer connection of the same client may hold the GUID by now
-            SRClientBase client = null;
-            if (_clients.TryGetValue(state.SRSGuid, out var held) && held.ClientSession == state.Id &&
-                _clients.TryRemove(new KeyValuePair<string, SRClientBase>(state.SRSGuid, held)))
-                client = held;
-
-            try
+        // Removing the entry, logging it and telling the others are one step: a connection registering the same GUID
+        // waits, so it cannot be announced first and then removed from the others' lists by this notice. Looking for
+        // the GUID is inside too: the connection may be being registered right now.
+        if (state != null)
+            lock (_registrationLock)
             {
-                // what the server decided (kick, ban...), else the server stopping, else how the connection ended
-                var reason = state.GetCloseReason() ??
-                             (_stopping ? ConnectionCloseReason.ServerStopped : state.ClosedByClientOrNetwork());
-                _connectionLog.Tracker.Close(state.ConnectionLog, state.SRSGuid, client?.Name, reason);
-            }
-            catch (Exception ex)
-            {
-                Logger.Error(ex, "Exception in the connection log");
+                registered = state.SRSGuid != null;
+                if (registered) RemoveDisconnected(state);
             }
 
-            if (client != null) Logger.Info("Removed Disconnected Client " + state.SRSGuid);
-
-            // this runs on whichever thread closed the connection: nothing above would catch it
-            try
-            {
-                HandleClientDisconnect(state, client);
-            }
-            catch (Exception ex)
-            {
-                LogRepeated(LogKind.HandlingError, text => Logger.Error(ex, text),
-                    "Exception telling the others that a client has gone");
-            }
-
-            try
-            {
-                _eventAggregator.PublishOnUIThreadAsync(
-                    new ServerStateMessage(true, new List<SRClientBase>(_clients.Values), state.SRSGuid));
-            }
-            catch (Exception ex)
-            {
-                Logger.Info(ex, "Exception Publishing Client Update After Disconnect");
-            }
-        }
-        else
+        if (!registered)
         {
             LogRepeated(LogKind.UnknownClientGone, Logger.Info, "Removed Disconnected Unknown Client");
+            return;
+        }
+
+        try
+        {
+            _eventAggregator.PublishOnUIThreadAsync(
+                new ServerStateMessage(true, new List<SRClientBase>(_clients.Values), state.SRSGuid));
+        }
+        catch (Exception ex)
+        {
+            Logger.Info(ex, "Exception Publishing Client Update After Disconnect");
+        }
+    }
+
+    private void RemoveDisconnected(SRSClientSession state)
+    {
+        Logger.Info("Disconnecting Client");
+
+        // only its own entry: a newer connection of the same client may hold the GUID by now
+        SRClientBase client = null;
+        if (_clients.TryGetValue(state.SRSGuid, out var held) && held.ClientSession == state.Id &&
+            _clients.TryRemove(new KeyValuePair<string, SRClientBase>(state.SRSGuid, held)))
+            client = held;
+
+        try
+        {
+            // what the server decided (kick, ban...), else the server stopping, else how the connection ended
+            var reason = state.GetCloseReason() ??
+                         (_stopping ? ConnectionCloseReason.ServerStopped : state.ClosedByClientOrNetwork());
+            _connectionLog.Tracker.Close(state.ConnectionLog, state.SRSGuid, client?.Name, reason);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Exception in the connection log");
+        }
+
+        if (client != null) Logger.Info("Removed Disconnected Client " + state.SRSGuid);
+
+        // this runs on whichever thread closed the connection: nothing above would catch it
+        try
+        {
+            HandleClientDisconnect(state, client);
+        }
+        catch (Exception ex)
+        {
+            LogRepeated(LogKind.HandlingError, text => Logger.Error(ex, text),
+                "Exception telling the others that a client has gone");
         }
     }
 
@@ -545,7 +568,9 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
     ///     Makes sure the session's client is in the list; false if its message must not be handled. A GUID that
     ///     another connection still holds goes to the newest connection when both come from the same address (a
     ///     client that came back before the server noticed that its old connection had died), and the older one is
-    ///     closed. From a different address the newcomer is closed: nobody can push a connected client out.
+    ///     closed. From a different address (the client's router got a new one) that happens only once the older
+    ///     connection has gone silent (see HasGoneSilent); until then the newcomer is closed: anybody connected can
+    ///     see the GUIDs, so one is not enough to push a client out.
     /// </summary>
     private bool HandleConnectedClient(SRSClientSession state, NetworkMessage message)
     {
@@ -555,24 +580,37 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         // outside the lock: telling an old client that it is too old can take a moment
         if (!HasSupportedVersion(state, message)) return false;
 
-        SRSClientSession older = null;
+        // read once, before anything changes: a socket closed by another thread cannot be asked afterwards
+        var address = state.RemoteEndPoint?.Address;
 
         lock (_registrationLock)
         {
+            SRSClientSession older = null;
+            var moved = false;
+
             if (_clients.TryGetValue(srClient.ClientGuid, out held))
             {
-                if (!GatewayPolicy.SameMachine(held.ConnectionAddress, state.RemoteEndPoint?.Address))
+                // a unit a gateway program carries has no connection of its own
+                var holder = held.ClientSession == Guid.Empty
+                    ? null
+                    : FindSession(held.ClientSession) as SRSClientSession;
+
+                if (!GatewayPolicy.SameMachine(held.ConnectionAddress, address))
                 {
-                    LogRepeated(LogKind.GuidInUse, Logger.Warn,
-                        $"Disconnecting client: its GUID is in use by a connection from another address - IP {state.RemoteEndPoint?.Address}");
-                    state.Drop();
-                    return false;
+                    if (held.ClientSession == Guid.Empty || !HasGoneSilent(held, holder))
+                    {
+                        LogRepeated(LogKind.GuidInUse, Logger.Warn,
+                            $"Disconnecting client: its GUID is in use by a connection from another address - IP {address}");
+                        state.Drop();
+                        return false;
+                    }
+
+                    moved = true;
                 }
+                // nothing to replace: the message is about the unit
+                else if (held.ClientSession == Guid.Empty) return true;
 
-                // a unit a gateway program carries: it has no connection of its own to replace
-                if (held.ClientSession == Guid.Empty) return true;
-
-                older = FindSession(held.ClientSession) as SRSClientSession;
+                older = holder;
                 if (older != null && older.Order > state.Order)
                 {
                     // late data from the connection that has already been replaced
@@ -581,10 +619,18 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 }
             }
 
-            if (!Register(state, message, held)) return false;
-        }
+            var registered = Register(state, message, address, held, moved);
 
-        if (older != null) CloseReplaced(state, older, held);
+            // the old connection goes even if the new one has closed meanwhile: its entry has been taken
+            if (older != null) CloseReplaced(older, held, address);
+
+            if (!registered)
+            {
+                // with no entry left, closing either connection would tell the others nothing
+                if (held != null) AnnounceGone(held, state.Id);
+                return false;
+            }
+        }
 
         _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
             new List<SRClientBase>(_clients.Values)));
@@ -621,19 +667,38 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         return true;
     }
 
-    /// <summary>Puts the client's entry in the list, over the one it replaces if there is one.</summary>
-    private bool Register(SRSClientSession state, NetworkMessage message, SRClientBase replaced)
+    /// <summary>
+    ///     True if nothing has come from the client for SilentAfterMs: no UDP packet and nothing on its TCP
+    ///     connection. A client the server has never heard on UDP (it cannot reach that port, or does not use it)
+    ///     keeps its place: its silence says nothing about whether it is still there.
+    /// </summary>
+    private bool HasGoneSilent(SRClientBase entry, SRSClientSession holder)
+    {
+        var heard = entry.LastUdpHeard;
+        if (heard == 0) return false;
+
+        var limit = Clock() - SilentAfterMs;
+        return heard < limit && (holder == null || holder.LastDataAt < limit);
+    }
+
+    /// <summary>
+    ///     Puts the client's entry in the list, over the one it replaces if there is one. <c>moved</c>: it replaces one
+    ///     that came from another address.
+    /// </summary>
+    private bool Register(SRSClientSession state, NetworkMessage message, IPAddress address, SRClientBase replaced,
+        bool moved)
     {
         //add to proper list
         var srClient = message.Client;
-        srClient.ConnectionAddress = state.RemoteEndPoint?.Address;
+        srClient.ConnectionAddress = address;
         srClient.ClientVersion = CleanClientVersion(message.ClientVersion);
         // set before anyone can see the entry: it is what says this client has a connection of its own
         srClient.ClientSession = state.Id;
         if (replaced != null)
         {
-            // until its next UDP ping the audio keeps going where it went, and a muted client stays muted
-            srClient.VoipPort = replaced.VoipPort;
+            // until its next UDP ping the audio keeps going where it went, unless the client is somewhere else now
+            // (the old address may be somebody else's by then), and a muted client stays muted
+            if (!moved) srClient.VoipPort = replaced.VoipPort;
             srClient.Muted = replaced.Muted;
         }
 
@@ -654,18 +719,17 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     /// <summary>
     ///     Closes the connection a client has replaced. Its DISCONNECT is written here, so that it is in the
-    ///     connection log before the CONNECT of the new one.
+    ///     connection log before the CONNECT of the new one. <c>from</c> is the new connection's address: neither
+    ///     socket is asked, as both may be closed already.
     /// </summary>
-    private void CloseReplaced(SRSClientSession newer, SRSClientSession older, SRClientBase entry)
+    private void CloseReplaced(SRSClientSession older, SRClientBase entry, IPAddress from)
     {
-        // the address from the new one: the old socket may be closed already
-        LogRepeated(LogKind.Replaced, Logger.Info,
-            $"Client is back before its old connection was closed: closing the old one - IP {newer.RemoteEndPoint?.Address}");
-
-        older.SetCloseReason(ConnectionCloseReason.Timeout);
-
         try
         {
+            LogRepeated(LogKind.Replaced, Logger.Info,
+                $"Client is back before its old connection was closed: closing the old one - IP {from}");
+
+            older.SetCloseReason(ConnectionCloseReason.Timeout);
             _connectionLog.Tracker.Close(older.ConnectionLog, entry.ClientGuid, entry.Name,
                 older.GetCloseReason() ?? ConnectionCloseReason.Timeout);
         }
@@ -673,8 +737,28 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         {
             Logger.Error(ex, "Exception in the connection log");
         }
+        finally
+        {
+            older.Drop();
+        }
+    }
 
-        older.Drop();
+    /// <summary>
+    ///     Tells the others that a client has gone, when the connection that was taking its place closed before it was
+    ///     done: they still have it in their lists and nothing else would remove it.
+    /// </summary>
+    private void AnnounceGone(SRClientBase client, Guid except)
+    {
+        if (_clients.ContainsKey(client.ClientGuid)) return;
+
+        MulticastAllExeceptOne(new NetworkMessage
+        {
+            Client = client,
+            MsgType = NetworkMessage.MessageType.CLIENT_DISCONNECT
+        }.Encode(), except);
+
+        _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
+            new List<SRClientBase>(_clients.Values)));
     }
 
     private string CleanClientVersion(string sent)
@@ -889,7 +973,12 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
             }
         };
 
-        Multicast(update.Encode());
+        // not after the CLIENT_DISCONNECT of a connection closed meanwhile (sending the reply can do that): the
+        // others would add the client again, for good
+        lock (_registrationLock)
+        {
+            if (!session.IsClosed) Multicast(update.Encode());
+        }
     }
 
     private void HandleExternalAWACSModePassword(SRSClientSession session, string password, SRClientBase client)

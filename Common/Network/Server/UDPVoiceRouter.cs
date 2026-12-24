@@ -307,6 +307,7 @@ internal class UDPVoiceRouter : IHandle<ServerFrequenciesChanged>, IHandle<Serve
         if (!AcceptsSource(client, receivedFrom)) return false;
 
         client.VoipPort = receivedFrom;
+        client.LastUdpHeard = Environment.TickCount64;
         return true;
     }
 
@@ -342,6 +343,8 @@ internal class UDPVoiceRouter : IHandle<ServerFrequenciesChanged>, IHandle<Serve
         if (!_clientsList.TryGetValue(guid, out var client)) return null;
 
         if (!AcceptsSource(client, udpPacket.ReceivedFrom)) return null;
+
+        client.LastUdpHeard = Environment.TickCount64;
 
         if (!client.GatewayClient)
             client.VoipPort = udpPacket.ReceivedFrom;

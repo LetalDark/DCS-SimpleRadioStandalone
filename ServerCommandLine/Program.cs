@@ -78,7 +78,9 @@ internal class Program : IHandle<SRSClientStatus>
         Console.WriteLine($"Settings From Command Line: \n{options}");
 
         var p = new Program();
-        var serverThread = new Thread(() => { p.StartServer(options); });
+        // in the background, as the server's other threads: a start that hangs must not keep the process alive once
+        // it has been asked to stop
+        var serverThread = new Thread(() => { p.StartServer(options); }) { IsBackground = true };
         serverThread.Start();
 
         // Ctrl+C and SIGTERM (systemctl stop) only ask for the shutdown: this method does the stopping and returns,
@@ -108,16 +110,21 @@ internal class Program : IHandle<SRSClientStatus>
         // Wait for shutdown to start
         await shutdownRequested.Task;
 
-        // the server may still be starting
-        serverThread.Join(TimeSpan.FromSeconds(5));
+        try
+        {
+            // the server may still be starting
+            serverThread.Join(TimeSpan.FromSeconds(5));
 
-        // This is where the application performs graceful shutdown
-        p.StopServer();
+            // This is where the application performs graceful shutdown
+            p.StopServer();
 
-        Console.WriteLine("Shutdown complete");
-
-        // the log files are written asynchronously: write out what is still waiting
-        LogManager.Shutdown();
+            Console.WriteLine("Shutdown complete");
+        }
+        finally
+        {
+            // the log files are written asynchronously: write out what is still waiting
+            LogManager.Shutdown();
+        }
     }
 
     private void StopServer()

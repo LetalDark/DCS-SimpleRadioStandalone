@@ -46,9 +46,14 @@ internal class TransmissionLoggingQueue
         return log;
     }
 
+    /// <summary>The thread that writes the log, once started.</summary>
+    internal Thread Worker { get; private set; }
+
     public void Start()
     {
-        new Thread(LogCompleteTransmissions).Start();
+        // in the background: a process that is ending does not wait for it
+        Worker = new Thread(LogCompleteTransmissions) { IsBackground = true };
+        Worker.Start();
     }
 
     public void Stop()

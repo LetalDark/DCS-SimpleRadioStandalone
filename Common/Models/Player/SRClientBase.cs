@@ -73,6 +73,12 @@ public class SRClientBase : PropertyChangedBaseClass
     /// </summary>
     [JsonIgnore] public IPAddress ConnectionAddress { get; set; }
 
+    /// <summary>
+    ///     Server only: when a UDP packet of this client was last accepted (Environment.TickCount64), 0 if none was
+    ///     yet. Internal, so it is never sent or exported.
+    /// </summary>
+    internal long LastUdpHeard { get; set; }
+
 
     [JsonIgnore]
     public float LineOfSightLoss
