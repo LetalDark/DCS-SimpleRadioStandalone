@@ -6,10 +6,10 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Tests.Utils;
 
-// SC-Radio: en un intento de reconexion, que no abra el audio no saca ventanas ni cierra el programa. El codigo es del
-// cliente (WPF y dispositivos de audio), que las pruebas no referencian: se comprueba sobre las fuentes.
+// SC-Radio: lo que el cliente hace mientras reconecta (audio, micro, voz y nick). Es codigo de WPF y dispositivos de audio,
+// que las pruebas no referencian: se comprueba sobre las fuentes.
 [TestClass]
-public class ScRadioReconnectAudioTests
+public class ScRadioReconnectClientTests
 {
     [TestMethod]
     public void AnAutomaticAttemptNeverReachesTheDialogsThatCloseTheProgram()
@@ -84,6 +84,16 @@ public class ScRadioReconnectAudioTests
         foreach (var file in new[] { "ScRadio.resx", "ScRadio.es.resx" })
             StringAssert.Contains(Read("DCS-SR-Client/Properties/" + file), "name=\"ErrorAudio\"");
         StringAssert.Contains(Read("DCS-SR-Client/Properties/ScRadio.Designer.cs"), "string ErrorAudio =>");
+    }
+
+    [TestMethod]
+    public void TheNickCannotBeEditedWhileReconnecting()
+    {
+        var overlay = Read("DCS-SR-Client/UI/ClientWindow/AwacsRadioOverlayWindow/AwacsOverlay.xaml.cs");
+        StringAssert.Contains(overlay,
+            "if (_scRadioEditingNick && (wantsConnection || serverConnected || reconnecting || _scRadioBusy))");
+        var click = Between(overlay, "private void ScRadioNickButton_Click(", "_scRadioEditingNick = true;");
+        StringAssert.Contains(click, "ScRadioViewModel?.ScRadioReconnecting == true");
     }
 
     private static string Between(string text, string from, string to)

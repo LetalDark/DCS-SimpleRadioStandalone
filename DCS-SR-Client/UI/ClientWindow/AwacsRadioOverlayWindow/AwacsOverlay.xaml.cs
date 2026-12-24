@@ -858,7 +858,7 @@ public partial class AwaRadioOverlayWindow : Window
             ScRadioClientList.Update();
 
         // Nick: si se conecta con la caja abierta, se confirma lo escrito y se cierra.
-        if (_scRadioEditingNick && (wantsConnection || serverConnected || _scRadioBusy))
+        if (_scRadioEditingNick && (wantsConnection || serverConnected || reconnecting || _scRadioBusy))
             ScRadioEndNickEdit(true);
 
         if (!_scRadioEditingNick) ScRadioSetText(ScRadioNickText, _clientStateSingleton.LastSeenName);
@@ -1018,7 +1018,7 @@ public partial class AwaRadioOverlayWindow : Window
         ScRadioClientListPopup.IsOpen = true;
     }
 
-    // Lapiz: edita el nick (solo desconectado); con la caja abierta, confirma.
+    // Lapiz: edita el nick (solo desconectado y sin reconectar); con la caja abierta, confirma.
     private void ScRadioNickButton_Click(object sender, RoutedEventArgs e)
     {
         if (_scRadioEditingNick)
@@ -1027,7 +1027,8 @@ public partial class AwaRadioOverlayWindow : Window
             return;
         }
 
-        if (_scRadioBusy || _clientStateSingleton.IsConnected || ScRadioViewModel?.IsConnected == true)
+        if (_scRadioBusy || _clientStateSingleton.IsConnected || ScRadioViewModel?.IsConnected == true
+            || ScRadioViewModel?.ScRadioReconnecting == true) // entre dos intentos tampoco
         {
             ScRadioShowMessage(Properties.ScRadio.NickDisconnectToChange);
             return;
