@@ -259,4 +259,61 @@ public class ConnectionLogTrackerTests
                           _lines.FindIndex(l => l.StartsWith("DISCONNECT")), $"round {round}");
         }
     }
+
+    private void Visit(ConnectionLogTracker tracker, string ip, int number)
+    {
+        var session = tracker.Open(ip);
+        tracker.Update(session, Guid, "Pilot " + number);
+        tracker.Close(session, Guid, "Pilot " + number, ConnectionCloseReason.ClientClosed);
+    }
+
+    private int Count(string start) => _lines.Count(l => l.StartsWith(start));
+
+    [TestMethod]
+    public void AWholeGroupComingBackAtOnceFromOneAddressIsAllLogged()
+    {
+        var tracker = NewTracker();
+        for (var i = 0; i < 60; i++) Visit(tracker, Ip, i);
+
+        Assert.AreEqual(60, Count("CONNECT"));
+        Assert.AreEqual(60, Count("DISCONNECT"));
+        Assert.AreEqual(0, Count("EVENT"));
+    }
+
+    [TestMethod]
+    public void ConnectingAndLeavingOverAndOverStopsBeingLoggedForThatAddressOnly()
+    {
+        var tracker = NewTracker();
+        for (var i = 0; i < 5000; i++) Visit(tracker, Ip, i);
+
+        Assert.AreEqual(ConnectionLogTracker.LinesAtOnce, Count("CONNECT"));
+        Assert.AreEqual(Count("CONNECT"), Count("DISCONNECT"), "every CONNECT has its DISCONNECT");
+        Assert.AreEqual(1, Count("EVENT"));
+
+        Visit(tracker, "198.51.100.9", 0);
+        Assert.AreEqual(ConnectionLogTracker.LinesAtOnce + 1, Count("CONNECT"));
+
+        _now = _now.AddSeconds(10 / ConnectionLogTracker.LinesPerSecond);
+        for (var i = 0; i < 50; i++) Visit(tracker, Ip, i);
+        Assert.AreEqual(ConnectionLogTracker.LinesAtOnce + 11, Count("CONNECT"));
+    }
+
+    [TestMethod]
+    public void ChangingNameOverAndOverIsLimitedAndTheLogCatchesUp()
+    {
+        var tracker = NewTracker();
+        var session = tracker.Open(Ip);
+        for (var i = 0; i < 5000; i++) tracker.Update(session, Guid, "Name " + i);
+
+        Assert.AreEqual(1, Count("CONNECT"));
+        Assert.AreEqual(ConnectionLogTracker.LinesAtOnce - 1, Count("RENAME"));
+        var lastLogged = "Name " + (ConnectionLogTracker.LinesAtOnce - 1);
+
+        _now = _now.AddMinutes(1);
+        tracker.Update(session, Guid, "Name 4999");
+        Assert.AreEqual($"RENAME, {Guid}, Name 4999, {Ip}, {lastLogged}", _lines.Last());
+
+        tracker.Close(session, Guid, "Name 4999", ConnectionCloseReason.ClientClosed);
+        Assert.AreEqual($"DISCONNECT, {Guid}, Name 4999, {Ip}, 60, cierre", _lines.Last());
+    }
 }
