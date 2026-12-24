@@ -16,8 +16,8 @@ using Screen = System.Windows.Forms.Screen;
 namespace Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow;
 
 // SC-Radio: el servidor avisa de por que corta la conexion (expulsado, baneado, o IP baneada al conectar) y se le dice
-// al jugador. El cliente no reconecta nunca por su cuenta: tras el aviso queda desconectado y volver a conectar es
-// cosa del jugador (un baneado que insiste solo recibe el aviso otra vez; no hay bucle).
+// al jugador. Tras el aviso no hay reconexion automatica (MainWindowViewModel.ScRadioReconnect): queda desconectado y
+// volver a conectar es cosa del jugador (un baneado que insiste solo recibe el aviso otra vez; no hay bucle).
 public partial class MainWindowViewModel : IHandle<ServerDisconnectNoticeMessage>
 {
     // Ultimo aviso del servidor de la conexion en curso (null: ninguno). Se borra al empezar cada conexion.

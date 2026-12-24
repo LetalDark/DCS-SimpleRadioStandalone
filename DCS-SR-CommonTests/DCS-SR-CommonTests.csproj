@@ -64,6 +64,9 @@
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioCompactView.cs" Link="Utils\ScRadioCompactView.cs" />
         <!-- SC-Radio: "Fijar radio" (interruptor que congela la radio seleccionada; puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioPin.cs" Link="Utils\ScRadioPin.cs" />
+        <!-- SC-Radio: reconexion automatica: esperas, paradas y pasos de un intento (puro, sin WPF ni red) -->
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioReconnect.cs" Link="Utils\ScRadioReconnect.cs" />
+        <Compile Include="..\DCS-SR-Client\Utils\ScRadioReconnectAttempt.cs" Link="Utils\ScRadioReconnectAttempt.cs" />
         <!-- SC-Radio: flanco de subida del atajo Mostrar/ocultar panel (una accion por pulsacion; puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioRisingEdge.cs" Link="Utils\ScRadioRisingEdge.cs" />
         <!-- SC-Radio: porcentaje e icono del volumen de cada radio del panel (puro, sin WPF) -->

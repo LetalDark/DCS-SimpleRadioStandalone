@@ -38,6 +38,7 @@ public static class ScRadio
     public static string DisconnectTooltip => Get(nameof(DisconnectTooltip));
     public static string StatusDisconnected => Get(nameof(StatusDisconnected));
     public static string StatusConnecting => Get(nameof(StatusConnecting));
+    public static string StatusReconnecting => Get(nameof(StatusReconnecting));
     public static string ErrorNoFavourite => Get(nameof(ErrorNoFavourite));
     public static string ErrorMissingPassword => Get(nameof(ErrorMissingPassword));
     public static string ErrorWrongPassword => Get(nameof(ErrorWrongPassword));
