@@ -225,6 +225,23 @@ public class SRSClientSession : TcpSession
         ConnectionLog = ((ServerSync)Server).ConnectionOpened(clientIp.Address);
         ((ServerSync)Server).SetKeepAlive(Socket);
 
+        var server = (ServerSync)Server;
+
+        // Never the programs on the server's own machine: a crowd must not keep them out.
+        // Before looking at the ban: an address that is banned must not take every place either.
+        if (!_fromThisMachine)
+        {
+            var fromThere = CountFrom(clientIp.Address);
+
+            if (server.MaxConnectionsPerAddress > 0 && fromThere > server.MaxConnectionsPerAddress)
+            {
+                server.LogRepeated(LogKind.TooManyFromAddress, Logger.Warn,
+                    $"Refusing a connection: there are already {server.MaxConnectionsPerAddress} from that address - IP {clientIp.Address}");
+                Disconnect();
+                return;
+            }
+        }
+
         if (_bannedIps.Contains(clientIp.Address))
         {
             ((ServerSync)Server).LogRepeated(LogKind.BannedClient, Logger.Warn,
@@ -234,20 +251,8 @@ public class SRSClientSession : TcpSession
             return;
         }
 
-        // never the programs on the server's own machine: a crowd must not keep them out
-        if (_fromThisMachine) return;
-
-        var server = (ServerSync)Server;
-        var fromThere = CountFrom(clientIp.Address);
-
-        if (server.MaxConnectionsPerAddress > 0 && fromThere > server.MaxConnectionsPerAddress)
-        {
-            server.LogRepeated(LogKind.TooManyFromAddress, Logger.Warn,
-                $"Refusing a connection: there are already {server.MaxConnectionsPerAddress} from that address - IP {clientIp.Address}");
-            Disconnect();
-        }
         // this one is already counted
-        else if (server.MaxConnections > 0 && server.ConnectedSessions > server.MaxConnections)
+        if (!_fromThisMachine && server.MaxConnections > 0 && server.ConnectedSessions > server.MaxConnections)
         {
             server.LogRepeated(LogKind.TooManyConnections, Logger.Warn,
                 $"Refusing a connection: there are already {server.MaxConnections} - IP {clientIp.Address}");
