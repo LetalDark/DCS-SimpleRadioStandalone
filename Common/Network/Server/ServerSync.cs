@@ -201,9 +201,21 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         {
             Logger.Debug($"Received:  Msg - {message.MsgType} from {state.SRSGuid}");
 
+            // Everything from here on goes by the GUID in the message, and what is stored under it is removed when
+            // the session closes: a message without one (or with an absurd one) is not about anybody.
+            if (!ClientLimits.HasUsableGuid(message.Client))
+            {
+                if (message.MsgType != NetworkMessage.MessageType.PING)
+                    Logger.Debug($"Ignoring a message that names no client - {message.MsgType}");
+
+                return;
+            }
+
+            ClientLimits.Trim(message.Client);
+
             // The client version is only taken from the message itself, once, when the client is registered: what
             // a client writes about itself inside its own description is not kept.
-            if (message.Client != null) message.Client.ClientVersion = null;
+            message.Client.ClientVersion = null;
 
             if (IsGatewayMessage(message.MsgType) && !GatewayPolicy.IsLoopback(state.RemoteEndPoint?.Address))
             {
