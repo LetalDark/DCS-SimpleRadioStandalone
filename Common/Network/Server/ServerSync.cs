@@ -566,10 +566,12 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         // outside the lock: telling an old client that it is too old can take a moment
         if (!HasSupportedVersion(state, message)) return false;
 
-        SRSClientSession older = null;
+        // read once, before anything changes: a socket closed by another thread cannot be asked afterwards
+        var address = state.RemoteEndPoint?.Address;
 
         lock (_registrationLock)
         {
+            SRSClientSession older = null;
             var moved = false;
 
             if (_clients.TryGetValue(srClient.ClientGuid, out held))
@@ -579,12 +581,12 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                     ? null
                     : FindSession(held.ClientSession) as SRSClientSession;
 
-                if (!GatewayPolicy.SameMachine(held.ConnectionAddress, state.RemoteEndPoint?.Address))
+                if (!GatewayPolicy.SameMachine(held.ConnectionAddress, address))
                 {
                     if (held.ClientSession == Guid.Empty || !HasGoneSilent(held, holder))
                     {
                         LogRepeated(LogKind.GuidInUse, Logger.Warn,
-                            $"Disconnecting client: its GUID is in use by a connection from another address - IP {state.RemoteEndPoint?.Address}");
+                            $"Disconnecting client: its GUID is in use by a connection from another address - IP {address}");
                         state.Drop();
                         return false;
                     }
@@ -603,10 +605,18 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
                 }
             }
 
-            if (!Register(state, message, held, moved)) return false;
-        }
+            var registered = Register(state, message, address, held, moved);
 
-        if (older != null) CloseReplaced(state, older, held);
+            // the old connection goes even if the new one has closed meanwhile: its entry has been taken
+            if (older != null) CloseReplaced(older, held, address);
+
+            if (!registered)
+            {
+                // with no entry left, closing either connection would tell the others nothing
+                if (held != null) AnnounceGone(held, state.Id);
+                return false;
+            }
+        }
 
         _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
             new List<SRClientBase>(_clients.Values)));
@@ -661,11 +671,12 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
     ///     Puts the client's entry in the list, over the one it replaces if there is one. <c>moved</c>: it replaces one
     ///     that came from another address.
     /// </summary>
-    private bool Register(SRSClientSession state, NetworkMessage message, SRClientBase replaced, bool moved)
+    private bool Register(SRSClientSession state, NetworkMessage message, IPAddress address, SRClientBase replaced,
+        bool moved)
     {
         //add to proper list
         var srClient = message.Client;
-        srClient.ConnectionAddress = state.RemoteEndPoint?.Address;
+        srClient.ConnectionAddress = address;
         srClient.ClientVersion = CleanClientVersion(message.ClientVersion);
         // set before anyone can see the entry: it is what says this client has a connection of its own
         srClient.ClientSession = state.Id;
@@ -694,18 +705,17 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
 
     /// <summary>
     ///     Closes the connection a client has replaced. Its DISCONNECT is written here, so that it is in the
-    ///     connection log before the CONNECT of the new one.
+    ///     connection log before the CONNECT of the new one. <c>from</c> is the new connection's address: neither
+    ///     socket is asked, as both may be closed already.
     /// </summary>
-    private void CloseReplaced(SRSClientSession newer, SRSClientSession older, SRClientBase entry)
+    private void CloseReplaced(SRSClientSession older, SRClientBase entry, IPAddress from)
     {
-        // the address from the new one: the old socket may be closed already
-        LogRepeated(LogKind.Replaced, Logger.Info,
-            $"Client is back before its old connection was closed: closing the old one - IP {newer.RemoteEndPoint?.Address}");
-
-        older.SetCloseReason(ConnectionCloseReason.Timeout);
-
         try
         {
+            LogRepeated(LogKind.Replaced, Logger.Info,
+                $"Client is back before its old connection was closed: closing the old one - IP {from}");
+
+            older.SetCloseReason(ConnectionCloseReason.Timeout);
             _connectionLog.Tracker.Close(older.ConnectionLog, entry.ClientGuid, entry.Name,
                 older.GetCloseReason() ?? ConnectionCloseReason.Timeout);
         }
@@ -713,8 +723,28 @@ public class ServerSync : TcpServer, IHandle<ServerSettingsChangedMessage>
         {
             Logger.Error(ex, "Exception in the connection log");
         }
+        finally
+        {
+            older.Drop();
+        }
+    }
 
-        older.Drop();
+    /// <summary>
+    ///     Tells the others that a client has gone, when the connection that was taking its place closed before it was
+    ///     done: they still have it in their lists and nothing else would remove it.
+    /// </summary>
+    private void AnnounceGone(SRClientBase client, Guid except)
+    {
+        if (_clients.ContainsKey(client.ClientGuid)) return;
+
+        MulticastAllExeceptOne(new NetworkMessage
+        {
+            Client = client,
+            MsgType = NetworkMessage.MessageType.CLIENT_DISCONNECT
+        }.Encode(), except);
+
+        _eventAggregator.PublishOnUIThreadAsync(new ServerStateMessage(true,
+            new List<SRClientBase>(_clients.Values)));
     }
 
     private string CleanClientVersion(string sent)

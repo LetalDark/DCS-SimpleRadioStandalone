@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -39,7 +40,7 @@ public class ReconnectionTests
     private MemoryTarget _connectionLines;
     private MemoryTarget _serverLines;
     private ConcurrentDictionary<string, SRClientBase> _clients;
-    private ServerSync _server;
+    private RecordingServer _server;
 
     [TestInitialize]
     public void Setup()
@@ -64,7 +65,7 @@ public class ReconnectionTests
         NLog.LogManager.Configuration = logging;
 
         _clients = new ConcurrentDictionary<string, SRClientBase>();
-        _server = new ServerSync(_clients, new BannedIpList(), new EventAggregator());
+        _server = new RecordingServer(_clients);
     }
 
     [TestCleanup]
@@ -90,6 +91,9 @@ public class ReconnectionTests
 
         public bool Closed { get; private set; }
 
+        /// <summary>Another thread closes the connection right after its address has been read this many times.</summary>
+        public int DiesAfterAddressReads { get; set; }
+
         public FakeSession(ServerSync server, string address) : base(server, new BannedIpList())
         {
             _server = server;
@@ -98,7 +102,17 @@ public class ReconnectionTests
             server.RegisterSession(this);
         }
 
-        public override IPEndPoint RemoteEndPoint => _remote;
+        public override IPEndPoint RemoteEndPoint
+        {
+            get
+            {
+                // as a real socket once it is closed
+                ObjectDisposedException.ThrowIf(Closed, this);
+
+                if (DiesAfterAddressReads > 0 && --DiesAfterAddressReads == 0) Disconnect();
+                return _remote;
+            }
+        }
 
         public override bool Disconnect()
         {
@@ -108,6 +122,45 @@ public class ReconnectionTests
             OnDisconnected();
             _server.UnregisterSession(Id);
             return true;
+        }
+    }
+
+    /// <summary>The real server, keeping what it would send to the others.</summary>
+    private sealed class RecordingServer : ServerSync
+    {
+        /// <summary>Every broadcast as (message, the session left out).</summary>
+        public readonly List<(NetworkMessage Message, Guid Except)> Sent = new();
+
+        public Action<NetworkMessage> WhenSending { get; set; }
+
+        public RecordingServer(ConcurrentDictionary<string, SRClientBase> clients)
+            : base(clients, new BannedIpList(), new EventAggregator())
+        {
+        }
+
+        public override bool Multicast(string text)
+        {
+            Keep(text, Guid.Empty);
+            return true;
+        }
+
+        public override bool MulticastAllExeceptOne(string text, Guid guid)
+        {
+            Keep(text, guid);
+            return true;
+        }
+
+        private void Keep(string text, Guid except)
+        {
+            var message = NetworkMessage.Decode(text.Trim());
+            Sent.Add((message, except));
+            WhenSending?.Invoke(message);
+        }
+
+        public string[] About(string guid)
+        {
+            return Sent.Where(s => s.Message.Client?.ClientGuid == guid)
+                .Select(s => s.Message.MsgType.ToString()).ToArray();
         }
     }
 
@@ -383,6 +436,39 @@ public class ReconnectionTests
         Assert.IsTrue(late.Closed);
         Assert.IsFalse(current.Closed);
         Assert.AreEqual(current.Id, _clients[Me].ClientSession);
+    }
+
+    /// <summary>
+    ///     The new connection is closed by another thread while it is taking the old one's place. Whatever the moment,
+    ///     there is no client left that nobody holds: either the old one stays as it was, or it is gone for everybody.
+    /// </summary>
+    [TestMethod]
+    [DataRow(1, DisplayName = "while its version is checked")]
+    [DataRow(2, DisplayName = "before it is registered")]
+    public void ANewConnectionThatDiesWhileReplacingLeavesNobodyBehind(int reads)
+    {
+        var old = Connect(Home, "Anna", 251e6);
+        _server.Sent.Clear();
+
+        var dying = new FakeSession(_server, Home) { DiesAfterAddressReads = reads };
+        Send(dying, NetworkMessage.MessageType.SYNC, "Anna", 252e6);
+
+        Assert.IsTrue(dying.Closed);
+        if (_clients.TryGetValue(Me, out var left))
+        {
+            // nothing was touched: the old connection goes on as before
+            Assert.AreEqual(old.Id, left.ClientSession);
+            Assert.IsFalse(old.Closed);
+            CollectionAssert.AreEqual(Array.Empty<string>(), _server.About(Me));
+        }
+        else
+        {
+            Assert.IsTrue(old.Closed, "the old connection was left open with no entry");
+            CollectionAssert.AreEqual(new[] { "CLIENT_DISCONNECT" }, _server.About(Me));
+            Assert.AreEqual(dying.Id, _server.Sent.Single().Except);
+        }
+
+        Assert.AreEqual(reads == 2, old.Closed, "the case this row is for did not happen");
     }
 
     [TestMethod]
