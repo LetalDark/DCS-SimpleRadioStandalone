@@ -134,7 +134,14 @@ public sealed class ClientStateSingleton : PropertyChangedBaseClass, IHandle<TCP
         }
     }
 
-    public string ShortGUID { get; }
+    public string ShortGUID { get; private set; }
+
+    // SC-Radio: al reconectar, si el servidor no acepta el identificador anterior (lo tiene la conexion vieja desde otra
+    // IP). Solo estando desconectado.
+    public void ScRadioRenewGuid()
+    {
+        ShortGUID = ShortGuid.NewGuid();
+    }
 
     public bool IsConnectionErrored
     {

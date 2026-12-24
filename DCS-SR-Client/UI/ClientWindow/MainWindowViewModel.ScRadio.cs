@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Caliburn.Micro;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Settings.Favourites;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Singletons;
+using Ciribob.DCS.SimpleRadio.Standalone.Client.Utils;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.EventMessages;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Client;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Singletons;
@@ -97,6 +98,7 @@ public partial class MainWindowViewModel
     /// <summary>Desconecta del servidor (y con ello de EAM). Equivalente al boton Desconectar.</summary>
     public async Task ScRadioDisconnectAsync()
     {
+        ScRadioReconnectCancel(ScRadioReconnectStop.UserAction); // tambien mientras espera para reconectar
         if (IsConnected)
             await ConnectAsync(); // ConnectAsync alterna: conectado -> Stop()
     }
@@ -187,6 +189,8 @@ public partial class MainWindowViewModel
     // Dialogo "Invalid IP or Host Name" de ConnectAsync; con -ocultoHastaConectar no se ve nada: solo se anota.
     private async Task ScRadioShowInvalidHostAsync()
     {
+        if (_scRadioAutoAttempt) return; // al reconectar no sale ningun aviso
+
         _scRadioInvalidHost = true;
         if (Utils.ScRadioStartupOptions.StillHidden)
         {

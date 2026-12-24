@@ -43,6 +43,9 @@
   <data name="StatusConnecting" xml:space="preserve">
     <value>Conectando...</value>
   </data>
+  <data name="StatusReconnecting" xml:space="preserve">
+    <value>Reconectando...</value>
+  </data>
   <data name="ErrorNoFavourite" xml:space="preserve">
     <value>Sin servidor favorito: añade uno en Ajustes</value>
   </data>
@@ -51,6 +54,9 @@
   </data>
   <data name="ErrorWrongPassword" xml:space="preserve">
     <value>Contraseña incorrecta</value>
+  </data>
+  <data name="ErrorAudio" xml:space="preserve">
+    <value>Fallo de audio</value>
   </data>
   <data name="ErrorNoResponse" xml:space="preserve">
     <value>El servidor no responde</value>

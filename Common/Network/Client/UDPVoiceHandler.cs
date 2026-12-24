@@ -19,7 +19,9 @@ public class UDPVoiceHandler
 
     private readonly ConcurrentBag<byte[]> _outgoing = new ConcurrentBag<byte[]>();
     private readonly byte[] _guidAsciiBytes;
-    private CancellationTokenSource _stopRequest;
+    // SC-Radio: se crea con el objeto, para que una parada pedida antes de que arranque el hilo no se pierda. Parado ya
+    // no vuelve a arrancar.
+    private readonly CancellationTokenSource _stopRequest = new();
     private readonly IPEndPoint _serverEndpoint;
     private bool _started;
     private SemaphoreSlim _outgoingSemaphore = new SemaphoreSlim(0);
@@ -88,16 +90,33 @@ public class UDPVoiceHandler
         }
     }
 
+    // SC-Radio: es un async void en su propio hilo: una excepcion que saliera de aqui cerraria el programa
     private async void StartUDP()
     {
-        using (_stopRequest = new CancellationTokenSource())
+        try
         {
-            var token = _stopRequest.Token;
-            var listener = SetupListener();
+            await RunUDP();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "SC-Radio: el hilo de voz ha terminado por un error");
+        }
+    }
+
+    private async Task RunUDP()
+    {
+        // SC-Radio: enlazado al de parada, que puede llegar ya cancelado
+        using (var run = CancellationTokenSource.CreateLinkedTokenSource(_stopRequest.Token))
+        {
+            var token = run.Token;
+            UdpClient listener = null; // SC-Radio: se abre dentro del try; sin red, Connect lanza
 
             // Send a first ping to check connectivity.
             Logger.Info($"Pinging Server - Starting");
             var pingInterval = TimeSpan.FromSeconds(15);
+            // SC-Radio: the server answers a ping it receives before this client is in its list, but ignores it, and no
+            // voice reaches the client until the next one. So the first ones go every second.
+            var quickPings = 5;
 
             // Initial states to avoid null checks and also avoid throwing before we enter the loop.
             var receiveTask = Task.FromException<UdpReceiveResult>(new Exception());
@@ -106,14 +125,15 @@ public class UDPVoiceHandler
             var outgoingAvailableTask = _outgoingSemaphore.WaitAsync(token);
             while (!token.IsCancellationRequested)
             {
-                token.ThrowIfCancellationRequested();
                 try
                 {
+                    listener ??= SetupListener(); // SC-Radio
+
                     if (pingTask.IsCompletedSuccessfully)
                     {
-                        // Send ping every 15s.
+                        // Send ping every 15s (every second at first).
                         await listener.SendAsync(_guidAsciiBytes, token);
-                        pingTask = Task.Delay(pingInterval, token);
+                        pingTask = Task.Delay(quickPings-- > 0 ? TimeSpan.FromSeconds(1) : pingInterval, token); // SC-Radio
                     }
 
                     if (receiveTask.IsCompleted)
@@ -147,12 +167,12 @@ public class UDPVoiceHandler
                     if (Ready && outgoingAvailableTask.IsCompletedSuccessfully)
                     {
                         // Drain the queue.
+                        // SC-Radio: la siguiente espera se pide antes de enviar: si el envio falla no se pide dos veces
+                        outgoingAvailableTask = _outgoingSemaphore.WaitAsync(token);
                         if (_outgoing.TryTake(out var outgoing))
                         {
                             await listener.SendAsync(outgoing, token);
                         }
-
-                        outgoingAvailableTask = _outgoingSemaphore.WaitAsync(token);
                     }
 
                     // Reset the socket on a timeout.
@@ -162,9 +182,11 @@ public class UDPVoiceHandler
 
 
                         CloseListener(listener);
-                        listener = SetupListener();
+                        listener = null; // SC-Radio: si no se puede abrir ahora, se abre en la siguiente vuelta
                         pingTask = Task.CompletedTask;
                         timeoutTask = Task.Delay(UDP_VOIP_TIMEOUT, token);
+                        receiveTask = Task.FromException<UdpReceiveResult>(new Exception());
+                        listener = SetupListener();
                         receiveTask = listener.ReceiveAsync(token).AsTask();
                     }
 
@@ -174,9 +196,18 @@ public class UDPVoiceHandler
                 {
                     Logger.Warn(ex, "Voice handler exception");
                     // Reset everything but the timeout.
-                    receiveTask = Task.FromException<UdpReceiveResult>(new Exception());
+                    // SC-Radio: una recepcion en espera se conserva; abandonada, se quedaria con el siguiente paquete
+                    if (receiveTask.IsCompleted) receiveTask = Task.FromException<UdpReceiveResult>(new Exception());
                     pingTask = Task.CompletedTask;
-                    outgoingAvailableTask = _outgoingSemaphore.WaitAsync(_stopRequest.Token);
+                    // SC-Radio: sin esta espera un envio que falla siempre gira sin pausa; la voz atrasada no sirve
+                    _outgoing.Clear();
+                    try
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(1), token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
                 }
             }
 
@@ -185,7 +216,7 @@ public class UDPVoiceHandler
             pingTask = null;
             timeoutTask = null;
 
-            CloseListener(listener);
+            if (listener != null) CloseListener(listener);
             _outgoing.Clear();
 
             Interlocked.Exchange(ref _started, false);
@@ -198,7 +229,7 @@ public class UDPVoiceHandler
     {
         try
         {
-            _stopRequest?.Cancel();
+            _stopRequest.Cancel();
         }
         catch (Exception)
         {

@@ -401,6 +401,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     public async Task HandleAsync(EAMConnectedMessage message, CancellationToken cancellationToken)
     {
+        _scRadioEamActive = true; // SC-Radio: para volver a EAM al reconectar
         ClientStateSingleton.Instance.LastSeenName = EAMName;
 
         //Notify after it started - hack
@@ -414,6 +415,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     public async Task HandleAsync(EAMDisconnectMessage message, CancellationToken cancellationToken)
     {
+        _scRadioEamActive = false; // SC-Radio
         ClientStateSingleton.Instance.ExternalAWACSModelSelected = false;
         NotifyPropertyChanged(nameof(EAMConnectButtonText));
     }
@@ -426,6 +428,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
     public async Task HandleAsync(ServerSettingsUpdatedMessage message, CancellationToken cancellationToken)
     {
         NotifyPropertyChanged(nameof(IsEAMAvailable));
+        ScRadioReconnectOnServerSettings(); // SC-Radio
     }
 
     public async Task HandleAsync(TCPClientStatusMessage obj, CancellationToken cancellationToken)
@@ -437,8 +440,10 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
                 ConnectIsEnabled = true;
                 //TODO dont let this trigger again
                 IsConnected = true;
+                _scRadioTcpReached = true; // SC-Radio
                 //connection sound
-                if (_globalSettings.GetClientSettingBool(GlobalSettingsKeys.PlayConnectionSounds))
+                if (!_scRadioAutoAttempt && // SC-Radio: el pitido, al acabar bien la reconexion
+                    _globalSettings.GetClientSettingBool(GlobalSettingsKeys.PlayConnectionSounds))
                     try
                     {
                         Sounds.BeepConnected.Play();
@@ -449,7 +454,9 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
                     }
 
                 if (obj.Address != null)
-                    StartAudio(obj.Address);
+                {
+                    if (!StartAudio(obj.Address)) return; // SC-Radio: reconexion parada por el audio
+                }
                 else
                     Logger.Error("TCPClientStatusMessage - Connect sent without address and safely ignored.");
 
@@ -457,11 +464,14 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
                 _dcsManager = new DCSRadioSyncManager(ClientStateSingleton.Instance.ShortGUID);
                 _dcsManager.Start();
+                _scRadioSessionReady = true; // SC-Radio
             }
             else
             {
+                var scRadioLost = IsConnected; // SC-Radio: Stop() del usuario ya lo habria puesto a false
                 //disconnect sound
                 Stop(obj.Error);
+                if (scRadioLost) ScRadioReconnectOnLost(); // SC-Radio
             }
 
             NotifyPropertyChanged(nameof(IsEAMAvailable));
@@ -528,6 +538,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     public async Task ConnectAsync()
     {
+        ScRadioReconnectOnConnectCall(); // SC-Radio
         if (IsConnected)
         {
             ConnectIsEnabled = false;
@@ -598,7 +609,8 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     private void Stop(TCPClientStatusMessage.ErrorCode connectionError = TCPClientStatusMessage.ErrorCode.TIMEOUT)
     {
-        if (IsConnected && _globalSettings.GetClientSettingBool(GlobalSettingsKeys.PlayConnectionSounds))
+        if (IsConnected && !_scRadioAutoAttempt && // SC-Radio: un intento de reconexion no pita
+            _globalSettings.GetClientSettingBool(GlobalSettingsKeys.PlayConnectionSounds))
             try
             {
                 Sounds.BeepDisconnected.Play();
@@ -658,6 +670,8 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     private async Task ShowMicPassthroughWarningAsync()
     {
+        if (_scRadioAutoAttempt) return; // SC-Radio: al reconectar no sale ningun aviso
+
         if (_globalSettings.GetClientSetting(GlobalSettingsKeys.MicAudioOutputDeviceId).RawValue
             .Equals(_globalSettings.GetClientSetting(GlobalSettingsKeys.AudioOutputDeviceId).RawValue))
         {
@@ -715,20 +729,31 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
         NotifyPropertyChanged(nameof(AudioSettingsEnabled));
     }
 
-    private void StartAudio(IPEndPoint endPoint)
+    // SC-Radio: false = un intento de reconexion no ha podido abrir el audio y ya esta todo parado
+    private bool StartAudio(IPEndPoint endPoint)
     {
+        var scRadioStarted = true;
         //Must be main thread
         App.Current.Dispatcher.Invoke(delegate
         {
+            var scRadioAutomatic = _scRadioAutoAttempt; // SC-Radio
             try
             {
-                _audioManager.StartEncoding(ClientState.ShortGUID, InputManager, endPoint);
+                _audioManager.StartEncoding(ClientState.ShortGUID, InputManager, endPoint, scRadioAutomatic);
             }
             catch (Exception ex)
             {
                 Logger.Error(ex,
                     "Unable to get audio device - likely output device error - Pick another. Error:" +
                     ex.Message);
+                if (scRadioAutomatic) // SC-Radio: sin ventanas ni cerrar la radio
+                {
+                    scRadioStarted = false;
+                    ScRadioReconnectOnAudioError();
+                    return;
+                }
+
+                ScRadioReconnectCancel(ScRadioReconnectStop.AudioError); // SC-Radio: un solo aviso, sin reintentos
                 Stop();
 
                 var audioOutputErrorDialog = TaskDialog.ShowDialog(new TaskDialogPage
@@ -749,6 +774,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
                 });
             }
         });
+        return scRadioStarted;
     }
 
     private void SingleRadioStackOverlay()
@@ -873,6 +899,7 @@ public partial class MainWindowViewModel : PropertyChangedBaseClass, IHandle<TCP
 
     public void OnClosing()
     {
+        ScRadioReconnectCancel(ScRadioReconnectStop.Closing); // SC-Radio
         //stop timer
         _updateTimer?.Stop();
 

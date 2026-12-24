@@ -809,10 +809,11 @@ public partial class AwaRadioOverlayWindow : Window
         var wantsConnection = vm?.IsConnected == true; // el VM lo pone a true en cuanto empieza a conectar
         var inEam = _clientStateSingleton.ExternalAWACSModeConnected;
         var connecting = _scRadioBusy || (wantsConnection && !serverConnected);
+        var reconnecting = vm?.ScRadioReconnecting == true; // entre un corte y la vuelta
 
         // Icono: verde = dentro de EAM; ambar = conectando (o conectado al servidor pero sin EAM); rojo = desconectado.
-        var iconKey = inEam && !_scRadioBusy ? "ScRadio.GreenBrush"
-            : connecting || serverConnected ? "ScMfd.AmberBrush"
+        var iconKey = inEam && !_scRadioBusy && !reconnecting ? "ScRadio.GreenBrush"
+            : connecting || serverConnected || reconnecting ? "ScMfd.AmberBrush"
             : "ScMfd.RedBrush";
         if (TryFindResource(iconKey) is Brush iconBrush && !ReferenceEquals(ScRadioConnectGlyph.Foreground, iconBrush))
         {
@@ -820,7 +821,7 @@ public partial class AwaRadioOverlayWindow : Window
             ScRadioConnectButton.BorderBrush = iconBrush;
         }
 
-        var connectTip = wantsConnection || _scRadioBusy
+        var connectTip = wantsConnection || _scRadioBusy || reconnecting
             ? Properties.ScRadio.DisconnectTooltip
             : Properties.ScRadio.ConnectTooltip;
         if (!Equals(ScRadioConnectButton.ToolTip, connectTip)) ScRadioConnectButton.ToolTip = connectTip;
@@ -834,7 +835,9 @@ public partial class AwaRadioOverlayWindow : Window
         else
         {
             _scRadioMessage = null;
-            if (serverConnected)
+            if (reconnecting)
+                ScRadioSetText(ScRadioStatusText, Properties.ScRadio.StatusReconnecting);
+            else if (serverConnected)
                 ScRadioSetText(ScRadioStatusText,
                     Properties.ScRadio.StatusPlayers(ConnectedClientsSingleton.Instance.Total));
             else if (connecting)
@@ -855,7 +858,7 @@ public partial class AwaRadioOverlayWindow : Window
             ScRadioClientList.Update();
 
         // Nick: si se conecta con la caja abierta, se confirma lo escrito y se cierra.
-        if (_scRadioEditingNick && (wantsConnection || serverConnected || _scRadioBusy))
+        if (_scRadioEditingNick && (wantsConnection || serverConnected || reconnecting || _scRadioBusy))
             ScRadioEndNickEdit(true);
 
         if (!_scRadioEditingNick) ScRadioSetText(ScRadioNickText, _clientStateSingleton.LastSeenName);
@@ -869,7 +872,7 @@ public partial class AwaRadioOverlayWindow : Window
         var vm = ScRadioViewModel;
         if (vm == null) return;
 
-        if (_scRadioBusy || vm.IsConnected)
+        if (_scRadioBusy || vm.IsConnected || vm.ScRadioReconnecting)
         {
             if (_scRadioBusy) _scRadioCancelRequested = true;
             try
@@ -945,6 +948,18 @@ public partial class AwaRadioOverlayWindow : Window
         }
     }
 
+    // Al reconectar el servidor ha rechazado la contrasena: solo se dice en la barra (sin abrir Ajustes).
+    internal void ScRadioShowPasswordRejected()
+    {
+        ScRadioShowMessage(Properties.ScRadio.ErrorWrongPassword, "ScMfd.RedBrush");
+    }
+
+    // Al reconectar no se ha podido abrir el audio.
+    internal void ScRadioShowAudioError()
+    {
+        ScRadioShowMessage(Properties.ScRadio.ErrorAudio, "ScMfd.RedBrush");
+    }
+
     // Abre Ajustes en la pestana de servidores favoritos (donde se escribe la contrasena del servidor).
     private static void ScRadioShowFavouriteServersSettings()
     {
@@ -1003,7 +1018,7 @@ public partial class AwaRadioOverlayWindow : Window
         ScRadioClientListPopup.IsOpen = true;
     }
 
-    // Lapiz: edita el nick (solo desconectado); con la caja abierta, confirma.
+    // Lapiz: edita el nick (solo desconectado y sin reconectar); con la caja abierta, confirma.
     private void ScRadioNickButton_Click(object sender, RoutedEventArgs e)
     {
         if (_scRadioEditingNick)
@@ -1012,7 +1027,8 @@ public partial class AwaRadioOverlayWindow : Window
             return;
         }
 
-        if (_scRadioBusy || _clientStateSingleton.IsConnected || ScRadioViewModel?.IsConnected == true)
+        if (_scRadioBusy || _clientStateSingleton.IsConnected || ScRadioViewModel?.IsConnected == true
+            || ScRadioViewModel?.ScRadioReconnecting == true) // entre dos intentos tampoco
         {
             ScRadioShowMessage(Properties.ScRadio.NickDisconnectToChange);
             return;

@@ -138,6 +138,8 @@ public class TCPClientHandler : IHandle<DisconnectRequestMessage>, IHandle<UnitU
         if (_lastSent > 1 && TimeSpan.FromTicks(DateTime.Now.Ticks - _lastSent).TotalSeconds > timeout)
         {
             Logger.Warn("Disconnecting - Idle Time out");
+            // SC-Radio: que no se tome por un corte y se reconecte
+            await EventBus.Instance.PublishOnUIThreadAsync(new ScRadioIdleTimeoutMessage());
             await RequestDisconnectAsync();
         }
     }
@@ -420,6 +422,16 @@ public class TCPClientHandler : IHandle<DisconnectRequestMessage>, IHandle<UnitU
 
                                 break;
                             case NetworkMessage.MessageType.CLIENT_DISCONNECT:
+
+                                // SC-Radio: un servidor sin la sustitucion de conexiones borra la entrada de este
+                                // cliente cuando cae su conexion anterior (mismo GUID) y deja esta a medias: se corta
+                                // para que se reconecte limpio.
+                                if (serverMessage.Client.ClientGuid == _guid)
+                                {
+                                    Logger.Warn("SC-Radio: el servidor ha dado de baja a este cliente - se desconecta");
+                                    await RequestDisconnectAsync();
+                                    break;
+                                }
 
                                 SRClientBase outClient;
                                 _clients.TryRemove(serverMessage.Client.ClientGuid, out outClient);

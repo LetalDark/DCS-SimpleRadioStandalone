@@ -198,7 +198,8 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
     }
 
 
-    public void InitMicInput()
+    // SC-Radio: scRadioUnmute = false al reconectar solo: si el usuario silencio el micro en Windows, asi se queda
+    public void InitMicInput(bool scRadioUnmute = true)
     {
         _passThroughAudioProvider = new ClientAudioProvider();
         
@@ -206,7 +207,7 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
 
         if (device == null) device = WasapiCapture.GetDefaultCaptureDevice();
 
-        if (!WineDetector.IsRunningUnderWine())
+        if (scRadioUnmute && !WineDetector.IsRunningUnderWine()) // SC-Radio
         {
             try
             {
@@ -226,8 +227,9 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
         _wasapiCapture.StartRecording();
     }
 
+    // SC-Radio: scRadioAutomatic = intento de reconexion. Si no abre la salida o el micro, lanza: sin aviso ni salir.
     public void StartEncoding(string guid, InputDeviceManager inputManager,
-        IPEndPoint endPoint)
+        IPEndPoint endPoint, bool scRadioAutomatic = false)
     {
         InitEncodersSpeex();
 
@@ -241,7 +243,7 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
             //Should use listeners to synchronise all the state
             InitWaveOut();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!scRadioAutomatic) // SC-Radio
         {
             Logger.Error(ex, "Error starting audio Output - Quitting! " + ex.Message);
             ShowOutputError("Problem Initialising Audio Output!");
@@ -252,7 +254,7 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
         {
             InitMicPassthrough();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!scRadioAutomatic) // SC-Radio
         {
             Logger.Error(ex, "Error starting mic audio Output - Quitting! " + ex.Message);
 
@@ -263,9 +265,9 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
         if (_audioInputSingleton.MicrophoneAvailable)
             try
             {
-                InitMicInput();
+                InitMicInput(!scRadioAutomatic); // SC-Radio
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!scRadioAutomatic) // SC-Radio
             {
                 Logger.Error(ex, "Error starting audio Input - Quitting! " + ex.Message);
 
@@ -531,6 +533,9 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
     {
         lock (lockObj)
         {
+            // SC-Radio: la voz UDP se para lo primero: aunque falle el cierre de lo demas, no queda una conexion viva
+            _udpVoiceHandler?.RequestStop();
+
             //Stop input handler
             _udpClientAudioProcessor?.Stop();
             _udpClientAudioProcessor = null;
@@ -575,7 +580,6 @@ public partial class AudioManager : IHandle<SRClientUpdateMessage> // SC-Radio: 
             _encoder?.Dispose();
             _encoder = null;
 
-            _udpVoiceHandler?.RequestStop();
             _udpVoiceHandler = null;
 
             _speex?.Dispose();
