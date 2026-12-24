@@ -90,6 +90,10 @@ public partial class ServerSync
             // an old system: the connection keeps the times it has
             LogRepeated(LogKind.SocketError, text => Logger.Warn(ex, text), "Unable to set the keepalive times");
         }
+        catch (ObjectDisposedException)
+        {
+            // closed by another thread already
+        }
     }
 
     internal void CloseDeadConnections()

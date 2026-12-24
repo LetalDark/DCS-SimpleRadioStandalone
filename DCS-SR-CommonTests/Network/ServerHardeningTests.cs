@@ -551,6 +551,15 @@ public class ServerHardeningTests
     }
 
     [TestMethod]
+    public void KeepAliveOnASocketAlreadyClosedDoesNotThrow()
+    {
+        var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        socket.Dispose();
+
+        _server.SetKeepAlive(socket);
+    }
+
+    [TestMethod]
     public void AnyByteThatArrivesCountsAsHearingFromTheConnection()
     {
         var session = new FakeSession(_server, Home) { LastDataAt = 0 };
