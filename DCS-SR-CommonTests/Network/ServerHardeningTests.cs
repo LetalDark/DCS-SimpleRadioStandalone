@@ -82,7 +82,8 @@ public class ServerHardeningTests
             return TcpSilence.HasValue;
         }
 
-        public FakeSession(RecordingServer server, string address) : base(server, new BannedIpList())
+        public FakeSession(RecordingServer server, string address, BannedIpList banned = null)
+            : base(server, banned ?? new BannedIpList())
         {
             _server = server;
             _remote = new IPEndPoint(IPAddress.Parse(address), 50123);
@@ -400,6 +401,23 @@ public class ServerHardeningTests
         Assert.IsTrue(third.Closed);
         Assert.IsFalse(elsewhere.Closed, "one address kept another out");
         Assert.AreEqual(2, CountedFrom(Home), "the refused one kept its place");
+    }
+
+    [TestMethod]
+    public void ABannedAddressCannotTakeMorePlacesThanTheOthers()
+    {
+        _server.MaxConnectionsPerAddress = 2;
+        var banned = new BannedIpList();
+        banned.Add(IPAddress.Parse(Home));
+
+        var sessions = Enumerable.Range(0, 3).Select(_ => new FakeSession(_server, Home, banned)).ToList();
+        sessions.ForEach(session => session.Open());
+
+        // the first two wait to be told why; the third is closed at once
+        CollectionAssert.AreEqual(new[] { false, false, true }, sessions.Select(session => session.Closed).ToArray());
+
+        sessions.ForEach(session => session.Disconnect());
+        Assert.AreEqual(0, _server.OpenByAddress.Addresses);
     }
 
     [TestMethod]
