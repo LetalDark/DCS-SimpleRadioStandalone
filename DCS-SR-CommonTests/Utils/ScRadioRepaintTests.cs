@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.ExceptionServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -8,6 +11,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Themes;
+using Path = System.IO.Path;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Ciribob.DCS.SimpleRadio.Standalone.Common.Tests.Utils;
@@ -203,5 +207,51 @@ public class ScRadioRepaintTests
             ScRadioMfd.Write(label, null);
             Assert.AreEqual("", label.Text);
         });
+    }
+
+    // --------------------------------------------------------- el codigo del panel (texto)
+
+    // SC-Radio: lo que no se ve probando Paint y Write sueltos: que el refresco del panel no vuelva a asignar a mano
+    [TestMethod]
+    public void ThePanelCodeDoesNotGoBackToAssigningOnEveryRefresh()
+    {
+        var files = new[] { "AwacsIntercomControlGroup", "AwacsOverlay", "AwacsRadioControlGroup" };
+        var brushes = new List<string>();
+        var forbidden = new List<string>();
+
+        foreach (var name in files)
+        {
+            var lines = File.ReadAllLines(Find(
+                $"DCS-SR-Client/UI/ClientWindow/AwacsRadioOverlayWindow/{name}.xaml.cs"));
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var code = lines[i].Trim();
+                if (code.StartsWith("//", StringComparison.Ordinal)) continue;
+
+                var where = $"{name}.xaml.cs:{i + 1}: {code}";
+                if (Regex.IsMatch(code, @"new\s+[\w.]*SolidColorBrush\b")) brushes.Add(where);
+                if (Regex.IsMatch(code, @"\.Fill\s*=(?!=)|\bRadioLabel\.Text\s*=(?!=)|Text\s*\+="))
+                    forbidden.Add(where);
+            }
+        }
+
+        Assert.AreEqual(0, forbidden.Count,
+            "usar ScRadioMfd.Paint / Write y asignar el texto entero una vez:\n" + string.Join("\n", forbidden));
+        Assert.AreEqual(1, brushes.Count,
+            "un pincel nuevo se dibuja aunque el color no cambie; solo vale el de CreateOffGray:\n" + string.Join("\n", brushes));
+
+        var control = File.ReadAllText(Find(
+            "DCS-SR-Client/UI/ClientWindow/AwacsRadioOverlayWindow/AwacsRadioControlGroup.xaml.cs"));
+        Assert.IsTrue(Regex.IsMatch(control, @"CreateOffGray\(\)\s*\{\s*var brush = new SolidColorBrush\b"),
+            "el unico pincel nuevo tiene que ser el de CreateOffGray");
+    }
+
+    private static string Find(string relative)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, relative)))
+            dir = dir.Parent;
+        Assert.IsNotNull(dir, "no se encuentra " + relative);
+        return Path.Combine(dir.FullName, relative);
     }
 }
