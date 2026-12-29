@@ -11,6 +11,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.DCS.Models.DCSState;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Singletons;
+using Ciribob.DCS.SimpleRadio.Standalone.Client.Themes;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.AwacsRadioOverlayWindow.InstructorMode;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.UI.ClientWindow.RadioOverlayWindow.PresetChannels;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Utils;
@@ -494,19 +495,19 @@ public partial class RadioControlGroup : UserControl
                     else
                     {
                         ToggleSimultaneousTransmissionButton.IsEnabled = false;
-                        ToggleSimultaneousTransmissionButton.Foreground = new SolidColorBrush(Colors.White);
+                        _scSimulColor = Colors.White;
                     }
                 }
                 else
                 {
                     ToggleSimultaneousTransmissionButton.IsEnabled = false;
-                    ToggleSimultaneousTransmissionButton.Foreground = new SolidColorBrush(Colors.White);
+                    _scSimulColor = Colors.White;
                 }
             }
             else
             {
                 ToggleSimultaneousTransmissionButton.IsEnabled = false;
-                ToggleSimultaneousTransmissionButton.Foreground = new SolidColorBrush(Colors.White);
+                _scSimulColor = Colors.White;
             }
         }
         else
@@ -524,15 +525,27 @@ public partial class RadioControlGroup : UserControl
             Down0001.Visibility = Visibility.Hidden;
 
             ToggleSimultaneousTransmissionButton.IsEnabled = false;
-            ToggleSimultaneousTransmissionButton.Foreground = new SolidColorBrush(Colors.White);
+            _scSimulColor = Colors.White;
 
             ChannelTab.Visibility = Visibility.Collapsed;
         }
     }
 
+    // SC-Radio: color que pide esta vuelta para el boton ST (null = no se toca); varios pasos lo pisan y solo cuenta el ultimo
+    private Color? _scSimulColor;
+
+    // SC-Radio: el punto de la radio, sin redibujar si no cambia
+    private void ScLed(Color color)
+    {
+        ScRadioMfd.Paint(RadioActive, System.Windows.Shapes.Shape.FillProperty, color);
+    }
+
     internal void RepaintRadioStatus()
     {
+        _scSimulColor = null;
         RepaintRadioStatusCore();
+        if (_scSimulColor is { } simulColor)
+            ScRadioMfd.Paint(ToggleSimultaneousTransmissionButton, ForegroundProperty, simulColor);
 
         // SC-Radio: tras el repintado de siempre (que puede salir antes de tiempo): si la pestana elegida ya no existe se vuelve a
         // Radio, y las pestanas Cif. y Can. ponen sus textos
@@ -559,8 +572,8 @@ public partial class RadioControlGroup : UserControl
         if (!_clientStateSingleton.IsConnected || dcsPlayerRadioInfo == null || !dcsPlayerRadioInfo.IsCurrent() ||
             RadioId > dcsPlayerRadioInfo.radios.Length - 1)
         {
-            RadioActive.Fill = new SolidColorBrush(Colors.Red);
-            RadioLabel.Text = Properties.Resources.OverlayNoRadio;
+            ScLed(Colors.Red);
+            ScRadioMfd.Write(RadioLabel, Properties.Resources.OverlayNoRadio);
             RadioFrequency.Text = Properties.ScRadio.RadioNotConnected; // SC-Radio: antes "Unknown"
             ScRadioWideStatusText(true);
 
@@ -571,7 +584,7 @@ public partial class RadioControlGroup : UserControl
             ToggleButtons(false);
 
             ToggleSimultaneousTransmissionButton.IsEnabled = false;
-            ToggleSimultaneousTransmissionButton.Foreground = new SolidColorBrush(Colors.White);
+            _scSimulColor = Colors.White;
 
             //reset dragging just incase
             _dragging = false;
@@ -581,29 +594,34 @@ public partial class RadioControlGroup : UserControl
             var currentRadio = dcsPlayerRadioInfo.radios[RadioId];
             var transmitting = _clientStateSingleton.RadioSendingState;
 
-            ScRadioWideStatusText(false);
+            // SC-Radio: una radio que no existe se pinta solo mas abajo (en rojo), no dos veces por vuelta
+            var scExists = currentRadio != null && currentRadio.modulation != Modulation.DISABLED;
+            ScRadioWideStatusText(!scExists);
 
-            if (transmitting.IsSending)
+            if (!scExists)
+            {
+            }
+            else if (transmitting.IsSending)
             {
                 if (transmitting.SendingOn == RadioId)
-                    RadioActive.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#96FF6D"));
+                    ScLed((Color)ColorConverter.ConvertFromString("#96FF6D"));
                 else if (currentRadio != null && currentRadio.simul)
-                    RadioActive.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#4F86FF"));
+                    ScLed((Color)ColorConverter.ConvertFromString("#4F86FF"));
             }
             else
             {
                 if (RadioId == dcsPlayerRadioInfo.selected)
-                    RadioActive.Fill = new SolidColorBrush(Colors.Green);
+                    ScLed(Colors.Green);
                 else if (currentRadio != null && currentRadio.simul)
-                    RadioActive.Fill = new SolidColorBrush(Colors.DarkBlue);
+                    ScLed(Colors.DarkBlue);
                 else
-                    RadioActive.Fill = new SolidColorBrush(Colors.Orange);
+                    ScLed(Colors.Orange);
             }
 
             if (currentRadio == null || currentRadio.modulation == Modulation.DISABLED) // disabled
             {
-                RadioActive.Fill = new SolidColorBrush(Colors.Red);
-                RadioLabel.Text = Properties.Resources.OverlayNoRadio;
+                ScLed(Colors.Red);
+                ScRadioMfd.Write(RadioLabel, Properties.Resources.OverlayNoRadio);
                 RadioFrequency.Text = Properties.ScRadio.RadioNoRadio; // SC-Radio: conectado pero esta radio no existe o esta apagada
                 ScRadioWideStatusText(true);
                 RadioMetaData.Text = "";
@@ -614,7 +632,7 @@ public partial class RadioControlGroup : UserControl
                 ToggleButtons(false);
 
                 ToggleSimultaneousTransmissionButton.IsEnabled = false;
-                ToggleSimultaneousTransmissionButton.Foreground = new SolidColorBrush(Colors.White);
+                _scSimulColor = Colors.White;
 
                 return;
             }
@@ -624,7 +642,7 @@ public partial class RadioControlGroup : UserControl
                 RadioFrequency.Text = "INT. "+RadioId;
                 RadioMetaData.Text = "";
                 ToggleButtons(false);
-                RadioLabel.Text = "INSTR. INT. "+(RadioId);
+                ScRadioMfd.Write(RadioLabel, "INSTR. INT. "+(RadioId));
                 
                 return;
             }
@@ -645,42 +663,47 @@ public partial class RadioControlGroup : UserControl
             }
             else
             {
+                // SC-Radio: el texto entero se compone antes de asignarlo (antes se asignaba a trozos en cada vuelta)
+                var scFrequency = RadioFrequency.Text;
                 if (!RadioFrequency.IsFocused
                     || currentRadio.freqMode == DCSRadio.FreqMode.COCKPIT
                     || currentRadio.modulation == Modulation.DISABLED)
-                    RadioFrequency.Text =
+                    scFrequency =
                         (currentRadio.freq / RadioCalculator.MHz).ToString("0.000",
                             CultureInfo.InvariantCulture); //make number UK / US style with decimals not commas!
 
+                var scMeta = RadioMetaData.Text;
                 switch (currentRadio.modulation)
                 {
                     case Modulation.AM:
-                        RadioMetaData.Text = Properties.Resources.OverlayAM;
+                        scMeta = Properties.Resources.OverlayAM;
                         break;
                     case Modulation.FM:
-                        RadioMetaData.Text = Properties.Resources.OverlayFM;
+                        scMeta = Properties.Resources.OverlayFM;
                         break;
                     case Modulation.SINCGARS:
-                        RadioMetaData.Text = Properties.Resources.OverlaySG;
+                        scMeta = Properties.Resources.OverlaySG;
                         break;
                     case Modulation.HAVEQUICK:
-                        RadioMetaData.Text = Properties.Resources.OverlayHQ;
+                        scMeta = Properties.Resources.OverlayHQ;
                         break;
                     default:
-                        RadioMetaData.Text += "";
                         break;
                 }
 
-                if (currentRadio.secFreq > 100) RadioMetaData.Text += " G";
+                if (currentRadio.secFreq > 100) scMeta += " G";
 
-                if (currentRadio.channel > -1) RadioMetaData.Text += " C" + currentRadio.channel;
+                if (currentRadio.channel > -1) scMeta += " C" + currentRadio.channel;
                 if (currentRadio.enc && currentRadio.encKey > 0)
-                    RadioMetaData.Text += " E" + currentRadio.encKey; // ENCRYPTED
+                    scMeta += " E" + currentRadio.encKey; // ENCRYPTED
 
-                if (currentRadio.rxOnly) RadioFrequency.Text += " RX";
+                if (currentRadio.rxOnly) scFrequency += " RX";
+
+                if (RadioFrequency.Text != scFrequency) RadioFrequency.Text = scFrequency; // sin tocar lo que se escribe
+                RadioMetaData.Text = scMeta;
             }
 
-            RadioLabel.Text = dcsPlayerRadioInfo.radios[RadioId].name;
+            ScRadioMfd.Write(RadioLabel, dcsPlayerRadioInfo.radios[RadioId].name);
 
             if (currentRadio.volMode == DCSRadio.VolumeMode.OVERLAY)
                 RadioVolume.IsEnabled = true;
@@ -760,9 +783,9 @@ public partial class RadioControlGroup : UserControl
             }
 
             if (currentRadio.retransmit)
-                Retransmit.Foreground = new SolidColorBrush(Colors.Red);
+                ScRadioMfd.Paint(Retransmit, ForegroundProperty, Colors.Red);
             else
-                Retransmit.Foreground = new SolidColorBrush(Colors.White);
+                ScRadioMfd.Paint(Retransmit, ForegroundProperty, Colors.White);
         }
         else
         {
@@ -781,9 +804,9 @@ public partial class RadioControlGroup : UserControl
             if (currentRadio != null)
             {
                 if (currentRadio.simul)
-                    ToggleSimultaneousTransmissionButton.Foreground = new SolidColorBrush(Colors.Orange);
+                    _scSimulColor = Colors.Orange;
                 else
-                    ToggleSimultaneousTransmissionButton.Foreground = new SolidColorBrush(Colors.White);
+                    _scSimulColor = Colors.White;
             }
         }
     }
@@ -1629,16 +1652,14 @@ public partial class RadioControlGroup : UserControl
     {
         _scSpeakers ??= new ScRadioSpeakerQueue(() => Environment.TickCount64, ScRadioMeasureName);
 
-        TransmitterName.Visibility = Visibility.Collapsed;
-        RadioFrequency.Visibility = Visibility.Visible;
-        RadioMetaData.Visibility = Visibility.Visible;
+        // SC-Radio: se decide todo y la visibilidad se pone una sola vez, al final
+        var scShowName = false;
 
         var dcsPlayerRadioInfo = _clientStateSingleton.DcsPlayerRadioInfo;
         if (dcsPlayerRadioInfo == null)
         {
             _scSpeakers.Reset();
-            RadioFrequency.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00FF00"));
-            RadioMetaData.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00FF00"));
+            ScDisplayColor((Color)ColorConverter.ConvertFromString("#00FF00"));
         }
         else
         {
@@ -1651,43 +1672,46 @@ public partial class RadioControlGroup : UserControl
             if (names.Length > 0)
             {
                 TransmitterName.Text = names;
-                TransmitterName.Foreground = new SolidColorBrush(_scSpeakers.Secondary ? Colors.Red : Colors.White);
+                ScRadioMfd.Paint(TransmitterName, ForegroundProperty, _scSpeakers.Secondary ? Colors.Red : Colors.White);
 
-                TransmitterName.Visibility = Visibility.Visible;
-                RadioFrequency.Visibility = Visibility.Collapsed;
-                RadioMetaData.Visibility = Visibility.Collapsed;
+                scShowName = true;
             }
 
             if (receiveState == null || !receiveState.IsReceiving)
             {
-                RadioFrequency.Foreground =
-                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00FF00"));
-                RadioMetaData.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00FF00"));
+                ScDisplayColor((Color)ColorConverter.ConvertFromString("#00FF00"));
             }
             else if (receiveState != null && receiveState.IsReceiving)
             {
                 if (receiveState.IsSecondary)
                 {
-                    RadioFrequency.Foreground = new SolidColorBrush(Colors.Red);
-                    RadioMetaData.Foreground = new SolidColorBrush(Colors.Red);
+                    ScDisplayColor(Colors.Red);
                 }
                 else
                 {
-                    RadioFrequency.Foreground = new SolidColorBrush(Colors.White);
-                    RadioMetaData.Foreground = new SolidColorBrush(Colors.White);
+                    ScDisplayColor(Colors.White);
                 }
             }
             else
             {
-                RadioFrequency.Foreground =
-                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00FF00"));
-                RadioMetaData.Foreground =
-                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00FF00"));
+                ScDisplayColor((Color)ColorConverter.ConvertFromString("#00FF00"));
             }
         }
 
+        var scAlt = ScCurrentTab is ScTab.Key or ScTab.Channel;
+        ScSet(TransmitterName, scShowName);
+        ScSet(RadioFrequency, !scShowName && !scAlt);
+        ScSet(RadioMetaData, !scShowName && !scAlt);
+
         // SC-Radio: en Cif. y Can. el display ocupa el sitio de la frecuencia y la modulacion
         ScRadioApplyTab();
+    }
+
+    // SC-Radio: color de la frecuencia y la modulacion, sin redibujar si no cambia
+    private void ScDisplayColor(Color color)
+    {
+        ScRadioMfd.Paint(RadioFrequency, ForegroundProperty, color);
+        ScRadioMfd.Paint(RadioMetaData, ForegroundProperty, color);
     }
 
 

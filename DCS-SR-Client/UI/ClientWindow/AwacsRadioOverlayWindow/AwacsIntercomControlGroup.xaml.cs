@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.DCS.Models.DCSState;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Singletons;
+using Ciribob.DCS.SimpleRadio.Standalone.Client.Themes;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Utils;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.Player;
 
@@ -177,6 +178,12 @@ public partial class IntercomControlGroup : UserControl
         _dragging = false;
     }
 
+    // SC-Radio: el punto del intercom, sin redibujar si no cambia
+    private void ScLed(Color color)
+    {
+        ScRadioMfd.Paint(RadioActive, System.Windows.Shapes.Shape.FillProperty, color);
+    }
+
     internal void RepaintRadioStatus()
     {
         ScRadioPinColor.Apply(RadioLabel, ScRadioPinState.Instance.IsPinnedRadio(RadioId));
@@ -188,7 +195,7 @@ public partial class IntercomControlGroup : UserControl
 
         if (!_clientStateSingleton.IsConnected || dcsPlayerRadioInfo == null || !dcsPlayerRadioInfo.IsCurrent())
         {
-            RadioActive.Fill = new SolidColorBrush(Colors.Red);
+            ScLed(Colors.Red);
 
             RadioVolume.IsEnabled = false;
 
@@ -203,37 +210,41 @@ public partial class IntercomControlGroup : UserControl
             var receiveState = _clientStateSingleton.RadioReceivingState[RadioId];
 
             var currentRadio = dcsPlayerRadioInfo.radios[RadioId];
-            if (receiveState != null && receiveState.IsReceiving)
+            // SC-Radio: si no es un intercom solo se pinta en rojo, mas abajo, no dos veces por vuelta
+            if (currentRadio.modulation != Modulation.INTERCOM)
             {
-                RadioActive.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#96FF6D"));
+            }
+            else if (receiveState != null && receiveState.IsReceiving)
+            {
+                ScLed((Color)ColorConverter.ConvertFromString("#96FF6D"));
             }
             else if (RadioId == dcsPlayerRadioInfo.selected ||
                      (transmitting.IsSending && transmitting.SendingOn == RadioId))
             {
                 if (transmitting.IsSending && transmitting.SendingOn == RadioId)
-                    RadioActive.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#96FF6D"));
+                    ScLed((Color)ColorConverter.ConvertFromString("#96FF6D"));
                 else
-                    RadioActive.Fill = new SolidColorBrush(Colors.Green);
+                    ScLed(Colors.Green);
             }
             else
             {
                 if (currentRadio.simul && dcsPlayerRadioInfo.simultaneousTransmission)
                     // if (transmitting.IsSending)
                     // {
-                    //     RadioActive.Fill = new SolidColorBrush(Colors.LightBlue);
+                    //     ScLed(Colors.LightBlue);
                     // }
                     // else
                     // {
-                    RadioActive.Fill = new SolidColorBrush(Colors.DarkBlue);
+                    ScLed(Colors.DarkBlue);
                 // }
                 else
-                    RadioActive.Fill = new SolidColorBrush(Colors.Orange);
+                    ScLed(Colors.Orange);
             }
 
 
             if (currentRadio.modulation == Modulation.INTERCOM) //intercom
             {
-                RadioLabel.Text = Properties.Resources.OverlayIntercom;
+                ScRadioMfd.Write(RadioLabel, Properties.Resources.OverlayIntercom);
 
                 RadioVolume.IsEnabled = currentRadio.volMode == DCSRadio.VolumeMode.OVERLAY;
 
@@ -251,8 +262,8 @@ public partial class IntercomControlGroup : UserControl
             }
             else
             {
-                RadioLabel.Text = Properties.Resources.OverlayNoIntercom;
-                RadioActive.Fill = new SolidColorBrush(Colors.Red);
+                ScRadioMfd.Write(RadioLabel, Properties.Resources.OverlayNoIntercom);
+                ScLed(Colors.Red);
                 RadioVolume.IsEnabled = false;
                 IntercomValue = 1;
                 IntercomNumberSpinner.IsEnabled = false;

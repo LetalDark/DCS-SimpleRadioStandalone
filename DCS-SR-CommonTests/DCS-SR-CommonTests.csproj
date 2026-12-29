@@ -8,7 +8,8 @@
         <Product>DCS-SimpleRadio Standalone</Product>
         <Copyright>Copyright © 2016</Copyright>
         <Company>DCS-SimpleRadio Standalone</Company>
-        <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
+        <!-- SC-Radio: sin linux-x64: estas pruebas solo corren en Windows y WPF no existe para Linux -->
+        <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     </PropertyGroup>
     <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
         <PlatformTarget>x64</PlatformTarget>
@@ -99,6 +100,9 @@
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioTunedList.cs" Link="Utils\ScRadioTunedList.cs" />
         <!-- SC-Radio: nicks de todos los que suenan a la vez por una radio, en el display de su tarjeta (puro, sin WPF) -->
         <Compile Include="..\DCS-SR-Client\Utils\ScRadioSpeakerQueue.cs" Link="Utils\ScRadioSpeakerQueue.cs" />
+        <!-- SC-Radio: ayudas del tema MFD, entre ellas las que evitan redibujar el panel si nada cambia (usa WPF) -->
+        <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+        <Compile Include="..\DCS-SR-Client\Themes\ScRadioMfd.cs" Link="Utils\ScRadioMfd.cs" />
         <Compile Include="..\DCS-SR-Client\Network\DCS\Models\DCSState\DCSRadio.cs" Link="Utils\Client\DCSRadio.cs" />
         <Compile Include="..\DCS-SR-Client\Network\DCS\Models\DCSState\DCSPlayerRadioInfo.cs" Link="Utils\Client\DCSPlayerRadioInfo.cs" />
         <Compile Include="..\DCS-SR-Client\Network\DCS\Models\DCSState\DCSAircraftCapabilities.cs" Link="Utils\Client\DCSAircraftCapabilities.cs" />
