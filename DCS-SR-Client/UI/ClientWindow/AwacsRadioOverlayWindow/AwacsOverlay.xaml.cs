@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Network.DCS.Models.DCSState;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Singletons;
+using Ciribob.DCS.SimpleRadio.Standalone.Client.Themes;
 using Ciribob.DCS.SimpleRadio.Standalone.Client.Utils;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.Player;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Singletons;
@@ -141,10 +142,7 @@ public partial class AwaRadioOverlayWindow : Window
         var dcsPlayerRadioInfo = _clientStateSingleton.DcsPlayerRadioInfo;
         if (dcsPlayerRadioInfo != null)
         {
-            if (_clientStateSingleton.IsConnected && dcsPlayerRadioInfo.IsCurrent()
-                                                  && _clientStateSingleton.DcsPlayerRadioInfo
-                                                      .simultaneousTransmissionControl == DCSPlayerRadioInfo
-                                                      .SimultaneousTransmissionControl.ENABLED_INTERNAL_SRS_CONTROLS)
+            if (ScRadioCanToggleSimultaneous(dcsPlayerRadioInfo))
             {
                 ToggleGlobalSimultaneousTransmissionButton.IsEnabled = true;
 
@@ -157,7 +155,7 @@ public partial class AwaRadioOverlayWindow : Window
             else
             {
                 ToggleGlobalSimultaneousTransmissionButton.IsEnabled = false;
-                ToggleGlobalSimultaneousTransmissionButton.Foreground = new SolidColorBrush(Colors.White);
+                ScRadioMfd.Paint(ToggleGlobalSimultaneousTransmissionButton, Control.ForegroundProperty, Colors.White);
                 ToggleGlobalSimultaneousTransmissionButton.Content = Properties.ScRadio.SimulOff;
             }
         }
@@ -1150,24 +1148,28 @@ public partial class AwaRadioOverlayWindow : Window
         // Console.WriteLine(this.Height +" width:"+ this.Width);
     }
 
+    private bool ScRadioCanToggleSimultaneous(DCSPlayerRadioInfo info)
+    {
+        return _clientStateSingleton.IsConnected && info.IsCurrent() && info.simultaneousTransmissionControl ==
+            DCSPlayerRadioInfo.SimultaneousTransmissionControl.ENABLED_INTERNAL_SRS_CONTROLS;
+    }
+
     private void HandleGlobalSimultaneousTransmissionButton()
     {
         var dcsPlayerRadioInfo = _clientStateSingleton.DcsPlayerRadioInfo;
         if (dcsPlayerRadioInfo != null)
         {
+            // SC-Radio: si no se puede alternar, sale apagado ya aqui (antes se encendia y RadioRefresh lo apagaba cada vuelta)
+            var scOn = dcsPlayerRadioInfo.simultaneousTransmission && ScRadioCanToggleSimultaneous(dcsPlayerRadioInfo);
             ToggleGlobalSimultaneousTransmissionButton.Content =
-                dcsPlayerRadioInfo.simultaneousTransmission
-                    ? Properties.ScRadio.SimulOn
-                    : Properties.ScRadio.SimulOff;
-            ToggleGlobalSimultaneousTransmissionButton.Foreground =
-                dcsPlayerRadioInfo.simultaneousTransmission
-                    ? new SolidColorBrush(Colors.Orange)
-                    : new SolidColorBrush(Colors.White);
+                scOn ? Properties.ScRadio.SimulOn : Properties.ScRadio.SimulOff;
+            ScRadioMfd.Paint(ToggleGlobalSimultaneousTransmissionButton, Control.ForegroundProperty,
+                scOn ? Colors.Orange : Colors.White);
 
             foreach (var radio in radioControlGroup)
             {
                 if (!dcsPlayerRadioInfo.simultaneousTransmission)
-                    radio.ToggleSimultaneousTransmissionButton.Foreground = new SolidColorBrush(Colors.White);
+                    ScRadioMfd.Paint(radio.ToggleSimultaneousTransmissionButton, Control.ForegroundProperty, Colors.White);
 
                 radio.RepaintRadioStatus();
             }

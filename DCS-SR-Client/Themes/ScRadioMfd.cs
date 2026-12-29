@@ -202,6 +202,36 @@ public static class ScRadioMfd
     public static bool GetUpperCase(DependencyObject d) => (bool)d.GetValue(UpperCaseProperty);
     public static void SetUpperCase(DependencyObject d, bool value) => d.SetValue(UpperCaseProperty, value);
 
+    // El panel AWACS se repinta entero cada 80 ms. Asignar un pincel nuevo obliga a dibujar aunque sea del mismo color, y
+    // reasignar un texto deshace las mayusculas del tema: con todo quieto eran 10 dibujos por segundo. Paint y Write solo asignan
+    // si el control no ensena ya lo pedido (tal cual, o convertido por el tema). No se recuerda nada aparte: si algo cambia el
+    // control por otro camino, la vuelta siguiente lo corrige.
+    public static void Paint(DependencyObject d, DependencyProperty property, Color asked)
+    {
+        // Sin valor propio se asigna aunque el color coincida: si no, un estilo (boton desactivado...) podria cambiarlo despues
+        if (d.ReadLocalValue(property) != DependencyProperty.UnsetValue
+            && d.GetValue(property) is SolidColorBrush { Color: var shown }
+            && (shown == asked || shown == Themed(d, property, asked))) return;
+
+        var brush = new SolidColorBrush(asked);
+        brush.Freeze();
+        d.SetValue(property, brush);
+    }
+
+    public static void Write(TextBlock block, string asked)
+    {
+        var shown = block.Text;
+        if (shown == asked || (GetUpperCase(block) && shown == asked?.ToUpperInvariant())) return;
+        block.Text = asked;
+    }
+
+    // El color en que el tema convierte el pedido (el mismo si no lo toca)
+    private static Color Themed(DependencyObject d, DependencyProperty property, Color asked)
+    {
+        if (property == Shape.FillProperty) return GetLed(d) && LedMap.TryGetValue(asked, out var led) ? led : asked;
+        return GetLcdText(d) && asked == LcdGreen ? LcdCyan : asked;
+    }
+
     // El cambio se aplica fuera de la notificacion en curso: WPF no admite sustituir un Freezable
     // (pincel) mientras esta invalidando el mismo valor. Prioridad Send: antes de que se dibuje el siguiente cuadro.
     private static void Defer(DependencyObject d, Action action)
