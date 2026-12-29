@@ -53,7 +53,7 @@ public class HttpServer
         if (_enabled)
         {
             _listener = new HttpListener();
-            _listener.Prefixes.Add($"http://{_address}:{_port}/");
+            _listener.Prefixes.Add(GetListenerPrefix(_address, _port));
             _listener.Start();
             Logger.Info($"HTTP Server Started on Port: {_port}");
             // The key is a secret: it is in server.cfg (HTTP_SERVER_API_KEY), never in the log or the console
@@ -64,6 +64,14 @@ public class HttpServer
         {
             Logger.Info("HTTP Server DISABLED on PORT " + _port);
         }
+    }
+
+    public static string GetListenerPrefix(string address, int port)
+    {
+        // HttpListener rejects 0.0.0.0; the wildcard * listens on all interfaces
+        if (address == "0.0.0.0") address = "*";
+
+        return $"http://{address}:{port}/";
     }
 
     public void Stop()
@@ -77,14 +85,32 @@ public class HttpServer
 
     private void Receive()
     {
-        _listener.BeginGetContext(ListenerCallback, _listener);
+        try
+        {
+            _listener.BeginGetContext(ListenerCallback, _listener);
+        }
+        catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException or InvalidOperationException)
+        {
+            // Stopped in the meantime.
+            if (_listener.IsListening) Logger.Error(ex, "HTTP Server can't wait for requests");
+        }
     }
 
     private void ListenerCallback(IAsyncResult result)
     {
         if (_listener.IsListening)
         {
-            var context = _listener.EndGetContext(result);
+            HttpListenerContext context;
+            try
+            {
+                context = _listener.EndGetContext(result);
+            }
+            catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException)
+            {
+                // Stopping ends the wait for the next request this way. On this thread it would end the server.
+                if (_listener.IsListening) Receive();
+                return;
+            }
 
             try
             {
